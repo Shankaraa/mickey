@@ -1,0 +1,27 @@
+# secrets -- never commit these
+.env
+**/.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# runtime telemetry -- personal, not for the public repo
+phase0/logs/
+phase1/logs/
+
+# session narratives -- internal workflow notes, not project docs
+convo.md
+@AutomationLog.txt
+
+# build artefacts
+build/
+dist/
+*.egg-info/
+
+# local tooling
+.claude/
+_private/
+backups/

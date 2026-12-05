@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Mickey
+GenericName=AI Mouse
+Comment=Tell it what to do; it finds the controls in any app and clicks them
+Exec=mickey
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=ai;mouse;automation;assistant;
+StartupNotify=false

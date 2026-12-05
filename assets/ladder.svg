@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" role="img" aria-label="How Mickey decides what to do next: it tries the cheapest source first and only asks a model or you when it has to.">
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="64" y1="0" x2="1216" y2="0">
+      <stop offset="0" stop-color="#5EEAD4"/>
+      <stop offset="1" stop-color="#A78BFA"/>
+    </linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#090D1A"/>
+      <stop offset="1" stop-color="#131B36"/>
+    </linearGradient>
+    <clipPath id="round"><rect width="1280" height="400" rx="28"/></clipPath>
+  </defs>
+  <g clip-path="url(#round)"><rect width="1280" height="400" fill="url(#bg)"/></g>
+  <rect x="0.5" y="0.5" width="1279" height="399" rx="28" fill="none" stroke="#FFFFFF" stroke-opacity="0.08"/>
+
+  <g font-family="'Segoe UI', 'Inter', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif">
+    <text x="64" y="68" font-size="30" font-weight="700" fill="#F8FAFC">Cheapest answer first</text>
+    <text x="64" y="100" font-size="18" fill="#94A3B8">For every step, Mickey tries these in order (simplified) and stops at the first one it trusts.</text>
+
+    <!-- the ladder: seven cards, left (free) to right (a person or a model) -->
+    <g font-size="16" font-weight="600" fill="#E2E8F0" text-anchor="middle">
+      <g transform="translate(64 150)"><rect width="150" height="150" rx="18" fill="#101831" stroke="#5EEAD4" stroke-opacity="0.55"/><text x="75" y="64">Replay</text><text x="75" y="88" font-size="13" font-weight="400" fill="#94A3B8">you showed it</text><text x="75" y="108" font-size="13" font-weight="400" fill="#94A3B8">this exact task</text></g>
+      <g transform="translate(232 150)"><rect width="150" height="150" rx="18" fill="#101831" stroke="#5EEAD4" stroke-opacity="0.5"/><text x="75" y="64">Memory</text><text x="75" y="88" font-size="13" font-weight="400" fill="#94A3B8">it did this</text><text x="75" y="108" font-size="13" font-weight="400" fill="#94A3B8">in this app before</text></g>
+      <g transform="translate(400 150)"><rect width="150" height="150" rx="18" fill="#101831" stroke="#7DD3C0" stroke-opacity="0.45"/><text x="75" y="64">App map</text><text x="75" y="88" font-size="13" font-weight="400" fill="#94A3B8">what each button</text><text x="75" y="108" font-size="13" font-weight="400" fill="#94A3B8">leads to</text></g>
+      <g transform="translate(568 150)"><rect width="150" height="150" rx="18" fill="#101831" stroke="#93C5FD" stroke-opacity="0.45"/><text x="75" y="64">Quick pick</text><text x="75" y="88" font-size="13" font-weight="400" fill="#94A3B8">a tiny local</text><text x="75" y="108" font-size="13" font-weight="400" fill="#94A3B8">decision model</text></g>
+      <g transform="translate(736 150)"><rect width="150" height="150" rx="18" fill="#101831" stroke="#A5B4FC" stroke-opacity="0.5"/><text x="75" y="64">Scorer</text><text x="75" y="88" font-size="13" font-weight="400" fill="#94A3B8">rank the buttons</text><text x="75" y="108" font-size="13" font-weight="400" fill="#94A3B8">against the goal</text></g>
+      <g transform="translate(904 150)"><rect width="150" height="150" rx="18" fill="#101831" stroke="#A78BFA" stroke-opacity="0.65"/><text x="75" y="64">A model</text><text x="75" y="88" font-size="13" font-weight="400" fill="#94A3B8">cloud or your</text><text x="75" y="108" font-size="13" font-weight="400" fill="#94A3B8">own vLLM</text></g>
+      <g transform="translate(1072 150)"><rect width="144" height="150" rx="18" fill="#101831" stroke="#C4B5FD" stroke-opacity="0.8"/><text x="72" y="64">You</text><text x="72" y="88" font-size="13" font-weight="400" fill="#94A3B8">if it's unsure,</text><text x="72" y="108" font-size="13" font-weight="400" fill="#94A3B8">it asks</text></g>
+    </g>
+
+    <!-- cost arrow -->
+    <path d="M64 336 H1216" stroke="url(#g)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M1204 328 L1216 336 L1204 344" fill="none" stroke="#A78BFA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="64" y="370" font-size="16" font-weight="600" fill="#5EEAD4">free and instant</text>
+    <text x="1216" y="370" font-size="16" font-weight="600" fill="#C4B5FD" text-anchor="end">slower, costs a model call</text>
+  </g>
+</svg>

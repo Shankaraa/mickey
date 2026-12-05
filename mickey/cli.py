@@ -1,0 +1,862 @@
+"""The `mickey` command.
+
+    mickey                     start the app (hotkey, overlay, tray-less; the hotkey is the whole UI)
+    mickey do "export INV-1003 as pdf"     run one task in the foreground window (terminal UI)
+    mickey guide "where is Save As?"       point at it; never clicks
+    mickey toggle | stop | status          talk to the running app (bind `mickey toggle` to a desktop shortcut)
+    mickey feedback <episode> up|down      teach from a finished run (only 👍 runs are learned from)
+    mickey record <name>  / replay <name>  teach a task by doing it once, and run it again
+    mickey recordings                      list what has been taught
+    mickey train [app] / bench [which]     train world models; measure grounding, next-action and end-to-end
+    mickey demo [-y]                       the whole loop on a simulated legacy ERP (no real input, no API key)
+    mickey program-demo [--out canvas.png] a generic two-window long-horizon program on the fake desktop
+    mickey mcp                             stdio MCP server, so other AI tools can use mickey's hands
+    mickey mcp-resume                      let MCP clients act again after you stopped them
+    mickey doctor [--setup-hotkey]         what works on this machine, and how to fix what doesn't
+    mickey release                         release any stuck keys or mouse buttons
+    mickey config [key=value ...]          show or change settings
+    mickey memory                          what has been learned, per app
+    mickey forget <app> [--keep-recordings] delete what was learned in one app (asks first)
+    mickey --version                       the installed version
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+import threading
+import time
+
+
+def _shell_agent(platform=None, llm=None, auto_yes: bool = False, tweak=None):
+    """A terminal-UI agent for one-shot commands (do/guide/replay/demo). Built by runtime.build_agent, the same
+    function the app uses, so both get the same parts and safety settings."""
+    from .core.config import load_config
+    from .core.log import setup_logging
+    from .runtime import build_agent
+    from .ui.terminal import TerminalShell
+
+    cfg = load_config()
+    if tweak is not None:
+        tweak(cfg)
+    setup_logging(cfg.log_level)
+    if platform is None:
+        from .platform import get_platform
+        platform = get_platform(cfg.platform)
+    holder: dict = {}
+
+    def answer(v, prompt=None):
+        holder["agent"].respond(v, prompt)
+
+    if auto_yes:
+        def inp(prompt: str) -> str:
+            # -y approves the plan only. A risky step ("Do it? [y/N]") still needs a human: with -y it's declined.
+            if "Go?" in prompt:
+                print(prompt + "y")
+                return "y"
+            print(prompt + "n  (-y doesn't approve risky steps)")
+            return ""
+        shell = TerminalShell(answer, input_fn=inp)
+    else:
+        shell = TerminalShell(answer)
+    agent = build_agent(cfg, platform, emit=shell.post, llm=llm)
+    holder["agent"] = agent
+    return agent, agent.store, platform, cfg
+
+
+def _close_agent(agent, store=None, platform=None) -> None:
+    """Releases what a one-shot agent holds: the observer's worker threads, the store, the platform."""
+    for fn in (getattr(getattr(agent, "observer", None), "close", None), getattr(store, "close", None),
+               getattr(platform, "shutdown", None)):
+        if callable(fn):
+            try:
+                fn()
+            except Exception:  # noqa: BLE001 -- cleanup must not mask the result
+                pass
+
+
+WELCOME = """Welcome to mickey, an AI mouse for any app.
+
+  1. Click into the app you want help with.
+  2. Press the hotkey (or run `mickey do "what you want"`) and say what you want.
+  3. mickey shows its plan, you approve it, and it clicks. Move the mouse or press Esc to stop at any time.
+  4. Reply 👍 when a run went right; that is how it learns your apps. Risky steps always ask first.
+
+  `mickey doctor` checks what works on this machine. `mickey demo` shows the whole loop safely.
+  Everything stays on this computer unless you turn on a cloud model.
+"""
+
+
+def _welcome(out=None) -> bool:
+    """Prints the short guide once per data folder. Returns True if it was shown."""
+    from .core.log import data_dir
+    mark = data_dir() / ".welcomed"
+    if mark.exists():
+        return False
+    print(WELCOME, file=out or sys.stdout)
+    try:
+        mark.write_text(time.strftime("%Y-%m-%d"), encoding="utf-8")
+    except OSError:
+        pass
+    return True
+
+
+def cmd_run(a) -> int:
+    from .app import App
+    _welcome()
+    return App(shell=a.shell).run()
+
+
+def _forward(op: str, **kw) -> int:
+    from .app import send_control
+    r = send_control({"op": op, **kw})
+    if r is None:
+        print("mickey isn't running. Start it with `mickey`.")
+        return 1
+    if op == "status":
+        print(json.dumps(r, indent=2))
+    elif not r.get("ok"):
+        print(r.get("error", "failed"))
+        return 1
+    return 0
+
+
+def cmd_do(a, mode: str = "act") -> int:
+    from .agent.loop import Task
+    from .runtime import request_mode
+    text = " ".join(a.task)
+    _welcome()
+    agent, store, platform, cfg = _shell_agent(auto_yes=a.yes)
+    try:
+        if a.delay:
+            print(f"Switch to the target window… starting in {a.delay}s")
+            time.sleep(a.delay)
+        ctx = agent.observer.snapshot_context()
+        m, why = request_mode(text, ctx.get("window"), cfg, mode="guide" if mode == "guide" else None)
+        if m is None:
+            print(why)
+            return 2
+        r = agent.run(Task(text=text, mode=m, context=ctx))
+        return 0 if r.get("ok") or m == "guide" else 2
+    finally:
+        _close_agent(agent, store, platform)
+
+
+def cmd_listen(a) -> int:
+    """Experimental: speak a request. It is transcribed locally, shown to you, and only runs after you confirm."""
+    from .voice import FasterWhisperTranscriber, VoiceUnavailable, listen_once
+    try:
+        print("Loading the speech model (the first time it downloads about 75 MB, then it is instant)…")
+        tr = FasterWhisperTranscriber(a.model)
+        print(f"Listening for {a.seconds:g} seconds… say what you want done (for example: \"Hey Mickey, open Notepad\").")
+        text = listen_once(tr, seconds=a.seconds)
+    except VoiceUnavailable as e:
+        print(e)
+        return 2
+    if not text:
+        print("I didn't catch anything. Try again a bit closer to the microphone.")
+        return 2
+    print(f"I heard: {text!r}")
+    if not a.yes:
+        if input("Run this? [y/N] ").strip().lower() not in ("y", "yes"):
+            print("Okay, not running it.")
+            return 0
+    a.task, a.delay = text.split(), a.delay
+    return cmd_do(a)
+
+
+def cmd_feedback(a) -> int:
+    from .app import send_control
+    ok = a.verdict.lower() in ("up", "yes", "good", "1", "true", "👍")
+    r = send_control({"op": "feedback", "ok": ok, "episode": a.episode})
+    if r is not None:                       # the running app took it (it also retrains from it)
+        if not r.get("ok"):
+            print(r.get("error", "failed"))
+            return 1
+        print("Thanks. I'll learn from that run." if ok else "Noted. I won't learn from that run.")
+        return 0
+    from .memory.store import Store
+    s = Store()
+    try:
+        s.mark(a.episode, ok)
+    finally:
+        s.close()
+    print("Thanks. I'll learn from that run." if ok else "Noted. I won't learn from that run.")
+    return 0
+
+
+def cmd_record(a) -> int:
+    from .core.config import load_config
+    from .memory.replay import Recorder
+    from .memory.store import Store
+    from .perception.observer import Observer
+    from .platform import get_platform
+    cfg = load_config()
+    p = get_platform(cfg.platform)
+    store = Store()
+    obs = Observer(p, cfg.perception)
+    rec = Recorder(p, obs, store, on_step=lambda d: print(f"  ● {d}"))
+    try:
+        print(f"Switch to the app. Recording “{a.name}” starts in {a.delay}s…")
+        time.sleep(a.delay)
+        monitored = rec.start(a.name, a.task or a.name)
+        if not monitored:
+            print("This desktop doesn't let me watch your clicks. Use `mickey` and say each step "
+                  "(\"click Save\") while recording, or run `mickey doctor`.")
+            rec.stop(keep=False)
+            return 1
+        print("Recording. Do the task, then press Enter here to finish.")
+        try:
+            input()
+        except (EOFError, KeyboardInterrupt):
+            pass
+        ep = rec.stop(keep=True)
+        print(f"Learned “{a.name}” ({rec.step} steps, episode {ep}). Run it with: mickey replay {a.name}")
+        return 0
+    finally:
+        if getattr(rec, "active", False):
+            try:
+                rec.stop(keep=False)
+            except Exception:  # noqa: BLE001
+                pass
+        for fn in (obs.close, store.close, p.shutdown):
+            try:
+                fn()
+            except Exception:  # noqa: BLE001
+                pass
+
+
+def cmd_replay(a) -> int:
+    from .agent.loop import Task
+    from .runtime import find_recording, request_mode
+    agent, store, platform, cfg = _shell_agent(auto_yes=a.yes)
+    try:
+        if a.delay:
+            print(f"Switch to the target window… starting in {a.delay}s")
+            time.sleep(a.delay)
+        ctx = agent.observer.snapshot_context()
+        win = ctx.get("window")
+        found = find_recording(store, a.name, win.key() if win is not None else None)
+        if found is None:
+            print(f"No recording called “{a.name}”. See `mickey recordings`.")
+            return 1
+        ep, task = found
+        m, why = request_mode(task, win, cfg, mode="act")     # a replay acts, unless the app is guide-only / blocked
+        if m is None:
+            print(why)
+            return 2
+        r = agent.run(Task(text=task, mode=m, replay_episode=ep if m == "act" else None, context=ctx))
+        return 0 if r.get("ok") else 2
+    finally:
+        _close_agent(agent, store, platform)
+
+
+def cmd_recordings(a) -> int:
+    from .memory.store import Store
+    s = Store()
+    rows = [e for e in s.episodes() if e.get("source") == "demo" or e.get("name")]
+    if not rows:
+        print("Nothing taught yet. Try `mickey record <name>` or say “record <name>” in the bar.")
+    for e in rows:
+        n = len(s.episode(e["id"]))
+        print(f"  {e.get('name') or '-':<24} {n:>2} steps  {e['app']:<28} {e['task'][:50]}")
+    s.close()
+    return 0
+
+
+def cmd_map(a) -> int:
+    """What mickey has learned about each app: its screens, the reliable clicks between them, and the skills."""
+    from .memory.appmap import AppMap
+    from .memory.store import Store
+    s = Store()
+    apps = [a.app] if a.app else [x for x, _ in s.apps()]
+    if not apps:
+        print("Nothing learned yet. Run some tasks and confirm the ones that went right.")
+    for app in apps:
+        m = AppMap.build(app, s.history(app), s.episodes(app))
+        st = m.stats()
+        print(f"{app}: {st['screens']} screens, {st['reliable']}/{st['edges']} reliable clicks, {st['skills']} skills")
+        for k in m.skills()[: a.top]:
+            print("   " + k.line())
+    s.close()
+    return 0
+
+
+def cmd_cards(a) -> int:
+    """Button cards: list, export to a file, or import from one. Nothing is uploaded; files are the only transport."""
+    import json
+    from .memory.cards import CardBook
+    from .memory.store import Store
+    s = Store()
+    book = CardBook(s)
+    try:
+        if a.action == "export":
+            if not a.app or not a.file:
+                print("usage: mickey cards export <app> <file>")
+                return 2
+            data = book.export(a.app)
+            Path(a.file).write_text(json.dumps(data, indent=1), encoding="utf-8")
+            print(f"exported {len(data['cards'])} cards for {a.app} to {a.file} (secrets removed, nothing uploaded)")
+            return 0
+        if a.action == "import":
+            path = a.file or a.app
+            if not path:
+                print("usage: mickey cards import <file>")
+                return 2
+            n = book.import_(json.loads(Path(path).read_text(encoding="utf-8")))
+            s.flush()
+            print(f"imported {n} cards. They inform the planner but are only trusted once they work on this machine.")
+            return 0
+        apps = [a.app] if a.app else [x for x, _ in s.apps()]
+        for app in apps:
+            st = book.stats(app)
+            print(f"{app}: {st['cards']} cards, {st['trusted']} trusted, {st['risky']} risky controls")
+        return 0
+    finally:
+        s.close()
+
+
+def _ago(ts: float, now: float | None = None) -> str:
+    if not ts:
+        return "never"
+    d = max(0.0, (now or time.time()) - ts)
+    for unit, n in (("day", 86400), ("hour", 3600), ("minute", 60)):
+        if d >= n:
+            k = int(d // n)
+            return f"{k} {unit}{'s' if k != 1 else ''} ago"
+    return "just now"
+
+
+def cmd_memory(a) -> int:
+    """What has been learned, per app, in plain words."""
+    from .core.log import data_dir
+    from .memory.cards import CardBook
+    from .memory.store import Store
+    s = Store()
+    try:
+        rows = s.summary()
+        if not rows:
+            print("Nothing learned yet. Run a task and reply 👍 when it went right, or teach one with `mickey record`.")
+            return 0
+        book = CardBook(s)
+        for r in rows:
+            st = book.stats(r["app"])
+            print(f"{r['app']}")
+            print(f"   {r['runs']} runs ({r['confirmed']} confirmed, {r['recordings']} taught) · {r['steps']} steps · "
+                  f"{st['cards']} button cards ({st['trusted']} trusted) · last used {_ago(r['last'])}")
+        print(f"\nStored in {data_dir()}. `mickey forget <app>` deletes one app's memory.")
+        return 0
+    finally:
+        s.close()
+
+
+def cmd_forget(a) -> int:
+    """Deletes one app's runs, steps, button cards and decision head. Asks first unless -y. When the app is running,
+    it does the deleting itself (so it also drops what it holds in memory and can't write it back)."""
+    from .app import send_control
+    from .decide.head import forget_head
+    from .memory.store import Store
+    running = send_control({"op": "status"}, timeout=0.3) is not None      # checked before anything is deleted
+    s = Store()
+    try:
+        known = {r["app"]: r for r in s.summary()}
+        if a.app not in known:
+            print(f"Nothing is stored for {a.app!r}." + (f" Known apps: {', '.join(sorted(known))}." if known else ""))
+            return 1
+        r = known[a.app]
+        keep = " (taught recordings are kept)" if a.keep_recordings else ""
+        if not a.yes:
+            ans = input(f"Forget {r['runs']} runs and {r['steps']} steps in {a.app}{keep}? This can't be undone. [y/N] ")
+            if ans.strip().lower() not in ("y", "yes"):
+                print("Kept everything.")
+                return 1
+    finally:
+        s.close()
+    if running:
+        rep = send_control({"op": "forget", "app": a.app, "keep_recordings": bool(a.keep_recordings)}, timeout=10)
+        if rep is None:
+            print("mickey is running but didn't answer. Nothing was deleted; stop it or try again.")
+            return 1
+        if not rep.get("ok"):
+            print(rep.get("error", "failed") + " Nothing was deleted.")
+            return 1
+        n, head = rep.get("forgot") or {}, rep.get("head")
+    else:
+        s = Store()
+        try:
+            n = s.forget(a.app, keep_named=a.keep_recordings)
+        finally:
+            s.close()
+        head = forget_head(a.app)
+        from .decide.calibrate import forget_app as forget_cal
+        from .world.planner import forget_app_files
+        forget_cal(a.app)
+        forget_app_files(a.app)
+    print(f"Forgot {n.get('episodes', 0)} runs, {n.get('steps', 0)} steps and {n.get('cards', 0)} button cards in "
+          f"{a.app}" + (", and its trained decision head" if head else "") + ".")
+    return 0
+
+
+def cmd_train(a) -> int:
+    from .core.config import load_config
+    from .memory.store import Store
+    from .world.planner import train_app
+    cfg = load_config()
+    s = Store()
+    apps = [a.app] if a.app else [x for x, _ in s.apps()]
+    if not apps:
+        print("No confirmed runs yet. Use mickey, give 👍 to runs that went right, then train.")
+    for app in apps:
+        m = train_app(s, app, epochs=a.epochs or cfg.world.train_epochs, latent=cfg.world.latent_dim,
+                      hidden=cfg.world.hidden)
+        if m is None:
+            print(f"  {app}: not enough confirmed steps yet (need 8+)")
+        else:
+            r = m.report
+            print(f"  {app}: trained on {r.n} steps · val loss {r.val_loss} (no-change baseline "
+                  f"{r.identity_val_loss}). Run `mickey bench nextaction` to decide whether to trust it.")
+        if cfg.decide.enabled:
+            from .decide.head import train_and_calibrate
+            out = train_and_calibrate(s, app, cfg.decide.threshold)
+            if out is None:
+                print(f"  {app}: quick decisions: not enough confirmed steps yet (need 6+)")
+            else:
+                c, st, _h = out
+                state = "acts on its own" if c.trusted else "watching only (shadow mode)"
+                print(f"  {app}: quick decisions: held-out accuracy {st['accuracy']} · precision above "
+                      f"{c.threshold:.2f}: {c.precision} on {c.coverage:.0%} of steps · {st['median_ms']} ms → {state}")
+    s.close()
+    return 0
+
+
+def cmd_bench(a) -> int:
+    os.environ.setdefault("MICKEY_PLATFORM", "fake")
+    if a.which == "latency":
+        from .bench import latency
+        r = latency.run(max(1, a.reps))
+        print(latency.format_report(r))
+        if a.out:
+            import json as _json
+            Path(a.out).write_text(_json.dumps(r, indent=2), encoding="utf-8")
+        return 0 if r["budget"]["ok"] else 1
+    from .bench.run import main as bench_main
+    r = bench_main(a.which, a.reps, a.out)
+    if "grounding" in r:
+        for k in ("grounding", "grounding_noisy"):
+            g = r[k]
+            print(f"{k:<16} top1 {g['top1']:.2f} · answered locally {g['local_rate']:.0%} · "
+                  f"local precision {g['local_precision']} · OCR noise {g['ocr_noise']}")
+    if "teach" in r:
+        ok = sum(1 for x in r["teach"] if x["ok"])
+        print(f"teaching runs    {ok}/{len(r['teach'])} succeeded (scripted teacher)")
+    for app, v in (r.get("nextaction") or {}).items():
+        print(f"next-action      {app}: memory acc {v['memory']['accuracy']:.2f} ({v['memory']['median_ms']} ms) · "
+              f"world acc {v['world']['accuracy']:.2f} prec {v['world']['precision']} ({v['world']['median_ms']} ms)"
+              f" · world trusted: {v['world_trusted']}")
+        d = v.get("decide")
+        if d:
+            print(f"quick decision   {app}: acc {d['accuracy']} · prec {d['precision']} · answers {d['coverage']} "
+                  f"({d['median_ms']} ms) · above 0.85: prec {d['precision_at_thr']} on {d['coverage_at_thr']:.0%} "
+                  f"· ECE {d['ece_raw']}→{d['ece']} · trusted: {d['trusted']}")
+    if "e2e_no_llm" in r:
+        print(f"end-to-end       {r['e2e_no_llm']['success_rate']:.0%} of tasks completed with no LLM calls")
+    if "e2e_decide" in r:
+        e = r["e2e_decide"]
+        n = sum(s == "decide" for x in e["runs"] for s in x["sources"])
+        print(f"quick decisions  {e['success_rate']:.0%} of tasks completed with clicks from the decision layer only "
+              f"({n} steps; trusted for {', '.join(k for k, v in e['trusted'].items() if v) or 'no app'})")
+    if a.out:
+        print(f"full report: {a.out}")
+    return 0
+
+
+def cmd_program_demo(a) -> int:
+    """A read-only reference window plus a fake drawing app; a checked generic program draws an outline.
+    No input reaches the real desktop. The sample image is synthetic, not a photograph."""
+    from .bench.program_demo import run
+    from pathlib import Path
+    r = run(Path(a.out) if a.out else None, a.style)
+    print(f"Generic two-window program: {'OK' if r['ok'] else 'failed'} · {r['strokes']} strokes, "
+          f"{r['points']} pointer points · {r['ms'] / 1000:.1f} s · {r['result']}")
+    print(f"Canvas: {r['output']}")
+    return 0 if r["ok"] else 1
+
+
+def _offline(cfg) -> None:
+    """The demo must behave the same for everyone and never send anything anywhere, whatever the user's own settings."""
+    cfg.llm.vision_model = ""
+    cfg.llm.fast_model = ""
+    cfg.safety.send_screenshots_to_cloud = False
+    cfg.decide.model = ""
+    cfg.decide.base_url = ""
+
+
+def cmd_demo(a) -> int:
+    """The full loop on the simulated legacy ERP: teach once with a scripted teacher, then repeat a *different*
+    invoice with no AI at all, from memory. Shows what mickey does without touching the real desktop."""
+    from .agent.loop import Task
+    from .bench.scenarios import scenarios
+    from .core.scripted_llm import ScriptedLLM
+    from .platform.fake import FakePlatform
+    os.environ.setdefault("MICKEY_HOME", os.path.join(os.path.expanduser("~"), ".cache", "mickey-demo"))
+    sc = {s.name: s for s in scenarios()}
+    print("\n1) A legacy ERP with no accessibility (the kind of app no model was trained on).")
+    print("   I read it with OCR plus a pixel detector, and a scripted teacher shows me one invoice export.\n")
+    p = FakePlatform()
+    p.focus_app, p.state["acmeerp.exe"] = "acmeerp.exe", "main"
+    teacher = ScriptedLLM(sc["export_INV-1001"].rules)
+    agent, store, _, _ = _shell_agent(platform=p, llm=teacher, auto_yes=True, tweak=_offline)
+    agent.motion_ms = lambda d: 0
+    r = agent.run(Task("export invoice INV-1001 as pdf"))
+    store.mark(r["episode"], bool(r.get("ok")))
+    print(f"\n   👍 recorded for episode {r['episode']}  (teacher LLM calls: {teacher.calls})")
+    print("\n2) Now a different invoice, with the LLM switched off. Watch where each step comes from.\n")
+    p2 = FakePlatform()
+    p2.focus_app, p2.state["acmeerp.exe"] = "acmeerp.exe", "main"
+    from .core.llm import LLMClient
+    agent2, store2, _, _ = _shell_agent(platform=p2, llm=LLMClient("", "", ""), auto_yes=True, tweak=_offline)
+    agent2.motion_ms = lambda d: 0
+    r2 = agent2.run(Task("export invoice INV-1003 as pdf", auto_approve=True))
+    print(f"\n   Final screen: {p2.state['acmeerp.exe']}  →  {'success' if p2.state['acmeerp.exe'] == 'exported' else 'not done'}"
+          f"  ·  {r2.get('ms', 0)} ms total, 0 LLM calls")
+    print("\n3) Safety: asking it to delete is gated, even with a plan approved.\n")
+    p3 = FakePlatform()
+    p3.focus_app, p3.state["acmeerp.exe"] = "acmeerp.exe", "invoice_1001"
+    rogue = ScriptedLLM([(r"delete", r"Invoice", {"type": "click", "name": r"Delete", "reason": "Delete the invoice"})])
+    agent3, store3, _, _ = _shell_agent(platform=p3, llm=rogue, tweak=_offline)
+    agent3.motion_ms = lambda d: 0
+    show = agent3._ui_emit
+
+    def scripted_user(kind, d):
+        if kind == "plan":
+            print(f"   plan: {d['steps']}  → you approve it")
+            threading.Timer(0.05, agent3.respond, args=(True, d.get("prompt"))).start()
+        elif kind == "confirm":
+            print(f"   ⚠ asks first: {d['desc']} — {d['reason']}")
+            print("     → you say no")
+            threading.Timer(0.05, agent3.respond, args=(False, d.get("prompt"))).start()
+        else:
+            show(kind, d)
+    agent3._ui_emit = scripted_user
+    agent3.run(Task("delete invoice INV-1001"))
+    print(f"   Invoice screen after: {p3.state['acmeerp.exe']} (nothing deleted)\n")
+    for s in (store, store2, store3):
+        s.close()
+    return 0
+
+
+def cmd_mcp(a) -> int:
+    from .mcp.server import main as mcp_main
+    return mcp_main()
+
+
+def cmd_mcp_resume(a) -> int:
+    """After you stopped an MCP client (moved the mouse, pressed Esc), lets it act again. Local only."""
+    from .mcp.server import request_resume
+    request_resume()
+    print("MCP clients may act again. Moving the mouse or pressing Esc stops them, as before.")
+    return 0
+
+
+def cmd_doctor(a) -> int:
+    from .core.config import config_path, load_config
+    from .core.log import data_dir
+    cfg = load_config()
+    print(f"mickey · Python {sys.version.split()[0]} · {sys.platform}")
+    print(f"config  {config_path()}")
+    print(f"data    {data_dir()}")
+
+    def line(ok, what, fix=""):
+        print(f"  {'✓' if ok else '·'} {what}" + (f"\n      → {fix}" if fix and not ok else ""))
+
+    try:
+        import numpy  # noqa: F401
+        line(True, "numpy")
+    except ImportError:
+        line(False, "numpy", "pip install numpy")
+    try:
+        import PIL  # noqa: F401
+        line(True, "Pillow")
+    except ImportError:
+        line(False, "Pillow", "pip install pillow")
+    try:
+        import tkinter  # noqa: F401
+        line(True, "overlay UI (tkinter)")
+    except ImportError:
+        line(False, "overlay UI (tkinter)", "the terminal UI is used; install your distro's python3-tk for the overlay")
+    from .perception.ocr import make_ocr
+    ocr = make_ocr(cfg.perception.ocr)
+    line(ocr is not None, f"OCR engine ({type(ocr).__name__ if ocr else 'none'})",
+         "pip install rapidocr-onnxruntime   (or install tesseract) — needed for legacy apps without accessibility")
+    line(bool(cfg.api_key()), f"LLM key ({cfg.llm.api_key_env})",
+         f"set {cfg.llm.api_key_env} in your environment or {config_path().parent / '.env'} — or teach tasks with record")
+    try:
+        from .platform import get_platform
+        p = get_platform(cfg.platform)
+        c = p.capabilities()
+        print(f"platform  {p.name}")
+        line(c.a11y, "accessibility (Tier 1)")
+        line(c.screenshot, "screenshots")
+        line(c.input, "mouse and keyboard control",
+             "accessibility actions only: mickey can press named buttons and fill fields, but not point, drag or "
+             "send keys. On Wayland allow uinput (see README)" if getattr(c, "a11y_actions", False) else "")
+        line(c.cursor_shape, "cursor shape (Tier 0)")
+        line(c.input_monitor, "physical input monitor (instant kill switch, recording)",
+             "on Linux: add yourself to the 'input' group (sudo usermod -aG input $USER), then log in again")
+        line(c.global_hotkey, "global hotkey", "bind a desktop shortcut to `mickey toggle` (see --setup-hotkey)")
+        for n in c.notes:
+            print(f"      {n}")
+        if a.setup_hotkey and sys.platform.startswith("linux") and not c.global_hotkey:
+            _setup_gnome_hotkey()
+        p.shutdown()
+        ready = c.input or getattr(c, "a11y_actions", False)
+        print("\n" + ("Ready: try `mickey demo`, then `mickey do \"...\"` in a real app." if ready else
+                      "Not ready to act yet: fix the items marked · above. `mickey demo` still works without them."))
+    except Exception as e:  # noqa: BLE001
+        line(False, f"platform: {e}")
+    return 0
+
+
+def _setup_gnome_hotkey() -> None:
+    if not shutil.which("gsettings"):
+        print("      gsettings not found; add a shortcut for `mickey toggle` in your desktop settings.")
+        return
+    from .platform.linux import gnome_keybinding_commands
+    exe = f"{sys.executable} -m mickey toggle"
+    cmds = gnome_keybinding_commands(exe)
+    print("      This will add a GNOME shortcut Ctrl+Shift+Space → mickey toggle:")
+    for c in cmds:
+        print("        " + " ".join(c))
+    if input("      Apply? [y/N] ").strip().lower() != "y":
+        return
+    key = "org.gnome.settings-daemon.plugins.media-keys"
+    path = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/mickey/"
+    cur = subprocess.run(["gsettings", "get", key, "custom-keybindings"], capture_output=True, text=True).stdout.strip()
+    items = [x.strip(" '") for x in cur.strip("@as []").split(",") if x.strip(" '")]
+    if path not in items:
+        items.append(path)
+    subprocess.run(["gsettings", "set", key, "custom-keybindings", str(items)], check=False)
+    for c in cmds:
+        subprocess.run(c, check=False)
+    print("      Done. Start `mickey` and press Ctrl+Shift+Space.")
+
+
+def cmd_release(a) -> int:
+    from .app import send_control
+    r = send_control({"op": "release"})
+    if r is not None and r.get("ok"):
+        return 0
+    from .platform import get_platform
+    p = get_platform()
+    fn = getattr(p, "release_all", None)
+    if callable(fn):
+        fn()
+    p.shutdown()
+    return 0
+
+
+def cmd_config(a) -> int:
+    from .core.config import file_config, load_config, save_config, set_value
+    if not a.set:
+        print(json.dumps(load_config().to_dict(), indent=2))
+        return 0
+    cfg = file_config()          # the file plus defaults; environment overrides are never written back
+    for kv in a.set:
+        if "=" not in kv:
+            print(f"expected key=value, got {kv!r}")
+            return 1
+        k, v = kv.split("=", 1)
+        try:
+            set_value(cfg, k.strip(), v)
+        except KeyError:
+            print(f"unknown setting {k.strip()!r}. `mickey config` lists them (use section.name, e.g. ui.hotkey).")
+            return 1
+        except ValueError as e:
+            print(f"bad value: {e}")
+            return 1
+    path = save_config(cfg)
+    print(f"saved {path}")
+    return 0
+
+
+def cmd_use(a) -> int:
+    """Switch the model server in one command (a preset from core/providers.py), then check it answers."""
+    from .core.config import file_config, save_config
+    from .core.llm import LLMClient, LLMError
+    from .core.providers import PROVIDERS, apply_provider
+    if not a.provider:
+        print("Model servers you can switch to:\n")
+        for p in PROVIDERS.values():
+            print(f"  {p.name:<10} {'local ' if p.local else 'hosted'}  {p.base_url}\n             {p.note}")
+        print("\nExample: mickey use vllm --model Qwen/Qwen3-8B-Instruct")
+        return 0
+    cfg = file_config()
+    try:
+        p = apply_provider(cfg, a.provider, model=a.model or "", base_url=a.base_url or "")
+    except KeyError:
+        print(f"unknown provider {a.provider!r}. Run `mickey use` to see the list.")
+        return 1
+    client = LLMClient(cfg.llm.base_url, cfg.llm.model or "x", cfg.api_key() or "local", 5.0, 0)
+    models: list[str] = []
+    try:
+        models = client.list_models()
+    except LLMError:
+        pass
+    if p.local and not cfg.llm.model:
+        if models:
+            cfg.llm.model = models[0]
+        else:
+            print(f"{p.name} isn't answering at {cfg.llm.base_url}, and no --model was given.\n{p.note}")
+            return 1
+    path = save_config(cfg)
+    print(f"Using {p.name}: {cfg.llm.base_url}  model {cfg.llm.model}\n(saved {path})")
+    if models:
+        print("The server is up. Models it offers: " + ", ".join(models[:8]))
+    elif p.local:
+        print(f"Heads up: nothing is answering at {cfg.llm.base_url} yet.\n{p.note}")
+    elif p.api_key_env and not cfg.api_key():
+        print(f"Set {p.api_key_env} (in your environment or a .env file) before running a task.")
+    return 0
+
+
+def cmd_models(a) -> int:
+    from .core.config import load_config
+    from .core.llm import LLMClient, LLMError
+    cfg = load_config()
+    c = LLMClient(cfg.llm.base_url, cfg.llm.model or "x", cfg.api_key() or "local", 8.0, 0)
+    try:
+        names = c.list_models()
+    except LLMError as e:
+        print(e)
+        return 2
+    print(f"{cfg.llm.base_url} offers {len(names)} model(s):")
+    for n in names:
+        print(("* " if n == cfg.llm.model else "  ") + n)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="mickey", description="An AI mouse for any app.")
+    ap.add_argument("--shell", choices=["auto", "tk", "terminal"], default=None, help="UI for the app")
+    from . import __version__
+    ap.add_argument("--version", action="version", version=f"mickey {__version__}")
+    sub = ap.add_subparsers(dest="cmd")
+
+    def task_cmd(name, help_):
+        sp = sub.add_parser(name, help=help_)
+        sp.add_argument("task", nargs="+")
+        sp.add_argument("-y", "--yes", action="store_true", help="approve the plan automatically (risky steps still ask)")
+        sp.add_argument("--delay", type=float, default=0.0, help="seconds to wait so you can switch windows")
+        return sp
+    task_cmd("do", "run one task in the foreground window")
+    task_cmd("guide", "point at something without clicking")
+    for n in ("toggle", "stop", "status", "release", "recordings", "mcp", "mcp-resume"):
+        sub.add_parser(n)
+    sp = sub.add_parser("use", help="switch model server: deepseek, openai, openrouter, vllm, ollama, llamacpp, lmstudio")
+    sp.add_argument("provider", nargs="?")
+    sp.add_argument("--model", default=None)
+    sp.add_argument("--base-url", default=None)
+    sub.add_parser("models", help="list the models the configured server offers")
+    sp = sub.add_parser("listen", help="(experimental) speak a request; needs: pip install -e \".[voice]\"")
+    sp.add_argument("--seconds", type=float, default=5.0, help="how long to listen")
+    sp.add_argument("--model", default="tiny.en", help="faster-whisper model name")
+    sp.add_argument("-y", "--yes", action="store_true", help="don't ask me to confirm what I heard (the plan is still shown)")
+    sp.add_argument("--delay", type=float, default=0.0, help="seconds to wait so you can switch windows")
+    sp = sub.add_parser("feedback")
+    sp.add_argument("episode", type=int)
+    sp.add_argument("verdict")
+    sp = sub.add_parser("record")
+    sp.add_argument("name")
+    sp.add_argument("--task", default="")
+    sp.add_argument("--delay", type=float, default=3.0)
+    sp = sub.add_parser("replay")
+    sp.add_argument("name")
+    sp.add_argument("-y", "--yes", action="store_true")
+    sp.add_argument("--delay", type=float, default=0.0)
+    sp = sub.add_parser("map", help="show what mickey has learned about an app")
+    sp.add_argument("app", nargs="?")
+    sp.add_argument("--top", type=int, default=10)
+    sp = sub.add_parser("cards", help="list, export or import button cards (files only, nothing is uploaded)")
+    sp.add_argument("action", nargs="?", default="list", choices=["list", "export", "import"])
+    sp.add_argument("app", nargs="?")
+    sp.add_argument("file", nargs="?")
+    sp = sub.add_parser("train")
+    sp.add_argument("app", nargs="?")
+    sp.add_argument("--epochs", type=int, default=0)
+    sp = sub.add_parser("bench")
+    sp.add_argument("which", nargs="?", default="all", choices=["all", "grounding", "nextaction", "e2e", "latency"])
+    sp.add_argument("--reps", type=int, default=3)
+    sp.add_argument("--out", default=None)
+    sp = sub.add_parser("demo")
+    sp.add_argument("-y", "--yes", action="store_true")
+    sp.add_argument("--slow", action="store_true", help="pause between parts, for screen recordings")
+    sp = sub.add_parser("program-demo", help="simulate two windows and a generic long-horizon drawing program")
+    sp.add_argument("--out", default=None, help="optional path for the simulated canvas PNG")
+    sp.add_argument("--style", choices=["outline", "watercolor"], default="outline")
+    sp = sub.add_parser("doctor")
+    sp.add_argument("--setup-hotkey", action="store_true")
+    sp = sub.add_parser("config")
+    sp.add_argument("set", nargs="*")
+    sub.add_parser("memory", help="what has been learned, per app")
+    sp = sub.add_parser("forget", help="delete what was learned in one app")
+    sp.add_argument("app")
+    sp.add_argument("--keep-recordings", action="store_true", help="keep tasks taught with `mickey record`")
+    sp.add_argument("-y", "--yes", action="store_true", help="don't ask")
+    return ap
+
+
+def _force_utf8_output() -> None:
+    """The Windows console defaults to a legacy code page that can't print ✓ → 👍; never crash on output."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
+def main(argv=None) -> int:
+    _force_utf8_output()
+    a = build_parser().parse_args(argv)
+    cmd = a.cmd
+    if cmd is None:
+        return cmd_run(a)
+    if cmd in ("toggle", "stop", "status"):
+        return _forward(cmd)
+    table = {"do": cmd_do, "guide": lambda x: cmd_do(x, "guide"), "listen": cmd_listen, "use": cmd_use, "models": cmd_models, "feedback": cmd_feedback, "record": cmd_record,
+             "replay": cmd_replay, "recordings": cmd_recordings, "train": cmd_train, "map": cmd_map, "cards": cmd_cards, "bench": cmd_bench,
+             "demo": cmd_demo, "program-demo": cmd_program_demo, "mcp": cmd_mcp,
+             "doctor": cmd_doctor, "release": cmd_release, "config": cmd_config,
+             "memory": cmd_memory, "forget": cmd_forget, "mcp-resume": cmd_mcp_resume}
+    try:
+        return table[cmd](a)
+    except KeyboardInterrupt:
+        print("\nStopped.")
+        return 130
+    except Exception as e:  # noqa: BLE001 -- one clear line for people, the full trace for the log
+        return _fail(cmd, e)
+
+
+def _fail(cmd: str, e: BaseException) -> int:
+    import traceback
+    from .core.log import data_dir
+    if os.environ.get("MICKEY_DEBUG"):
+        raise e
+    try:                                   # the trace goes to the log file only, never to the person's terminal
+        with open(data_dir() / "mickey.log", "a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%H:%M:%S')} ERROR mickey.cli: `mickey {cmd}` failed\n")
+            f.write("".join(traceback.format_exception(type(e), e, e.__traceback__)))
+    except OSError:
+        pass
+    print(f"✗ mickey {cmd} hit an unexpected problem: {type(e).__name__}: {e}", file=sys.stderr)
+    print(f"  Details are in {data_dir() / 'mickey.log'}. `mickey doctor` checks this machine; "
+          f"MICKEY_DEBUG=1 shows the full trace.", file=sys.stderr)
+    return 3
+
+
+if __name__ == "__main__":
+    sys.exit(main())

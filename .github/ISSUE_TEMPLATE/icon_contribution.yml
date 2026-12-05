@@ -1,0 +1,33 @@
+name: Icon contribution
+description: Share Mickey art (icons, moods, stickers) you drew or want to draw
+title: "Icon: <what it is>"
+labels: ["icons", "good first issue"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! Please read the style guide first: [docs/ICONS.md](../blob/main/docs/ICONS.md).
+        Keep Mickey cute, original, and on the palette.
+  - type: input
+    id: what
+    attributes:
+      label: What is it?
+      description: A state icon, a new mood, an app icon, a sticker, a seasonal Mickey...
+    validations:
+      required: true
+  - type: textarea
+    id: art
+    attributes:
+      label: Your art
+      description: Drag a transparent PNG here (40x40, plus 80x80 if you have it). A sketch or work in progress is fine too.
+    validations:
+      required: true
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: Rights
+      options:
+        - label: I made this myself (no AI-generated images I can't share, no characters I don't own).
+          required: true
+        - label: I'm happy for the project to use it under its license (Apache-2.0) and to credit me in CREDITS.md.
+          required: true

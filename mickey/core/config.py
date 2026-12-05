@@ -1,0 +1,282 @@
+"""Configuration. Defaults come from code, then a JSON file (~/.config/mickey/config.json or %APPDATA%\\mickey\\config.json),
+then environment variables. It deliberately uses JSON so it needs no extra dependencies.
+A `.env` file in the repo root or in phase1/ is read too, so the existing DEEPSEEK_API_KEY setup keeps working.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from .log import get_logger
+
+log = get_logger("config")
+
+
+@dataclass
+class LLMConfig:
+    base_url: str = "https://api.deepseek.com"
+    model: str = "deepseek-chat"
+    api_key_env: str = "DEEPSEEK_API_KEY"
+    fast_model: str = ""                 # e.g. a local llama.cpp model: fast_base_url=http://127.0.0.1:8080/v1
+    fast_base_url: str = ""
+    fast_api_key_env: str = ""
+    vision_model: str = ""               # e.g. "deepseek-v4-flash-vision-exp"; empty means no cloud vision
+    timeout_s: float = 20.0
+    max_retries: int = 2
+    tool_calling: str = "auto"           # auto | on | off. Use the model's native function calling for actions (falls back to JSON)
+
+
+@dataclass
+class SafetyConfig:
+    auto_run_safe_plans: bool = False    # off by default: every plan waits for Enter (adversarial review A3)
+    lock_mouse: bool = True              # block physical mouse input during long drawings; any key unlocks and stops
+    auto_approve_programs: bool = False  # opt-in: skip the separate consent card for long drawing/typing programs
+    auto_run_after_trust: int = 3        # after this many confirmed runs of the same app and task, auto-run is offered
+    countdown_ms: int = 1200
+    kill_on_mouse_move_px: int = 12
+    send_screenshots_to_cloud: bool = False   # privacy default: screenshots stay local unless enabled
+    redact_secrets_in_prompts: bool = True
+    max_steps_per_task: int = 0          # 0 = no cap. The kill switch, the stuck-loop guard and the safety gate still apply
+    blocked_apps: list = field(default_factory=lambda: ["keepassxc", "keepass.exe", "1password.exe", "bitwarden"])
+    guide_only_apps: list = field(default_factory=list)
+    allow_keys: list = field(default_factory=list)
+
+
+@dataclass
+class PerceptionConfig:
+    ocr: str = "auto"                    # auto | rapidocr | tesseract | off
+    detector: str = "heuristic"          # heuristic | onnx:<path> | off
+    max_elements: int = 300
+    max_tree_visits: int = 1500
+    tree_timeout_ms: int = 1500
+    cache_windows: int = 32
+
+
+@dataclass
+class WorldConfig:
+    enabled: bool = True                 # the world model is still only used per app once it beats the kNN baseline on held-out episodes
+    latent_dim: int = 48                 # PCA-whitened size of the frozen state features
+    hidden: int = 128
+    min_transitions: int = 40
+    ood_percentile: float = 95.0
+    train_epochs: int = 300
+
+
+@dataclass
+class SpeedConfig:
+    """The latency profile. Off by default: the shipped settings are the safe ones for old apps.
+    lean = no cursor animation, memory writes in the background, and the click gaps below.
+    settle_ms is the wait before looking again after an action. It stays 250 until verification waits for the
+    expected change instead of a fixed time (phase L5); cutting it earlier risks reading the screen before the app
+    has redrawn and reporting a false failure."""
+    lean: bool = False
+    pacing_ms: float = 0.0               # gap between move/press/release in lean mode; raise it if an app misses clicks
+    settle_ms: int = 250                 # fixed wait (off lean), or the "nothing changed" wait (lean, adaptive)
+    adaptive: bool = True                # lean only: watch the window and stop waiting once it has reacted and held still
+    settle_max_ms: int = 2000            # adaptive: never wait longer than this for an app that keeps changing
+
+
+@dataclass
+class DecideConfig:
+    """Fast typed decisions (decide/). Each backend acts only once calibration shows it's precise for an app."""
+    enabled: bool = True
+    backends: str = "head,logits"        # head = local numpy decision head; logits = an open model's first-token logprobs
+    base_url: str = ""                   # for logits: any OpenAI-compatible server with logprobs, e.g. http://127.0.0.1:8080/v1
+    model: str = ""                      # e.g. a Qwen3 4B GGUF in llama-server. Empty = the logits backend is off
+    api_key_env: str = ""
+    threshold: float = 0.85              # calibrated confidence needed to act
+    max_options: int = 20
+    timeout_s: float = 3.0
+
+
+@dataclass
+class UIConfig:
+    hotkey: str = "ctrl+shift+space"   # Ctrl+Space collides with IME toggles and editor autocomplete (review #33)
+    shell: str = "auto"                  # auto | tk | terminal
+    theme: str = "auto"                  # auto | dark | light
+    reduce_motion: bool = False
+    narrate_voice: bool = False
+
+
+@dataclass
+class Config:
+    llm: LLMConfig = field(default_factory=LLMConfig)
+    safety: SafetyConfig = field(default_factory=SafetyConfig)
+    perception: PerceptionConfig = field(default_factory=PerceptionConfig)
+    world: WorldConfig = field(default_factory=WorldConfig)
+    decide: DecideConfig = field(default_factory=DecideConfig)
+    speed: SpeedConfig = field(default_factory=SpeedConfig)
+    ui: UIConfig = field(default_factory=UIConfig)
+    platform: str = "auto"               # auto | windows | linux | fake
+    log_level: str = "INFO"
+
+    def api_key(self, env_name: str | None = None) -> str:
+        return os.environ.get(env_name or self.llm.api_key_env, "")
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def config_path() -> Path:
+    if sys.platform == "win32":
+        base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
+    else:
+        base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    return Path(os.environ.get("MICKEY_CONFIG", base / "mickey" / "config.json"))
+
+
+def _load_dotenv(path: Path) -> None:
+    if not path.is_file():
+        return
+    try:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip().removeprefix("export ").strip()
+            v = v.strip().strip('"').strip("'")
+            os.environ.setdefault(k, v)
+    except OSError as e:
+        log.warning("could not read %s: %s", path, e)
+
+
+_TRUE = ("1", "true", "yes", "on")
+_FALSE = ("0", "false", "no", "off", "")
+
+
+def coerce(default, v, key: str = ""):
+    """`v` converted to the type of `default` (a config file or a `key=value` string may hold "false", "3", "a,b").
+    Raises ValueError when it can't be converted, so a wrong value is never stored as a different type."""
+    if isinstance(default, bool):
+        if isinstance(v, bool):
+            return v
+        if isinstance(v, (int, float)) and v in (0, 1):
+            return bool(v)
+        if isinstance(v, str) and v.strip().lower() in _TRUE + _FALSE:
+            return v.strip().lower() in _TRUE
+        raise ValueError(f"{key}: expected true/false, got {v!r}")
+    if isinstance(default, int):
+        if isinstance(v, bool):
+            raise ValueError(f"{key}: expected a whole number, got {v!r}")
+        if isinstance(v, float) and v.is_integer():
+            return int(v)
+        if isinstance(v, (int, str)):
+            try:
+                return int(str(v).strip())
+            except ValueError:
+                pass
+        raise ValueError(f"{key}: expected a whole number, got {v!r}")
+    if isinstance(default, float):
+        if isinstance(v, bool):
+            raise ValueError(f"{key}: expected a number, got {v!r}")
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            raise ValueError(f"{key}: expected a number, got {v!r}") from None
+    if isinstance(default, list):
+        if isinstance(v, list):
+            return [str(x) if not isinstance(x, (int, float, bool)) else x for x in v]
+        if isinstance(v, str):
+            return [x.strip() for x in v.split(",") if x.strip()]
+        raise ValueError(f"{key}: expected a list, got {v!r}")
+    if isinstance(default, str):
+        if isinstance(v, (dict, list)):
+            raise ValueError(f"{key}: expected text, got {v!r}")
+        return v if isinstance(v, str) else str(v)
+    return v
+
+
+def _merge(dc, data, prefix: str = "") -> None:
+    """Applies a parsed config file onto dataclass `dc`. Unknown keys and values of the wrong shape are skipped with
+    a warning (the default stays), so one bad entry never replaces a whole section or crashes start-up."""
+    if not isinstance(data, dict):
+        log.warning("config section %r should be an object, got %s; defaults used", prefix.rstrip(".") or "(root)",
+                    type(data).__name__)
+        return
+    for k, v in data.items():
+        key = f"{prefix}{k}"
+        if not isinstance(k, str) or k.startswith("_") or k not in getattr(dc, "__dataclass_fields__", {}):
+            log.warning("unknown config key %r ignored", key)
+            continue
+        cur = getattr(dc, k)
+        if hasattr(cur, "__dataclass_fields__"):
+            _merge(cur, v, key + ".")
+            continue
+        try:
+            setattr(dc, k, coerce(cur, v, key))
+        except (ValueError, TypeError, AttributeError) as e:
+            log.warning("config value ignored: %s", e)
+
+
+def file_config(path: Path | None = None) -> Config:
+    """Defaults plus the config file only, without environment overrides (what `mickey config k=v` edits and saves,
+    so an environment variable set for one session never gets written into the file)."""
+    cfg = Config()
+    p = path or config_path()
+    if p.is_file():
+        try:
+            _merge(cfg, json.loads(p.read_text(encoding="utf-8")))
+        except (OSError, ValueError, TypeError, AttributeError) as e:
+            log.error("config file %s is invalid, so the defaults are used: %s", p, e)
+            cfg = Config()
+    return cfg
+
+
+def set_value(cfg: Config, key: str, raw: str) -> object:
+    """Sets dotted `key` (an existing leaf such as safety.max_steps_per_task) from the string `raw`, converted to the
+    default's type. Raises KeyError for a key that doesn't exist or names a whole section, ValueError for a bad value."""
+    parts = key.split(".")
+    node = cfg
+    for p_ in parts[:-1]:
+        if p_.startswith("_") or p_ not in getattr(node, "__dataclass_fields__", {}):
+            raise KeyError(key)
+        node = getattr(node, p_)
+        if not hasattr(node, "__dataclass_fields__"):
+            raise KeyError(key)
+    leaf = parts[-1]
+    if leaf.startswith("_") or leaf not in getattr(node, "__dataclass_fields__", {}):
+        raise KeyError(key)
+    cur = getattr(node, leaf)
+    if hasattr(cur, "__dataclass_fields__"):
+        raise KeyError(key)          # a section can't be replaced by a value
+    val = coerce(cur, raw, key)
+    setattr(node, leaf, val)
+    return val
+
+
+def load_config(path: Path | None = None) -> Config:
+    repo = Path(__file__).resolve().parents[2]
+    for p in (repo / ".env", repo / "phase1" / ".env", config_path().parent / ".env"):
+        _load_dotenv(p)
+    cfg = file_config(path)
+    env_map = {
+        "MICKEY_PLATFORM": ("platform", None),
+        "MICKEY_LLM_BASE_URL": ("base_url", cfg.llm),
+        "MICKEY_LLM_MODEL": ("model", cfg.llm),
+        "MICKEY_FAST_MODEL": ("fast_model", cfg.llm),
+        "MICKEY_FAST_BASE_URL": ("fast_base_url", cfg.llm),
+        "MICKEY_VISION_MODEL": ("vision_model", cfg.llm),
+        "MICKEY_DECIDE_BASE_URL": ("base_url", cfg.decide),
+        "MICKEY_DECIDE_MODEL": ("model", cfg.decide),
+        "MICKEY_DECIDE_BACKENDS": ("backends", cfg.decide),
+    }
+    if os.environ.get("MICKEY_LEAN") in ("0", "1"):
+        cfg.speed.lean = os.environ["MICKEY_LEAN"] == "1"
+    if os.environ.get("MICKEY_SEND_SCREENSHOTS") in ("0", "1"):
+        cfg.safety.send_screenshots_to_cloud = os.environ["MICKEY_SEND_SCREENSHOTS"] == "1"
+    for env, (attr, obj) in env_map.items():
+        if os.environ.get(env):
+            setattr(obj or cfg, attr, os.environ[env])
+    return cfg
+
+
+def save_config(cfg: Config, path: Path | None = None) -> Path:
+    p = path or config_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(cfg.to_dict(), indent=2), encoding="utf-8")
+    return p
