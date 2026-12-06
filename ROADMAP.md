@@ -29,6 +29,14 @@ That's a big dream, and we'll take it in small, honest steps. Nobody here is pre
 - ✅ Draws outlines in Paint from a reference picture
 - ✅ Runs on Windows and Linux, with a simulated desktop for tests
 
+### Next: muscle memory
+- 🧪 **Reflexes (phase 1).** Mickey notices which plain controls it clicks again and again, in the same place and with the
+  same look (`mickey reflex`). It only *records* for now. On one Windows laptop a full screen read costs about 660 ms
+  while a small patch costs about 90 ms, so a familiar button could one day be used with a glance. Read
+  [docs/MUSCLE_MEMORY.md](docs/MUSCLE_MEMORY.md).
+- 🌠 **Fire reflexes** after a small patch check, then verify as usual (phase 2); chain them into short sequences (phase 3).
+  Never for destructive controls, text fields or secrets.
+
 ### Next: use the backend when there is one
 - 🌠 **Hybrid actions.** If an app has an API, a command line, COM/automation or a script hook, use it first and fall
   back to the mouse only for what has none. Faster and more reliable than clicking.

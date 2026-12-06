@@ -342,6 +342,8 @@ class Store:
             n_cards = 0
             if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cards'").fetchone():
                 n_cards = self.db.execute("DELETE FROM cards WHERE app=?", (app,)).rowcount
+            if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='reflexes'").fetchone():
+                self.db.execute("DELETE FROM reflexes WHERE app=?", (app,))
             self.db.commit()
         log.info("forgot %s: %d runs, %d steps, %d cards", app, len(ids), n_steps, n_cards)
         return {"episodes": len(ids), "steps": n_steps, "cards": n_cards}

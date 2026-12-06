@@ -27,6 +27,7 @@ from ..grounding import scorer
 from ..memory.baseline import MemoryPolicy, Proposal
 from ..memory.appmap import MapPolicy
 from ..memory.cards import CardBook, diff_screens
+from ..memory.reflex import ReflexBook
 from ..memory.replay import ReplayPolicy
 from ..memory.store import Store
 from ..perception.ids import make_locator
@@ -101,6 +102,7 @@ class Agent:
         self.adaptive_settle = False               # lean: watch the window instead of sleeping (agent/settle.py)
         self.settle_max_s = 2.0
         self.cards = CardBook(store)               # what each control did before (memory/cards.py)
+        self.reflexes = ReflexBook(store)          # muscle memory, phase 1: where familiar controls sit (memory/reflex.py)
         self._built: set = set()
         for b in getattr(decide, "backends", []) or []:
             if hasattr(b, "attach_cards"):
@@ -485,6 +487,8 @@ class Agent:
                     else (None, 0.0)
                 with timings.stage("cards"):
                     note = self._learn_card(app, episode, a, obs, after, check)
+                with timings.stage("reflex"):
+                    self._learn_reflex(app, a, obs, check.ok)
                 how = f"{check.how}. Heads-up: {note}" if note else check.how
                 self.audit.write("result", step=step_i, ok=check.ok, how=check.how, fingerprint=after.fingerprint,
                                  stages=dict(timings.ms))
@@ -777,6 +781,14 @@ class Agent:
         return Proposal(a, a.confidence, "llm")
 
     # --- button cards (memory/cards.py) ---------------------------------------------------------------------
+    def _learn_reflex(self, app: str, a: Action, before: Observation, ok: bool) -> None:
+        """Muscle memory, phase 1: note where this control sat and how it looked. Never acts, never raises."""
+        try:
+            if a.type in ("click", "double_click") and a.target:
+                self.reflexes.learn_step(app, a.type, before.by_id(a.target), before, ok)
+        except Exception as e:  # noqa: BLE001 -- learning a reflex must never break a step
+            log.debug("reflex not learned: %s", e)
+
     @staticmethod
     def _real_failure(el, before: Observation, after: Observation) -> bool:
         """A failed step only counts against a control when nothing around it changed: same window, same place,

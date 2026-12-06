@@ -287,6 +287,38 @@ def cmd_map(a) -> int:
     return 0
 
 
+def cmd_reflex(a) -> int:
+    """Muscle memory (experimental): the controls mickey has used so often, in the same place and look, that they are
+    becoming reflexes. For now this only lists them: nothing is clicked from memory."""
+    from .memory.reflex import ReflexBook
+    from .memory.store import Store
+    s = Store()
+    book = ReflexBook(s)
+    try:
+        if a.action == "forget":
+            if not a.app:
+                print("usage: mickey reflex forget <app>")
+                return 2
+            print(f"forgot {book.forget(a.app)} reflexes for {a.app}")
+            return 0
+        apps = [a.app] if a.app else book.apps()
+        if not apps:
+            print("No reflexes yet. They are learned as mickey clicks the same plain controls again and again.")
+            return 0
+        for app in apps:
+            rs = book.reflexes(app)
+            hot = sum(1 for r in rs if r.hot)
+            print(f"{app}: {len(rs)} controls seen, {hot} hot")
+            for r in rs[: a.top]:
+                mark = "HOT " if r.hot else "    "
+                print(f"   {mark}{r.role} '{r.label}'  {r.where()}  seen {r.n:.1f}x  worked {r.success:.0%}"
+                      + (f"  (moved/changed {r.looks - 1}x)" if r.looks > 1 else ""))
+        print("Experimental: reflexes are only recorded so far. Nothing is clicked from memory.")
+        return 0
+    finally:
+        s.close()
+
+
 def cmd_cards(a) -> int:
     """Button cards: list, export to a file, or import from one. Nothing is uploaded; files are the only transport."""
     import json
@@ -781,6 +813,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("map", help="show what mickey has learned about an app")
     sp.add_argument("app", nargs="?")
     sp.add_argument("--top", type=int, default=10)
+    sp = sub.add_parser("reflex", help="muscle memory (experimental): controls mickey uses so often they become reflexes")
+    sp.add_argument("action", nargs="?", default="list", choices=["list", "forget"])
+    sp.add_argument("app", nargs="?")
+    sp.add_argument("--top", type=int, default=15)
     sp = sub.add_parser("cards", help="list, export or import button cards (files only, nothing is uploaded)")
     sp.add_argument("action", nargs="?", default="list", choices=["list", "export", "import"])
     sp.add_argument("app", nargs="?")
@@ -828,7 +864,7 @@ def main(argv=None) -> int:
     if cmd in ("toggle", "stop", "status"):
         return _forward(cmd)
     table = {"do": cmd_do, "guide": lambda x: cmd_do(x, "guide"), "listen": cmd_listen, "use": cmd_use, "models": cmd_models, "feedback": cmd_feedback, "record": cmd_record,
-             "replay": cmd_replay, "recordings": cmd_recordings, "train": cmd_train, "map": cmd_map, "cards": cmd_cards, "bench": cmd_bench,
+             "replay": cmd_replay, "recordings": cmd_recordings, "train": cmd_train, "map": cmd_map, "reflex": cmd_reflex, "cards": cmd_cards, "bench": cmd_bench,
              "demo": cmd_demo, "program-demo": cmd_program_demo, "mcp": cmd_mcp,
              "doctor": cmd_doctor, "release": cmd_release, "config": cmd_config,
              "memory": cmd_memory, "forget": cmd_forget, "mcp-resume": cmd_mcp_resume}
