@@ -63,6 +63,33 @@ class TestGeometry(unittest.TestCase):
         self.assertEqual(rx.look_gap("", a), 64)
 
 
+class TestLookIsHardToFake(unittest.TestCase):
+    def test_a_flat_patch_or_a_recolour_never_passes_for_a_detailed_look(self):
+        r = Rect(1000, 106, 1092, 138)
+        real = rx.fingerprint(shot(), r, WIN)
+        self.assertGreaterEqual(rx.detail(real), rx.MIN_DETAIL)
+        self.assertLess(rx.FIRE_BITS, rx.MIN_DETAIL)            # so a featureless patch can never be "close enough"
+        flat_same_colour = Image.new("RGB", (1000, 600), (40, 40, 40))
+        flat_magenta = Image.new("RGB", (1000, 600), (250, 0, 250))
+        for cover in (flat_same_colour, flat_magenta):
+            self.assertGreater(rx.look_gap(real, rx.fingerprint(cover, r, WIN)), rx.FIRE_BITS)
+
+    def test_a_recoloured_button_with_the_same_shape_is_a_different_look(self):
+        r = Rect(1000, 106, 1092, 138)
+        self.assertGreater(rx.look_gap(rx.fingerprint(shot(), r, WIN), rx.fingerprint(shot((200, 30, 30)), r, WIN)),
+                           rx.FIRE_BITS)
+
+    def test_a_featureless_look_is_not_fireable(self):
+        flat = Reflex("a", "c", "x", "Thing", "button", "safe", ("r", 1, "t", 1), (90, 30), (1, 1),
+                      "0" * 20 + "888", 9.0, 9.0)
+        self.assertTrue(flat.hot)
+        self.assertFalse(flat.fireable)
+
+    def test_an_old_or_malformed_look_is_far_away(self):
+        self.assertEqual(rx.look_gap("0" * 16, "0" * 16), 64)
+        self.assertEqual(rx.detail("0" * 16), 0)
+
+
 class TestHot(unittest.TestCase):
     def test_hot_only_after_several_clean_uses(self):
         book, el, o = ReflexBook(), close_btn(), obs_with(close_btn(), shot())
@@ -127,7 +154,7 @@ class TestSafety(unittest.TestCase):
         self.assertIsNone(self.learn(close_btn(rect=Rect(2000, 2000, 2090, 2030))))
 
     def test_a_hot_flag_cannot_survive_a_destructive_mark(self):
-        r = Reflex("a", "c", "x", "Thing", "button", "destructive", ("r", 1, "t", 1), (1, 1), (1, 1), "0" * 16, 9.0, 9.0)
+        r = Reflex("a", "c", "x", "Thing", "button", "destructive", ("r", 1, "t", 1), (1, 1), (1, 1), "0" * 23, 9.0, 9.0)
         self.assertFalse(r.hot)
 
 

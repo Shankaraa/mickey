@@ -30,12 +30,14 @@ That's a big dream, and we'll take it in small, honest steps. Nobody here is pre
 - ✅ Runs on Windows and Linux, with a simulated desktop for tests
 
 ### Next: muscle memory
-- 🧪 **Reflexes (phase 1).** Mickey notices which plain controls it clicks again and again, in the same place and with the
-  same look (`mickey reflex`). It only *records* for now. On one Windows laptop a full screen read costs about 660 ms
-  while a small patch costs about 90 ms, so a familiar button could one day be used with a glance. Read
+- 🧪 **Reflexes.** Mickey notices which plain controls it clicks again and again, in the same place and with the same look
+  (`mickey reflex`). With `MICKEY_REFLEX=1`, a one-step task like "click Save" on a hot control grabs one small patch of
+  screen instead of reading the whole window, checks it looks the same, clicks, and verifies with another patch; any doubt
+  hands back to the careful path, and it never clicks twice on its own. On one Windows laptop that took a Calculator click
+  from about 2.9 s (3 full reads) to about 0.67 s (0). Opt-in and experimental. Read
   [docs/MUSCLE_MEMORY.md](docs/MUSCLE_MEMORY.md).
-- 🌠 **Fire reflexes** after a small patch check, then verify as usual (phase 2); chain them into short sequences (phase 3).
-  Never for destructive controls, text fields or secrets.
+- 🌠 **Chunks (phase 3).** Short sequences that fire as one reflex ("open menu, Save As, type the name"), checked at each
+  step. Never for destructive controls, text fields or secrets.
 
 ### Next: use the backend when there is one
 - 🌠 **Hybrid actions.** If an app has an API, a command line, COM/automation or a script hook, use it first and fall

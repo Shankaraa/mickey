@@ -289,7 +289,7 @@ def cmd_map(a) -> int:
 
 def cmd_reflex(a) -> int:
     """Muscle memory (experimental): the controls mickey has used so often, in the same place and look, that they are
-    becoming reflexes. For now this only lists them: nothing is clicked from memory."""
+    becoming reflexes. Listing is always safe; reflexes are only *used* with MICKEY_REFLEX=1."""
     from .memory.reflex import ReflexBook
     from .memory.store import Store
     s = Store()
@@ -310,10 +310,11 @@ def cmd_reflex(a) -> int:
             hot = sum(1 for r in rs if r.hot)
             print(f"{app}: {len(rs)} controls seen, {hot} hot")
             for r in rs[: a.top]:
-                mark = "HOT " if r.hot else "    "
+                mark = "READY" if r.fireable else ("HOT  " if r.hot else "     ")
                 print(f"   {mark}{r.role} '{r.label}'  {r.where()}  seen {r.n:.1f}x  worked {r.success:.0%}"
                       + (f"  (moved/changed {r.looks - 1}x)" if r.looks > 1 else ""))
-        print("Experimental: reflexes are only recorded so far. Nothing is clicked from memory.")
+        print("Experimental. READY = detailed and reliable enough to fire. Reflexes are only used when MICKEY_REFLEX=1 is set,")
+        print("and only for one-step clicks like \"click Save\". Otherwise they are just recorded.")
         return 0
     finally:
         s.close()

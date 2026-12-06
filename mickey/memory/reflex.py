@@ -43,6 +43,11 @@ HOT_N = 4.0            # weighted uses before a control is "hot" (about five cle
 HOT_OK = 0.95          # and this share of them must have worked
 MOVE_PX = 6            # a control that moved by more than this is a different place: start counting again
 LOOK_BITS = 10         # ... and so is one whose fingerprint differs by more than this many of 64 bits
+FIRE_BITS = 4          # to fire, the look must match within this many bits (stricter than LOOK_BITS) ...
+MIN_DETAIL = 6         # ... and a look needs at least this many set bits, so a flat patch can never pass for it
+COLOR_BITS = 12        # a visibly different average colour counts as this many bits
+FIRE_ROLES = ("button", "menuitem", "tab", "link")   # plain controls only; never toggles, which a second click would undo
+MAX_TITLES = 6
 _POINTER = ("click", "double_click")
 
 SCHEMA = """
@@ -74,8 +79,9 @@ def anchor_gap(a: tuple, b: tuple) -> int:
 
 
 def fingerprint(shot, rect: Rect, win: Rect) -> str:
-    """A 64-bit difference hash (hex) of the control's pixels, or '' when there is no screenshot to take it from.
-    It is a hash of brightness differences: it can't be turned back into the picture."""
+    """A compact look for a control, or '' when there is no screenshot to take it from: a 64-bit difference hash (edges
+    and text), a 16-bit coarse brightness map (where it is light and dark) and the average colour in 4 bits a channel.
+    Hashes of brightness only: it can't be turned back into the picture."""
     if shot is None:
         return ""
     try:
@@ -83,23 +89,64 @@ def fingerprint(shot, rect: Rect, win: Rect) -> str:
                min(shot.width, rect.right - win.left), min(shot.height, rect.bottom - win.top))
         if box[2] - box[0] < 4 or box[3] - box[1] < 4:
             return ""
-        g = shot.crop(box).convert("L").resize((9, 8))
-        px = g.tobytes()
-        bits = 0
+        crop = shot.crop(box)
+        px = crop.convert("L").resize((9, 8)).tobytes()
+        d = 0
         for y in range(8):
             for x in range(8):
-                bits = (bits << 1) | (1 if px[y * 9 + x] < px[y * 9 + x + 1] else 0)
-        return f"{bits:016x}"
+                d = (d << 1) | (1 if px[y * 9 + x] < px[y * 9 + x + 1] else 0)
+        coarse = crop.convert("L").resize((4, 4)).tobytes()
+        mean = sum(coarse) / 16.0
+        c = 0
+        for v in coarse:
+            c = (c << 1) | (1 if v > mean else 0)
+        r, g, b = crop.convert("RGB").resize((1, 1)).getpixel((0, 0))
+        return f"{d:016x}{c:04x}{r >> 4:x}{g >> 4:x}{b >> 4:x}"
     except Exception as e:  # noqa: BLE001 -- a look that can't be taken is just "no look"
         log.debug("no fingerprint: %s", e)
         return ""
 
 
 def look_gap(a: str, b: str) -> int:
-    """How many of the 64 bits differ. Unknown looks count as far apart."""
-    if not a or not b:
+    """How different two looks are, in bits. Unknown or incompatible looks count as far apart (64)."""
+    if not a or not b or len(a) != len(b) or len(a) != 23:
         return 64
-    return bin(int(a, 16) ^ int(b, 16)).count("1")
+    gap = bin(int(a[:20], 16) ^ int(b[:20], 16)).count("1")
+    if any(abs(int(x, 16) - int(y, 16)) >= 2 for x, y in zip(a[20:], b[20:])):
+        gap += COLOR_BITS
+    return gap
+
+
+def detail(fp: str) -> int:
+    """How much there is to see in a look: the number of set bits in its edge and brightness parts. A blank or flat
+    patch has almost none, and so can't be told apart from a flat cover."""
+    if not fp or len(fp) != 23:
+        return 0
+    return bin(int(fp[:20], 16)).count("1")
+
+
+_ROLE_WORDS = {"button", "tab", "link", "menu", "item", "menuitem"}
+
+
+def _name_words(words) -> frozenset:
+    """A control name as a set of plain words, so "Save button", "save" and "Save" are the same name."""
+    from ..perception.ids import normalize_name
+    out = set()
+    for w in words:
+        for t in normalize_name(str(w)).split():
+            if t and t not in _ROLE_WORDS and t not in ("the", "a", "an"):
+                out.add(t)
+    return frozenset(out)
+
+
+def rect_from_anchor(anchor: tuple, size: tuple, win: Rect) -> Rect:
+    """Where the control should be in this window now: the stored distance from the nearest edges, applied to the
+    window as it is today (the inverse of `anchor_of`)."""
+    h, dx, v, dy = anchor
+    w, ht = size
+    left = win.left + dx if h == "l" else win.right - dx - w
+    top = win.top + dy if v == "t" else win.bottom - dy - ht
+    return Rect(left, top, left + w, top + ht)
 
 
 # --- one reflex --------------------------------------------------------------------------------------------------
@@ -118,6 +165,7 @@ class Reflex:
     n: float = 0.0          # aged number of uses at this place and look
     ok: float = 0.0         # aged number of those that worked
     looks: int = 1          # how many times the place or look changed (a moving control is a poor reflex)
+    titles: list = field(default_factory=list)   # window titles (digits masked) it was learned under
     last: float = field(default_factory=time.time)
 
     @property
@@ -129,7 +177,12 @@ class Reflex:
         return (self.risk != "destructive" and bool(self.fp) and bool(self.anchor)
                 and self.n >= HOT_N and self.success >= HOT_OK)
 
-    def update(self, anchor: tuple, size: tuple, win: tuple, fp: str, ok: bool, now: float) -> bool:
+    @property
+    def fireable(self) -> bool:
+        """Hot, and with a look detailed enough that a flat patch could never pass for it."""
+        return self.hot and detail(self.fp) >= MIN_DETAIL
+
+    def update(self, anchor: tuple, size: tuple, win: tuple, fp: str, ok: bool, now: float, title: str = "") -> bool:
         """Counts one use. Returns True when the control had moved or changed look (the count started again)."""
         changed = bool(self.anchor) and (anchor_gap(self.anchor, anchor) > MOVE_PX
                                          or (self.fp and fp and look_gap(self.fp, fp) > LOOK_BITS))
@@ -139,6 +192,8 @@ class Reflex:
         self.n = self.n * DECAY + 1.0
         self.ok = self.ok * DECAY + (1.0 if ok else 0.0)
         self.anchor, self.size, self.win, self.last = anchor, size, win, now
+        if title and title not in self.titles:
+            self.titles = (self.titles + [title])[-MAX_TITLES:]
         if fp:
             self.fp = fp
         return changed
@@ -247,11 +302,29 @@ class ReflexBook:
             r = items.get((ctrl, ctx))
             if r is None:
                 r = items[(ctrl, ctx)] = Reflex(app, ctrl, ctx, redact(label)[:60], el.role, "safe")
-            moved = r.update(anchor, size, wsize, fp, ok, now)
+            moved = r.update(anchor, size, wsize, fp, ok, now, title_key(before.window.title or ""))
         if moved:
             log.debug("reflex for %s moved or changed look; counting again", r.label)
         self._persist([r])
         return r
+
+    # --- firing (phase 2) -------------------------------------------------------------------------------------
+    def candidates(self, app: str, title: str, words: list) -> list[Reflex]:
+        """Hot reflexes in this window whose name is exactly the control the user named. More than one means the name
+        is ambiguous here, and the caller must not fire."""
+        from ..perception.ids import normalize_name
+        want = _name_words(words)
+        if not want:
+            return []
+        tk = title_key(title or "")
+        return [r for r in self.hot(app)
+                if r.fireable and r.role in FIRE_ROLES and tk in r.titles and _name_words(r.label.split()) == want]
+
+    def record_fire(self, r: Reflex, ok: bool, fp: str = "", now: Optional[float] = None) -> None:
+        """Counts a use that came from the reflex itself (same place by construction, so it never resets the count)."""
+        with self._lock:
+            r.update(r.anchor, r.size, r.win, fp, ok, now or time.time())
+        self._persist([r])
 
     def _persist(self, items: list[Reflex]) -> None:
         if self.store is None:
