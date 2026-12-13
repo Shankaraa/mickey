@@ -14,7 +14,7 @@ import json
 import threading
 import itertools
 import time
-from collections import deque
+from collections import Counter, deque
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
@@ -27,6 +27,8 @@ from ..grounding import scorer
 from ..memory.baseline import MemoryPolicy, Proposal
 from ..memory.appmap import MapPolicy
 from ..memory.cards import CardBook, diff_screens
+from ..memory.reflex import ReflexBook
+from . import reflex_path
 from ..memory.replay import ReplayPolicy
 from ..memory.store import Store
 from ..perception.ids import make_locator
@@ -101,6 +103,9 @@ class Agent:
         self.adaptive_settle = False               # lean: watch the window instead of sleeping (agent/settle.py)
         self.settle_max_s = 2.0
         self.cards = CardBook(store)               # what each control did before (memory/cards.py)
+        self.reflexes = ReflexBook(store)          # muscle memory, phase 1: where familiar controls sit (memory/reflex.py)
+        self.reflex_enabled = reflex_path.enabled()  # muscle memory, phase 2: opt-in with MICKEY_REFLEX=1 (agent/reflex_path.py)
+        self.reflex_stats: Counter = Counter()      # fired / mismatch / gate / unconfirmed ...
         self._built: set = set()
         for b in getattr(decide, "backends", []) or []:
             if hasattr(b, "attach_cards"):
@@ -204,6 +209,17 @@ class Agent:
         if self.p.foreground_window() is None or self.p.foreground_window().handle != win.handle:
             self.p.focus_window(win)
             time.sleep(0.12)
+
+        if self.reflex_enabled:
+            try:
+                fast = reflex_path.try_reflex(self, task, win, t_start)
+            except Stopped:
+                raise
+            except Exception as e:  # noqa: BLE001 -- the reflex path must never break a task: the careful path takes over
+                log.warning("reflex path failed before acting, using the normal path: %s", e)
+                fast = None
+            if fast is not None:
+                return fast
 
         self.emit(EV_STATE, {"state": "thinking", "text": "Looking…"})
         obs = self.observer.observe(win)
@@ -485,6 +501,8 @@ class Agent:
                     else (None, 0.0)
                 with timings.stage("cards"):
                     note = self._learn_card(app, episode, a, obs, after, check)
+                with timings.stage("reflex"):
+                    self._learn_reflex(app, a, obs, check.ok)
                 how = f"{check.how}. Heads-up: {note}" if note else check.how
                 self.audit.write("result", step=step_i, ok=check.ok, how=check.how, fingerprint=after.fingerprint,
                                  stages=dict(timings.ms))
@@ -777,6 +795,14 @@ class Agent:
         return Proposal(a, a.confidence, "llm")
 
     # --- button cards (memory/cards.py) ---------------------------------------------------------------------
+    def _learn_reflex(self, app: str, a: Action, before: Observation, ok: bool) -> None:
+        """Muscle memory, phase 1: note where this control sat and how it looked. Never acts, never raises."""
+        try:
+            if a.type in ("click", "double_click") and a.target:
+                self.reflexes.learn_step(app, a.type, before.by_id(a.target), before, ok)
+        except Exception as e:  # noqa: BLE001 -- learning a reflex must never break a step
+            log.debug("reflex not learned: %s", e)
+
     @staticmethod
     def _real_failure(el, before: Observation, after: Observation) -> bool:
         """A failed step only counts against a control when nothing around it changed: same window, same place,

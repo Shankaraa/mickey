@@ -287,6 +287,39 @@ def cmd_map(a) -> int:
     return 0
 
 
+def cmd_reflex(a) -> int:
+    """Muscle memory (experimental): the controls mickey has used so often, in the same place and look, that they are
+    becoming reflexes. Listing is always safe; reflexes are only *used* with MICKEY_REFLEX=1."""
+    from .memory.reflex import ReflexBook
+    from .memory.store import Store
+    s = Store()
+    book = ReflexBook(s)
+    try:
+        if a.action == "forget":
+            if not a.app:
+                print("usage: mickey reflex forget <app>")
+                return 2
+            print(f"forgot {book.forget(a.app)} reflexes for {a.app}")
+            return 0
+        apps = [a.app] if a.app else book.apps()
+        if not apps:
+            print("No reflexes yet. They are learned as mickey clicks the same plain controls again and again.")
+            return 0
+        for app in apps:
+            rs = book.reflexes(app)
+            hot = sum(1 for r in rs if r.hot)
+            print(f"{app}: {len(rs)} controls seen, {hot} hot")
+            for r in rs[: a.top]:
+                mark = "READY" if r.fireable else ("HOT  " if r.hot else "     ")
+                print(f"   {mark}{r.role} '{r.label}'  {r.where()}  seen {r.n:.1f}x  worked {r.success:.0%}"
+                      + (f"  (moved/changed {r.looks - 1}x)" if r.looks > 1 else ""))
+        print("Experimental. READY = detailed and reliable enough to fire. Reflexes are only used when MICKEY_REFLEX=1 is set,")
+        print("and only for one-step clicks like \"click Save\". Otherwise they are just recorded.")
+        return 0
+    finally:
+        s.close()
+
+
 def cmd_cards(a) -> int:
     """Button cards: list, export to a file, or import from one. Nothing is uploaded; files are the only transport."""
     import json
@@ -578,37 +611,48 @@ def cmd_doctor(a) -> int:
         import numpy  # noqa: F401
         line(True, "numpy")
     except ImportError:
-        line(False, "numpy", "pip install numpy")
+        line(False, "numpy", "Run `pip install numpy` to add it, then run `mickey doctor` again to check.")
     try:
         import PIL  # noqa: F401
         line(True, "Pillow")
     except ImportError:
-        line(False, "Pillow", "pip install pillow")
+        line(False, "Pillow", "Run `pip install pillow` to add it, then run `mickey doctor` again to check.")
     try:
         import tkinter  # noqa: F401
         line(True, "overlay UI (tkinter)")
     except ImportError:
-        line(False, "overlay UI (tkinter)", "the terminal UI is used; install your distro's python3-tk for the overlay")
+        line(False, "overlay UI (tkinter)",
+             "The terminal UI still works without it — to get the overlay, install your distro's python3-tk package, "
+             "then run `mickey doctor` again.")
     from .perception.ocr import make_ocr
     ocr = make_ocr(cfg.perception.ocr)
     line(ocr is not None, f"OCR engine ({type(ocr).__name__ if ocr else 'none'})",
-         "pip install rapidocr-onnxruntime   (or install tesseract) — needed for legacy apps without accessibility")
+         "Run `pip install rapidocr-onnxruntime` (or install tesseract) so mickey can read text in older apps "
+         "without accessibility support.")
     line(bool(cfg.api_key()), f"LLM key ({cfg.llm.api_key_env})",
-         f"set {cfg.llm.api_key_env} in your environment or {config_path().parent / '.env'} — or teach tasks with record")
+         f"Set {cfg.llm.api_key_env} in your environment or in {config_path().parent / '.env'} — or skip the key "
+         f"and teach tasks with `mickey record` instead.")
     try:
         from .platform import get_platform
         p = get_platform(cfg.platform)
         c = p.capabilities()
         print(f"platform  {p.name}")
-        line(c.a11y, "accessibility (Tier 1)")
-        line(c.screenshot, "screenshots")
+        line(c.a11y, "accessibility (Tier 1)",
+             "Turn on your desktop's accessibility support, then run `mickey doctor` again to check.")
+        line(c.screenshot, "screenshots",
+             "Check your desktop's screenshot permission for mickey and allow it, then run `mickey doctor` again to check.")
         line(c.input, "mouse and keyboard control",
-             "accessibility actions only: mickey can press named buttons and fill fields, but not point, drag or "
-             "send keys. On Wayland allow uinput (see README)" if getattr(c, "a11y_actions", False) else "")
-        line(c.cursor_shape, "cursor shape (Tier 0)")
+             "Mickey can only press named buttons and fill fields for now — on Wayland, allow uinput (see README) "
+             "for full mouse and keyboard control." if getattr(c, "a11y_actions", False) else
+             "Mickey can't control the mouse or keyboard on this machine yet — check the setup guide for your "
+             "system, then run `mickey doctor` again.")
+        line(c.cursor_shape, "cursor shape (Tier 0)",
+             "This only affects how mickey reads the mouse pointer shape, so you can safely ignore it for now.")
         line(c.input_monitor, "physical input monitor (instant kill switch, recording)",
-             "on Linux: add yourself to the 'input' group (sudo usermod -aG input $USER), then log in again")
-        line(c.global_hotkey, "global hotkey", "bind a desktop shortcut to `mickey toggle` (see --setup-hotkey)")
+             "On Linux, add yourself to the 'input' group with `sudo usermod -aG input $USER`, then log in again "
+             "and run `mickey doctor` to check.")
+        line(c.global_hotkey, "global hotkey",
+             "Bind a desktop shortcut to `mickey toggle`, or run `mickey doctor --setup-hotkey` and follow the prompt.")
         for n in c.notes:
             print(f"      {n}")
         if a.setup_hotkey and sys.platform.startswith("linux") and not c.global_hotkey:
@@ -618,7 +662,8 @@ def cmd_doctor(a) -> int:
         print("\n" + ("Ready: try `mickey demo`, then `mickey do \"...\"` in a real app." if ready else
                       "Not ready to act yet: fix the items marked · above. `mickey demo` still works without them."))
     except Exception as e:  # noqa: BLE001
-        line(False, f"platform: {e}")
+        line(False, f"platform: {e}",
+             "Something went wrong while checking this machine — run with `MICKEY_DEBUG=1` for the full details.")
     return 0
 
 
@@ -781,6 +826,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("map", help="show what mickey has learned about an app")
     sp.add_argument("app", nargs="?")
     sp.add_argument("--top", type=int, default=10)
+    sp = sub.add_parser("reflex", help="muscle memory (experimental): controls mickey uses so often they become reflexes")
+    sp.add_argument("action", nargs="?", default="list", choices=["list", "forget"])
+    sp.add_argument("app", nargs="?")
+    sp.add_argument("--top", type=int, default=15)
     sp = sub.add_parser("cards", help="list, export or import button cards (files only, nothing is uploaded)")
     sp.add_argument("action", nargs="?", default="list", choices=["list", "export", "import"])
     sp.add_argument("app", nargs="?")
@@ -828,7 +877,7 @@ def main(argv=None) -> int:
     if cmd in ("toggle", "stop", "status"):
         return _forward(cmd)
     table = {"do": cmd_do, "guide": lambda x: cmd_do(x, "guide"), "listen": cmd_listen, "use": cmd_use, "models": cmd_models, "feedback": cmd_feedback, "record": cmd_record,
-             "replay": cmd_replay, "recordings": cmd_recordings, "train": cmd_train, "map": cmd_map, "cards": cmd_cards, "bench": cmd_bench,
+             "replay": cmd_replay, "recordings": cmd_recordings, "train": cmd_train, "map": cmd_map, "reflex": cmd_reflex, "cards": cmd_cards, "bench": cmd_bench,
              "demo": cmd_demo, "program-demo": cmd_program_demo, "mcp": cmd_mcp,
              "doctor": cmd_doctor, "release": cmd_release, "config": cmd_config,
              "memory": cmd_memory, "forget": cmd_forget, "mcp-resume": cmd_mcp_resume}

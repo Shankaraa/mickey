@@ -23,8 +23,10 @@ drains every 16 ms. Callers never touch widgets directly.
 
 from __future__ import annotations
 
+import os
 import queue
 import sys
+import time
 from typing import Callable, Optional
 
 from ..core.log import get_logger
@@ -48,6 +50,114 @@ def _rgba_alpha(win, alpha: float) -> None:
         win.attributes("-alpha", alpha)
     except Exception:  # noqa: BLE001
         pass
+
+
+# ======================================================================================= X11 keyboard focus
+# Tk's focus_force() never moves the X input focus to an override-redirect window (every surface here is one), so
+# the bar opens, the Entry is Tk's focus, and every keystroke still goes to the window the user was in. Measured on
+# GNOME/X11 with Tk 9: after focus_force() the X focus is still the window manager's "no focus" window, and the only
+# thing that makes the bar typable is an explicit XSetInputFocus on our own window. `_x11_focus` does that, and
+# `_x11_blur` hands the keyboard back when a surface goes away, so summoning mickey and pressing Esc leaves the user
+# typing where they were.
+_X11 = {"lib": None, "dpy": None, "tried": False, "ours": set(), "prev": 0}
+
+
+def _x11_conn():
+    """(libX11, Display) opened once, or None when this isn't an X11 session we can reach."""
+    if _X11["lib"] is not None:
+        return _X11["lib"], _X11["dpy"]
+    if _X11["tried"]:
+        return None
+    _X11["tried"] = True
+    if (not sys.platform.startswith("linux") or not os.environ.get("DISPLAY")
+            or (os.environ.get("XDG_SESSION_TYPE") or "").lower() == "wayland"):
+        return None   # Windows focus works without help; under Wayland the compositor owns the keyboard
+    try:
+        import ctypes
+        import ctypes.util
+        lib = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
+        lib.XOpenDisplay.restype = ctypes.c_void_p
+        lib.XOpenDisplay.argtypes = [ctypes.c_char_p]
+        # Every Display* is a 64-bit pointer: without argtypes ctypes passes it as a 32-bit int and corrupts it
+        lib.XSetInputFocus.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+        lib.XGetInputFocus.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_int)]
+        lib.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        dpy = lib.XOpenDisplay(None)
+        if not dpy:
+            return None
+        _X11["lib"], _X11["dpy"] = lib, dpy
+    except Exception as e:  # noqa: BLE001 -- no helper is not fatal: the bar then behaves as it did before
+        log.debug("no X11 focus helper: %s", e)
+        return None
+    return _X11["lib"], _X11["dpy"]
+
+
+def _x11_focus_of(lib, dpy) -> int:
+    """Which window the X server says has the keyboard (0 when it can't be asked)."""
+    try:
+        import ctypes
+        w, rev = ctypes.c_ulong(), ctypes.c_int()
+        lib.XGetInputFocus(dpy, ctypes.byref(w), ctypes.byref(rev))
+        return int(w.value)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def _x11_focus(win) -> bool:
+    """Gives an override-redirect window the real X keyboard focus. False when it isn't needed or isn't possible.
+    The window the user was typing into is remembered, so `_x11_blur` can hand it back."""
+    try:
+        if not win.overrideredirect():
+            return False    # a managed window gets the focus from the window manager already
+        wid = win.winfo_id()
+    except Exception:  # noqa: BLE001
+        return False
+    conn = _x11_conn()
+    if conn is None:
+        return False
+    lib, dpy = conn
+    try:
+        current = _x11_focus_of(lib, dpy)
+        if current and current not in _X11["ours"]:
+            _X11["prev"] = current    # the chain started outside mickey: remember where to go back to
+        lib.XSetInputFocus(dpy, wid, 2, 0)    # RevertToParent, CurrentTime
+        lib.XSync(dpy, 0)
+        _X11["ours"].add(wid)
+        return True
+    except Exception as e:  # noqa: BLE001
+        log.debug("XSetInputFocus(%s) failed: %s", wid, e)
+        return False
+
+
+def _x11_blur(win) -> bool:
+    """Hands the keyboard back to the window the user came from, once no mickey surface holds it any more.
+    Never takes it from a window the user clicked in the meantime.
+    shortcut: if that window was closed while the bar was up, XSetInputFocus raises BadWindow, which the platform's
+    X error handler swallows (it installs one process-wide); tighten if the overlay ever runs without the platform."""
+    try:
+        wid = win.winfo_id()
+    except Exception:  # noqa: BLE001
+        return False
+    if wid not in _X11["ours"]:
+        return False
+    _X11["ours"].discard(wid)
+    if _X11["ours"] or not _X11["prev"]:
+        return False    # a card took over from the bar, or there is nowhere to go back to
+    conn = _x11_conn()
+    if conn is None:
+        return False
+    lib, dpy = conn
+    try:
+        if _x11_focus_of(lib, dpy) not in (wid, 0):
+            _X11["prev"] = 0
+            return False    # the user already clicked elsewhere; their focus is theirs
+        prev, _X11["prev"] = _X11["prev"], 0
+        lib.XSetInputFocus(dpy, prev, 2, 0)
+        lib.XSync(dpy, 0)
+        return True
+    except Exception as e:  # noqa: BLE001
+        log.debug("X11 focus restore failed: %s", e)
+        return False
 
 
 def _make_overlay(root, *, focus: bool = False):
@@ -100,6 +210,7 @@ class Overlay:
         self._toast_after = None
         self._pill_after = None
         self._mode = "idle"
+        self._bar_shown_at = 0.0
         self._prompt: Optional[int] = None
         self._gen: dict[int, int] = {}
         self._choices: list[dict] = []
@@ -417,6 +528,7 @@ class Overlay:
         step()
 
     def _hide(self, win):
+        _x11_blur(win)      # give the keyboard back before the window goes away (no-op for the passive surfaces)
         gen = self._gen.get(id(win), 0) + 1
         self._gen[id(win)] = gen
         if self.reduce_motion:
@@ -438,16 +550,21 @@ class Overlay:
             lb.pack(fill="x", pady=(4, 0))
             lb.bind("<Button-1>", lambda e, s=s: (self.entry.delete(0, "end"), self.entry.insert(0, s), self._submit()))
         self._mode = "bar"
+        self._bar_shown_at = time.monotonic()
         self._place_near(self.bar, x, y, 12, 18)
         self._show(self.bar)
         self.bar.after(30, self._grab_focus)
 
-    def _grab_focus(self):
+    def _grab_focus(self, win=None, widget=None):
+        """Puts the keyboard in `win` (the bar by default): Tk's focus, plus the real X focus on X11, where neither
+        Tk nor the window manager ever hands it to an override-redirect window (see `_x11_focus`)."""
+        win = win or self.bar
         try:
-            self.bar.focus_force()
-            self.entry.focus_set()
-        except Exception:  # noqa: BLE001
-            pass
+            win.focus_force()
+            (widget or (self.entry if win is self.bar else win)).focus_set()
+        except Exception as e:  # noqa: BLE001 -- never die from a focus call on a window that just closed
+            log.debug("tk focus failed: %s", e)
+        _x11_focus(win)
 
     def hide_bar(self):
         if self._mode == "bar":
@@ -459,7 +576,7 @@ class Overlay:
             focused = self.root.focus_get()
         except Exception:  # noqa: BLE001
             focused = None
-        if self._mode == "bar" and focused is None:
+        if self._mode == "bar" and focused is None and time.monotonic() - self._bar_shown_at > 0.6:
             self.hide_bar()
 
     def _submit(self):
@@ -624,7 +741,7 @@ class Overlay:
         near = near or (self._screen().width // 2, self._screen().height // 2)
         self._place_near(self.card, near[0], near[1], 24, 24)
         self._show(self.card)
-        self.card.after(30, lambda: (self.card.focus_force(), (self.card_entry if ask else self.card).focus_set()))
+        self.card.after(30, lambda: self._grab_focus(self.card, self.card_entry if ask else None))
 
     def _card_enter(self):
         if self._card_ask:
@@ -685,7 +802,7 @@ class Overlay:
         near = near or (self._screen().width // 2, self._screen().height // 2)
         self._place_near(self.plan, near[0], near[1], 24, 24)
         self._show(self.plan)
-        self.plan.after(30, lambda: (self.plan.focus_force(), self.plan.focus_set()))
+        self.plan.after(30, lambda: self._grab_focus(self.plan))
 
     def _plan_answer(self, v):
         self._hide(self.plan)
@@ -806,6 +923,8 @@ class Overlay:
         self.root.mainloop()
 
     def close(self):
+        for w in (self.bar, self.card, self.plan):
+            _x11_blur(w)    # leave the keyboard where the user had it
         try:
             self.root.destroy()
         except Exception:  # noqa: BLE001

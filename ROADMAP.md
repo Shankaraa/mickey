@@ -29,6 +29,16 @@ That's a big dream, and we'll take it in small, honest steps. Nobody here is pre
 - ✅ Draws outlines in Paint from a reference picture
 - ✅ Runs on Windows and Linux, with a simulated desktop for tests
 
+### Next: muscle memory
+- 🧪 **Reflexes.** Mickey notices which plain controls it clicks again and again, in the same place and with the same look
+  (`mickey reflex`). With `MICKEY_REFLEX=1`, a one-step task like "click Save" on a hot control grabs one small patch of
+  screen instead of reading the whole window, checks it looks the same, clicks, and verifies with another patch; any doubt
+  hands back to the careful path, and it never clicks twice on its own. On one Windows laptop that took a Calculator click
+  from about 2.9 s (3 full reads) to about 0.67 s (0). Opt-in and experimental. Read
+  [docs/MUSCLE_MEMORY.md](docs/MUSCLE_MEMORY.md).
+- 🌠 **Chunks (phase 3).** Short sequences that fire as one reflex ("open menu, Save As, type the name"), checked at each
+  step. Never for destructive controls, text fields or secrets.
+
 ### Next: use the backend when there is one
 - 🌠 **Hybrid actions.** If an app has an API, a command line, COM/automation or a script hook, use it first and fall
   back to the mouse only for what has none. Faster and more reliable than clicking.

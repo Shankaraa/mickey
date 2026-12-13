@@ -119,6 +119,7 @@ Mickey works with any OpenAI-compatible server, hosted or local. Switch with one
 | **Stays stoppable** | Kill switch on any key. Long drawings lock your mouse, and any key unlocks and stops |
 | **Runs long jobs** | Checked programs trace outlines and fill colour in Paint without one model call per stroke |
 | **Uses native tool calls** | Function calling with an automatic JSON fallback; no step cap unless you set one |
+| **Gets faster with practice** *(experimental)* | Muscle memory: controls it clicks again and again become reflexes. Opt-in with `MICKEY_REFLEX=1` |
 | **Speaks to you** *(experimental)* | `mickey listen`: a spoken request, transcribed on your machine, run after you confirm |
 
 ## You stay in control
@@ -139,6 +140,26 @@ While Mickey draws, a small glass box says **Mouse locked**. Shaking your own mo
 For each step Mickey takes the first answer it trusts, so most steps cost nothing. The technical details (the typed
 quick decisions, the JEPA-style world model, checked programs) are in the
 [deep dive](#deep-dive-how-it-works) below.
+
+## Muscle memory: a mouse that gets faster with practice 🧪
+
+Reach for the TV remote in a dark room and you don't think, your hand just knows where it is. A blind person finds their
+walking stick the same way. A shooter player flicks to a target before the brain has finished deciding. That's **muscle
+memory**, and it's what we're teaching Mickey.
+
+Today Mickey is the careful kind of helper: every step it reads the whole screen, finds the button *by meaning*, then
+clicks. That's right for a new app. For a button that has sat in the same corner a thousand times it's wasteful. So Mickey now
+notices which plain controls it clicks again and again, in the same place and with the same look, and can use them with a
+**glance**: grab one small patch of screen, check it looks exactly as always, click, then check the result.
+
+On Windows Calculator, on one laptop, that took a click from about **2.9 s with 3 full screen reads** to about **0.67 s with
+none**. One laptop and one app, so treat it as a promising first result, not a promise.
+
+It's **experimental and off by default** (`MICKEY_REFLEX=1` turns it on), and built to give up rather than guess: it never
+touches delete, send or pay, text fields, or toggles; it hands back to the careful path at the first doubt; and after it
+clicks it never retries on its own. Try it with `python -m mickey reflex`, and read the full story, numbers and safety
+rules in [docs/MUSCLE_MEMORY.md](docs/MUSCLE_MEMORY.md). Next up: short sequences that fire as one reflex, and *you* testing
+it on the apps you use.
 
 ---
 
@@ -171,6 +192,7 @@ deciding what to click, checking that it worked, and staying safe. If you can re
 | Easy | Add a **test**: pick any file in `mickey/`, read it, write a small test in `tests/`. |
 | Easy | Improve a message in `mickey doctor` so the next person knows exactly what to fix. |
 | Medium | **Test the Linux mouse lock.** On X11 it switches off your physical mouse and touchpad with `xinput` while Mickey draws, but it has only been tested against a fake `xinput`, not on real hardware. Wayland has no way to do this. |
+| Medium | **Try muscle memory on an app you use** (`MICKEY_REFLEX=1`, then `python -m mickey reflex`) and tell us what became a reflex, what fired, and whether it ever clicked wrong. Measuring and benchmarking it on more apps is a great first research-style contribution. See [docs/MUSCLE_MEMORY.md](docs/MUSCLE_MEMORY.md). |
 | Medium | Make the lock box clickable, or add a setting for where it appears. |
 | Medium | Make it easier to **teach a new app** (`mickey record`): better prompts, clearer feedback. |
 | Harder | **Watercolor painting.** Fill areas with a wide, soft brush instead of thin lines. |
