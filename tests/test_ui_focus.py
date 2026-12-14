@@ -146,5 +146,45 @@ class TestBlurIsWiredIntoHiding(_FocusCase):
         self.assertEqual(lib.focused, self.USER)
 
 
+class _Bar:
+    """The three things `_maybe_hide_on_blur` touches, without Tk."""
+
+    def __init__(self, focused, mode="bar"):
+        self._mode = mode
+        self.root = mock.Mock()
+        self.root.focus_get.return_value = focused
+        self.hide_bar = mock.Mock()
+
+
+class TestBlurOnlyClosesWhenTheKeyboardReallyLeft(_FocusCase):
+    """Clicking away must close the bar; Tk saying "no focus" while X still has our window must not."""
+
+    def _blur(self, focused=None, x_focus=None, mode="bar", wired=True) -> bool:
+        bar = _Bar(focused, mode)
+        if wired:
+            self._wire(self.USER if x_focus is None else x_focus)
+        else:
+            overlay._X11.update(tried=True)          # no X11: the plain Tk answer is all there is
+        overlay.Overlay._maybe_hide_on_blur(bar)
+        return bar.hide_bar.called
+
+    def test_tk_still_has_the_focus(self):
+        self.assertFalse(self._blur(focused=".!toplevel.!frame.!entry"))
+
+    def test_x_still_has_our_window_so_tk_was_just_unsure(self):
+        overlay._X11["ours"].add(0x100)
+        self.assertFalse(self._blur(focused=None, x_focus=0x100))
+
+    def test_the_keyboard_really_went_elsewhere(self):
+        overlay._X11["ours"].add(0x100)
+        self.assertTrue(self._blur(focused=None, x_focus=self.USER))
+
+    def test_other_modes_are_left_alone(self):
+        self.assertFalse(self._blur(focused=None, mode="idle"))
+
+    def test_without_x11_the_tk_answer_is_used(self):
+        self.assertTrue(self._blur(focused=None, wired=False))
+
+
 if __name__ == "__main__":
     unittest.main()
