@@ -704,7 +704,9 @@ class Agent:
             raise ProgramError("the screen changed while you reviewed the program; please try again")
         self.kill.arm()
         locked = False
-        if self.lock_mouse:
+        # No input monitor means no keyboard escape, and the on-screen Stop needs the mouse that would be blocked:
+        # locking there would trap the user until the watchdog, so the mouse stays live instead (issue #8).
+        if self.lock_mouse and self.kill.has_physical_monitor:
             # A bumped or external mouse must not disturb a long drawing. Physical mouse input is blocked while the
             # lock is on; any key press unlocks it and stops the run (the kill switch still sees every key).
             locked = bool(self.p.set_input_lock(True, max_s=job.max_seconds() + 30))
