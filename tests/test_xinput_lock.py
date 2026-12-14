@@ -47,9 +47,15 @@ def make(fake, state):
 class Parse(unittest.TestCase):
     def test_only_physical_pointers(self):
         got = dict(parse_pointers(LISTING))
-        self.assertEqual(set(got), {10, 11})          # mouse and touchpad
+        self.assertEqual(set(got), {10, 11, 13})      # mouse, touchpad, and the K400's own pointer half
         self.assertNotIn(4, got)                       # XTEST: that is how Mickey itself clicks
-        self.assertNotIn(13, got)                      # a keyboard that also shows up as a pointer
+
+    def test_an_id_listed_as_a_keyboard_too_is_never_disabled(self):
+        listing = """\
+⎜   ↳ Combo Receiver Keyboard Mouse      \tid=20\t[slave  pointer  (2)]
+    ↳ Combo Receiver                       \tid=20\t[slave  keyboard (3)]
+"""
+        self.assertEqual(parse_pointers(listing), [])  # keys share the id: disabling it would take the keyboard
 
     def test_empty_and_junk(self):
         self.assertEqual(parse_pointers(""), [])
@@ -64,7 +70,7 @@ class Lock(unittest.TestCase):
         fake = FakeXinput()
         lk = make(fake, self.tmp)
         self.assertTrue(lk.lock(60))
-        self.assertEqual(fake.disabled, {10, 11})
+        self.assertEqual(fake.disabled, {10, 11, 13})
         self.assertTrue(lk.locked)
         self.assertTrue(self.tmp.exists())             # state saved so a crash can be repaired
         lk.unlock()
@@ -72,13 +78,13 @@ class Lock(unittest.TestCase):
         self.assertFalse(lk.locked)
         self.assertFalse(self.tmp.exists())
 
-    def test_virtual_pointer_and_keyboards_are_never_touched(self):
+    def test_the_virtual_pointer_is_never_touched(self):
         fake = FakeXinput()
         lk = make(fake, self.tmp)
         lk.lock(60)
         lk.unlock()
         touched = {int(c[2]) for c in fake.calls if c[1] in ("disable", "enable")}
-        self.assertTrue(touched <= {10, 11}, touched)
+        self.assertNotIn(4, touched)        # XTEST is how Mickey clicks; it has to keep working while locked
 
     def test_failure_rolls_back(self):
         fake = FakeXinput(fail_on=11)
