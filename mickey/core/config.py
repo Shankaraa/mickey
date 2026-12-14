@@ -115,7 +115,11 @@ class Config:
     log_level: str = "INFO"
 
     def api_key(self, env_name: str | None = None) -> str:
-        return os.environ.get(env_name or self.llm.api_key_env, "")
+        """MICKEY_LLM_API_KEY is provider-neutral, so using another platform never means renaming the key to
+        DEEPSEEK_API_KEY. An explicit env_name (fast/vision/decide) is looked up as given."""
+        if env_name is None:
+            return os.environ.get("MICKEY_LLM_API_KEY") or os.environ.get(self.llm.api_key_env, "")
+        return os.environ.get(env_name, "")
 
     def to_dict(self) -> dict:
         return asdict(self)

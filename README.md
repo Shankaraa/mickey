@@ -105,7 +105,9 @@ Mickey works with any OpenAI-compatible server, hosted or local. Switch with one
 | **DeepSeek** | `mickey use deepseek` | Set `DEEPSEEK_API_KEY` |
 | **OpenAI / OpenRouter** | `mickey use openai` / `mickey use openrouter` | Set `OPENAI_API_KEY` / `OPENROUTER_API_KEY` |
 
-`mickey use` with no name lists them. `mickey models` shows what your server offers. When the model supports native
+For any other OpenAI-compatible server, set `MICKEY_LLM_BASE_URL` and `MICKEY_LLM_MODEL`, and put its key in
+`MICKEY_LLM_API_KEY` (no need to rename it to `DEEPSEEK_API_KEY`). `mickey use` with no name lists the presets.
+`mickey models` shows what your server offers. When the model supports native
 **function calling**, Mickey uses it for actions and quietly falls back to plain JSON replies when it doesn't
 (`llm.tool_calling`). Everything stays on your machine with a local model. More in [docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md).
 
@@ -388,7 +390,7 @@ The config lives in `~/.config/mickey/config.json` (`%APPDATA%\mickey\config.jso
 | `decide.threshold` | `0.85` | Calibrated confidence needed to act |
 
 Environment variables: `MICKEY_PLATFORM` (`windows`, `linux`, `fake`), `MICKEY_HOME` (data directory),
-`MICKEY_CONFIG`, `MICKEY_LLM_BASE_URL`, `MICKEY_LLM_MODEL`, `MICKEY_FAST_MODEL`, `MICKEY_VISION_MODEL`,
+`MICKEY_CONFIG`, `MICKEY_LLM_BASE_URL`, `MICKEY_LLM_MODEL`, `MICKEY_LLM_API_KEY`, `MICKEY_FAST_MODEL`, `MICKEY_VISION_MODEL`,
 `MICKEY_SEND_SCREENSHOTS`, `MICKEY_DECIDE_BASE_URL`, `MICKEY_DECIDE_MODEL`, `MICKEY_DECIDE_BACKENDS`, `MICKEY_LEAN`,
 `MICKEY_UINPUT`, `MICKEY_XWAYLAND`, `MICKEY_ATSPI_PYTHON`, `MICKEY_MCP_ALLOW_DO`, `MICKEY_MCP_ALLOW_CONFIRM`.
 
