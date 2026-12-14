@@ -24,7 +24,7 @@ pip install -e ".[all]"
 Set a model key (any OpenAI-compatible endpoint works; DeepSeek is the default):
 
 ```
-export DEEPSEEK_API_KEY=your_key_here      # Windows PowerShell: $env:DEEPSEEK_API_KEY = "your_key_here"
+export MICKEY_LLM_API_KEY=your_key_here    # any provider; DEEPSEEK_API_KEY also works (Windows: $env:MICKEY_LLM_API_KEY = "...")
 ```
 
 Run the tests on the simulated desktop. They need no display, no key and no network:

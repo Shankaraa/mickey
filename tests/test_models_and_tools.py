@@ -1,9 +1,11 @@
 """Provider presets, native function calling with a safe fallback, and the unlimited step setting."""
 
 import json
+import os
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from unittest import mock
 
 from mickey.core.config import Config
 from mickey.core.llm import LLMClient, ToolsUnsupported, parse_tool_calls
@@ -72,6 +74,13 @@ class TestModelsAndTools(unittest.TestCase):
 
     def test_local_servers_need_no_key(self):
         self.assertTrue(LLMClient("http://127.0.0.1:8000/v1", "m", "").available)
+
+    def test_a_provider_neutral_key_works_for_any_server(self):
+        with mock.patch.dict(os.environ, {"MICKEY_LLM_API_KEY": "sk-any", "DEEPSEEK_API_KEY": "sk-ds"}, clear=True):
+            self.assertEqual(Config().api_key(), "sk-any")       # the generic name wins over the provider one
+        with mock.patch.dict(os.environ, {"DEEPSEEK_API_KEY": "sk-ds"}, clear=True):
+            self.assertEqual(Config().api_key(), "sk-ds")        # the provider-specific name still works
+            self.assertEqual(Config().api_key("OPENAI_API_KEY"), "")   # explicit lookups stay exact
 
     def test_list_models(self):
         self.assertEqual(LLMClient(self.url, "model-a", "").list_models(), ["model-a", "model-b"])
