@@ -191,7 +191,7 @@ deciding what to click, checking that it worked, and staying safe. If you can re
 | Easiest | Fix a typo, make a confusing sentence clearer, or add setup notes for your OS (Windows, Ubuntu, Fedora, macOS-via-Linux-VM…). |
 | Easy | Add a **test**: pick any file in `mickey/`, read it, write a small test in `tests/`. |
 | Easy | Improve a message in `mickey doctor` so the next person knows exactly what to fix. |
-| Medium | **Test the Linux mouse lock.** On X11 it switches off your physical mouse and touchpad with `xinput` while Mickey draws, but it has only been tested against a fake `xinput`, not on real hardware. Wayland has no way to do this. |
+| Medium | **Try the Linux mouse lock on your own machine.** On X11 it switches off your physical mouse and touchpad with `xinput` while Mickey draws; it has been run on one GNOME/X11 desktop (see [#8](https://github.com/Shankaraa/mickey/issues/8)), and touchpads, Bluetooth mice and multi-receiver setups still deserve a look. Wayland has no way to do this. |
 | Medium | **Try muscle memory on an app you use** (`MICKEY_REFLEX=1`, then `python -m mickey reflex`) and tell us what became a reflex, what fired, and whether it ever clicked wrong. Measuring and benchmarking it on more apps is a great first research-style contribution. See [docs/MUSCLE_MEMORY.md](docs/MUSCLE_MEMORY.md). |
 | Medium | Make the lock box clickable, or add a setting for where it appears. |
 | Medium | Make it easier to **teach a new app** (`mickey record`): better prompts, clearer feedback. |
@@ -443,8 +443,10 @@ use that: it's better. Mickey is for the apps that don't. Read the longer story 
 - Chromium and Electron apps expose accessibility lazily on Linux; Mickey falls back to OCR there.
 - On Wayland, screenshots need the portal permission prompt once, and real input needs uinput.
 - Apps running as administrator can't be controlled unless Mickey also runs as administrator (Windows).
-- The mouse lock works on Windows. On Linux it is experimental and X11-only (it uses `xinput`, and has only been tested
-  against a simulated `xinput`). If it ever leaves your mouse off, run `mickey release`, or `xinput enable <id>`.
+- The mouse lock works on Windows. On Linux it is experimental and X11-only (it uses `xinput`; run on one GNOME/X11
+  desktop). It switches off every physical pointer, including the mouse half of a combo receiver, and it is skipped
+  when Mickey can't read `/dev/input` (no key could stop the run then). If it ever leaves your mouse off, run
+  `mickey release`, or `xinput enable <id>`.
 - Painting is rough: it traces outlines and hatches colour washes. It does not yet produce a recognisable watercolor.
 - The world model needs roughly 40+ transitions per app before it can be trusted.
 - The `logits` backend is tested against a simulated server only. Real latency and accuracy depend on your model.

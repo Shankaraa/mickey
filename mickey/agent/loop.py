@@ -712,6 +712,8 @@ class Agent:
             locked = bool(self.p.set_input_lock(True, max_s=job.max_seconds() + 30))
             self.kill.mouse_locked = locked
             self.emit(EV_LOCK, {"locked": locked})
+        elif self.lock_mouse:
+            log.info("mouse lock skipped: no physical input monitor, so no key could stop the run")
         self._stop_if_tripped()
         self.audit.write("program_start", task=task.text, app=obs.window.key() if obs.window else "",
                          estimate_ms=round(report.est_ms), strokes=report.strokes, points=report.points,
