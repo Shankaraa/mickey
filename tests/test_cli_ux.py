@@ -173,3 +173,42 @@ class TestDemoFromFreshInstall(unittest.TestCase):
         self.assertIn("success", out)
         self.assertIn("0 LLM calls", out)
         self.assertIn("nothing deleted", out)
+
+
+class TestReadyNotice(unittest.TestCase):
+    def _app(self, ui, p=None):
+        from mickey.app import App
+        app = App.__new__(App)
+        app.ui = ui
+        app.p = p
+        return app
+
+    def test_overlay_toast_is_shown_over_the_launching_window_without_terminal_text(self):
+        from types import SimpleNamespace
+        from mickey.core.types import Rect, WindowInfo
+        posts = []
+        win = WindowInfo(1, "Ghostty", "ghostty", Rect(100, 80, 900, 700), pid=1)
+        p = SimpleNamespace(foreground_window=lambda: win)
+        app = self._app(SimpleNamespace(root=object(), post=lambda *a: posts.append(a)), p)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            app._announce_ready("Press Ctrl+Shift+Space anywhere.")
+        self.assertEqual(out.getvalue(), "")
+        self.assertEqual(posts, [("toast", {"text": "mickey is ready",
+                                           "meta": "Press Ctrl+Shift+Space anywhere.",
+                                           "rect": [100, 80, 900, 700]})])
+
+    def test_terminal_shell_still_posts_a_plain_toast(self):
+        from types import SimpleNamespace
+        posts = []
+        app = self._app(SimpleNamespace(post=lambda *a: posts.append(a)))
+        app._announce_ready("Press Ctrl+Shift+Space anywhere.")
+        self.assertEqual(posts, [("toast", {"text": "mickey is ready",
+                                           "meta": "Press Ctrl+Shift+Space anywhere."})])
+
+    def test_toast_xy_uses_the_terminal_rect_and_falls_back_to_screen_corner(self):
+        from mickey.core.types import Rect
+        from mickey.ui.overlay import _toast_xy
+        screen = Rect(0, 0, 1400, 900)
+        self.assertEqual(_toast_xy(Rect(100, 100, 700, 500), screen, 300, 80), (376, 396))
+        self.assertEqual(_toast_xy(None, screen, 300, 80), (1076, 756))

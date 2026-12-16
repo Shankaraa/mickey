@@ -626,9 +626,10 @@ def cmd_doctor(a) -> int:
              "then run `mickey doctor` again.")
     from .perception.ocr import make_ocr
     ocr = make_ocr(cfg.perception.ocr)
-    line(ocr is not None, f"OCR engine ({type(ocr).__name__ if ocr else 'none'})",
-         "Run `pip install rapidocr-onnxruntime` (or install tesseract) so mickey can read text in older apps "
-         "without accessibility support.")
+    ocr_ok = ocr is not None and type(ocr).__name__ != "OcrEngine" and getattr(ocr, "name", "none") != "none"
+    line(ocr_ok, f"OCR engine ({type(ocr).__name__ if ocr_ok else 'none'})",
+         "Run `pip install rapidocr-onnxruntime` (or install tesseract; on macOS also `brew install tesseract`) so "
+         "mickey can read text in older apps without accessibility support.")
     line(bool(cfg.api_key()), f"LLM key ({cfg.llm.api_key_env})",
          f"Set {cfg.llm.api_key_env} in your environment or in {config_path().parent / '.env'} — or skip the key "
          f"and teach tasks with `mickey record` instead.")
@@ -636,27 +637,46 @@ def cmd_doctor(a) -> int:
         from .platform import get_platform
         p = get_platform(cfg.platform)
         c = p.capabilities()
+        mac = p.name == "macos"
+        host = next((n.split(": ", 1)[1] for n in c.notes if n.startswith("macOS · launch app: ")), "your terminal")
         print(f"platform  {p.name}")
-        line(c.a11y, "accessibility (Tier 1)",
-             "Turn on your desktop's accessibility support, then run `mickey doctor` again to check.")
+        if mac:
+            line(c.a11y, "accessibility (Tier 1)",
+                 f"Grant Accessibility to {host} in System Settings → Privacy & Security → Accessibility, then quit "
+                 f"and reopen it.")
+        else:
+            line(c.a11y, "accessibility (Tier 1)",
+                 "Turn on your desktop's accessibility support, then run `mickey doctor` again to check.")
         line(c.screenshot, "screenshots",
+             f"Grant Screen Recording to {host} in System Settings → Privacy & Security → Screen & System Audio "
+             f"Recording, then quit and reopen it." if mac else
              "Check your desktop's screenshot permission for mickey and allow it, then run `mickey doctor` again to check.")
         line(c.input, "mouse and keyboard control",
+             f"Grant Accessibility to {host} in System Settings → Privacy & Security → Accessibility, then quit and "
+             f"reopen it." if mac else
              "Mickey can only press named buttons and fill fields for now — on Wayland, allow uinput (see README) "
              "for full mouse and keyboard control." if getattr(c, "a11y_actions", False) else
              "Mickey can't control the mouse or keyboard on this machine yet — check the setup guide for your "
              "system, then run `mickey doctor` again.")
         line(c.cursor_shape, "cursor shape (Tier 0)",
+             "Not available on macOS; it isn't needed. Stop uses the event tap (any key or click), mouse drift, "
+             "`mickey stop`, or the UI." if mac else
              "This only affects how mickey reads the mouse pointer shape, so you can safely ignore it for now.")
         line(c.input_monitor, "physical input monitor (instant kill switch, recording)",
+             "macOS phase 1 doesn't include the event tap yet; instant stop, recording and the hotkey arrive in "
+             "phase 3." if mac else
              "On Linux, add yourself to the 'input' group with `sudo usermod -aG input $USER`, then log in again "
              "and run `mickey doctor` to check.")
         line(c.global_hotkey, "global hotkey",
+             "The global hotkey arrives in macOS phase 3; until then run `mickey toggle` or bind a macOS Shortcut "
+             "to it." if mac else
              "Bind a desktop shortcut to `mickey toggle`, or run `mickey doctor --setup-hotkey` and follow the prompt.")
         for n in c.notes:
             print(f"      {n}")
         if a.setup_hotkey and sys.platform.startswith("linux") and not c.global_hotkey:
             _setup_gnome_hotkey()
+        if a.setup_permissions and mac:
+            _setup_macos_permissions(p)
         p.shutdown()
         ready = c.input or getattr(c, "a11y_actions", False)
         print("\n" + ("Ready: try `mickey demo`, then `mickey do \"...\"` in a real app." if ready else
@@ -689,6 +709,27 @@ def _setup_gnome_hotkey() -> None:
     for c in cmds:
         subprocess.run(c, check=False)
     print("      Done. Start `mickey` and press Ctrl+Shift+Space.")
+
+
+def _setup_macos_permissions(p) -> None:
+    """Ask macOS for the three permissions and open the right System Settings panes.
+
+    TCC attaches permissions to the app that started Mickey (Terminal, iTerm, VS Code, ...), not to Python,
+    so the user has to quit and reopen that app after flipping a switch."""
+    print("      macOS permissions. Grant them to the app you launch mickey from, then quit and reopen it.")
+    fn = getattr(p, "request_permissions", None)
+    if callable(fn):
+        got = fn()
+        for key, label in (("screen", "Screen Recording (screenshots, window titles)"),
+                           ("post", "Accessibility (mouse and keyboard, posting events)")):
+            print(f"        {'✓' if got.get(key) else '·'} {label}")
+    try:
+        from .platform.macos import permission_panes
+        for url in permission_panes():
+            subprocess.run(["open", url], check=False)
+    except Exception as e:  # noqa: BLE001 -- opening Settings is a convenience, not a requirement
+        print(f"      Couldn't open System Settings: {e}")
+    print("      Enable the toggles, then quit and reopen the app. Run `mickey doctor` to check.")
 
 
 def cmd_release(a) -> int:
@@ -849,6 +890,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--style", choices=["outline", "watercolor"], default="outline")
     sp = sub.add_parser("doctor")
     sp.add_argument("--setup-hotkey", action="store_true")
+    sp.add_argument("--setup-permissions", action="store_true",
+                    help="macOS: ask for Screen Recording/Accessibility/Input Monitoring and open Settings")
     sp = sub.add_parser("config")
     sp.add_argument("set", nargs="*")
     sub.add_parser("memory", help="what has been learned, per app")
