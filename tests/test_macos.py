@@ -17,7 +17,8 @@ os.environ.setdefault("MICKEY_HOME", tempfile.mkdtemp(prefix="mickey-test-"))
 from mickey.agent.killswitch import KillSwitch  # noqa: E402
 from mickey.core.types import Rect, WindowInfo  # noqa: E402
 from mickey.platform.base import Capabilities, PlatformError, parse_combo  # noqa: E402
-from mickey.platform.macos import MacOSPlatform, _raw_mode, fit_to_rect, union_rects  # noqa: E402
+from mickey.platform.macos import (MacOSPlatform, _raw_mode, ax_role, ax_should_include,  # noqa: E402
+                                   fit_to_rect, union_rects)
 
 DARWIN = sys.platform == "darwin"
 
@@ -63,6 +64,28 @@ class TestPureHelpers(unittest.TestCase):
         k = KillSwitch(P())
         self.assertTrue(k.cursor_reliable)
 
+    def test_ax_role_mapping(self):
+        self.assertEqual(ax_role("AXButton"), "button")
+        self.assertEqual(ax_role("AXTextField"), "edit")
+        self.assertEqual(ax_role("AXSecureTextField"), "edit")
+        self.assertEqual(ax_role("AXOutline"), "list")
+        self.assertEqual(ax_role("AXNotARealRole"), "other")
+
+    def test_ax_should_include(self):
+        base = {"rect": Rect(0, 0, 10, 10), "name": "", "value": "", "actions": []}
+        self.assertTrue(ax_should_include({**base, "role": "AXButton"}))
+        self.assertTrue(ax_should_include({**base, "role": "AXStaticText", "value": "Hello"}))
+        self.assertFalse(ax_should_include({**base, "role": "AXGroup"}))
+        self.assertFalse(ax_should_include({**base, "role": "AXWindow"}))
+        self.assertFalse(ax_should_include({**base, "role": "AXRow"}))
+        self.assertFalse(ax_should_include({**base, "role": "AXButton", "rect": None}))
+
+    def test_ax_key_prefers_the_pre_merge_key(self):
+        from mickey.core.types import Element
+        el = Element(id="", role="button", name="Close", rect=Rect(1, 2, 3, 4),
+                     extra={"ax_key": ("button", "", (1, 2, 3, 4), "")})
+        self.assertEqual(MacOSPlatform._ax_key(el), ("button", "", (1, 2, 3, 4), ""))
+
 
 
 @unittest.skipUnless(DARWIN, "macOS framework tests")
@@ -95,6 +118,16 @@ class TestMacOSPlatform(unittest.TestCase):
         self.assertFalse(c.input_monitor)
         self.assertFalse(c.global_hotkey)
         self.assertTrue(any("Accessibility is off" in n for n in c.notes))
+
+    def test_capabilities_report_ax_actions_when_trusted(self):
+        p = self.platform()
+        p._screen_access = lambda: True
+        p._post_access = lambda: True
+        p._ax_trusted = lambda: True
+        c = p.capabilities()
+        self.assertTrue(c.a11y)
+        self.assertTrue(c.a11y_actions)
+        self.assertFalse(c.input_monitor)
 
     def test_window_at_picks_the_topmost_window(self):
         p = self.platform()
@@ -146,6 +179,63 @@ class TestMacOSPlatform(unittest.TestCase):
             os.environ.pop("MICKEY_CONFIG", None)
             self.assertEqual(config_path(),
                              Path.home() / "Library" / "Application Support" / "mickey" / "config.json")
+
+    def test_read_tree_walks_and_filters(self):
+        from types import SimpleNamespace
+        from mickey.core.types import WindowInfo
+        p = object.__new__(MacOSPlatform)
+        p._ax = SimpleNamespace(AXUIElementSetMessagingTimeout=lambda *a: 0)
+        p._ax_trusted = lambda: True
+        p._ax_app = lambda w: 1
+        p._ax_window = lambda app, w: 1
+        p._ax_clear_refs = lambda: None
+        p._ax_release = lambda ref: None
+        p._ax_refs = {}
+        data = {
+            1: ("AXWindow", "", [2, 3]),
+            2: ("AXGroup", "", [4]),
+            3: ("AXStaticText", "Hello", []),
+            4: ("AXButton", "Save", []),
+        }
+
+        def fields(ref):
+            role, name, _ = data[ref]
+            return {"role": role, "title": name, "description": "", "role_description": "",
+                    "placeholder": "", "name": name, "value": name if role == "AXStaticText" else "",
+                    "identifier": "", "enabled": True, "focused": False, "rect": Rect(0, 0, 10, 10),
+                    "actions": ["AXPress"] if role == "AXButton" else []}
+
+        p._ax_fields = fields
+        p._ax_children = lambda ref: list(data[ref][2])
+        window = WindowInfo(1, "Test", "test", Rect(0, 0, 100, 100))
+        els = p.read_tree(window, max_elements=10, max_visits=20, timeout_ms=500)
+        self.assertEqual([e.name for e in els], ["Hello", "Save"])
+        self.assertEqual(len(p._ax_refs), 2)
+
+    def test_act_on_element_uses_axpress(self):
+        from mickey.core.types import Action, Element
+        p = object.__new__(MacOSPlatform)
+        key = ("button", "Save", (0, 0, 10, 10), "")
+        p._ax_trusted = lambda: True
+        p._ax_refs = {key: 1}
+        p._ax_perform = lambda ref, name: 0
+        p._ax_actions = lambda ref: ["AXPress"]
+        p._ax_set = lambda *a: True
+        p._cf_true = None
+        el = Element(id="", role="button", name="Save", rect=Rect(0, 0, 10, 10),
+                     extra={"ax_key": key, "actions": ["AXPress"]})
+        self.assertTrue(p.act_on_element(el, Action(type="click"), lambda: None))
+        self.assertFalse(p.act_on_element(el, Action(type="type", text="x"), lambda: None))
+
+    def test_real_ax_tree_when_trusted(self):
+        p = self.platform()
+        if not p._ax_trusted():
+            self.skipTest("Accessibility permission is not granted")
+        w = p.foreground_window()
+        if w is None:
+            self.skipTest("no foreground window")
+        els = p.read_tree(w, max_elements=50, max_visits=200, timeout_ms=1000)
+        self.assertIsInstance(els, list)
 
     def test_grab_focus_uses_native_overlay_focus(self):
         from types import SimpleNamespace

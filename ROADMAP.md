@@ -28,7 +28,7 @@ That's a big dream, and we'll take it in small, honest steps. Nobody here is pre
 - ✅ Any OpenAI-compatible model, hosted or local: vLLM, Ollama, llama.cpp, LM Studio (`mickey use`)
 - ✅ Draws outlines in Paint from a reference picture
 - ✅ Runs on Windows and Linux, with a simulated desktop for tests
-- 🧪 macOS phase 1: screen capture, mouse, keyboard, windows and overlay focus; Accessibility tree and event tap next ([docs/MACOS.md](docs/MACOS.md))
+- 🧪 macOS phase 2: screen capture, mouse, keyboard, windows, Accessibility tree and overlay focus; event tap next ([docs/MACOS.md](docs/MACOS.md))
 
 ### Next: muscle memory
 - 🧪 **Reflexes.** Mickey notices which plain controls it clicks again and again, in the same place and with the same look
@@ -86,7 +86,7 @@ the one before it is solid.
 |---|---|---|---|
 | 1 | **Windows** | ✅ Works today (alpha) | Real mouse and keyboard, the Windows accessibility tree, OCR |
 | 2 | **Linux** (X11 first) | ✅ Works today (alpha), 🧪 mouse lock (X11) needs real-hardware testing | Same agent, X11 input; Wayland later |
-| 3 | **macOS** | 🧪 Phase 1: screen, mouse, keyboard, windows and overlay focus; Accessibility tree and event tap next | CoreGraphics via ctypes; no new dependency ([docs/MACOS.md](docs/MACOS.md)) |
+| 3 | **macOS** | 🧪 Phase 2: screen, mouse, keyboard, windows, Accessibility tree and overlay focus; event tap next | CoreGraphics + AX via ctypes; no new dependency ([docs/MACOS.md](docs/MACOS.md)) |
 | 4 | **Android phone** | 🌠 Vision | An Android accessibility service that can see and tap, plus the same voice and safety gate |
 | 5 | **Android tablet** | 🌠 Vision | Same app as the phone, laid out for the bigger screen |
 | 6 | **Smart TV** (Android TV / Google TV first) | 🌠 Vision | A TV has no mouse, so Mickey *is* the remote: say it, and he navigates the menus for you |

@@ -36,9 +36,9 @@ model has ever seen. The second time you do a task, Mickey remembers how and usu
 </p>
 
 > **Where things stand, honestly:** Mickey is an early alpha. It has run on real desktops (Windows 11: Notepad, Paint,
-> Chrome; Linux X11: xcalc, LibreOffice Calc) and on a simulated desktop for its tests. macOS is a phase-1 adapter:
-> screen capture, mouse, keyboard, windows and overlay focus work; the Accessibility tree, event tap, Retina and an
-> app bundle are next. It will meet apps it can't handle yet. The safety gate and the stop controls are on by
+> Chrome; Linux X11: xcalc, LibreOffice Calc) and on a simulated desktop for its tests. macOS is a phase-2 adapter:
+> screen capture, mouse, keyboard, windows, the Accessibility tree and overlay focus work; the event tap, Retina and
+> an app bundle are next. It will meet apps it can't handle yet. The safety gate and the stop controls are on by
 > default. That is exactly where you can help.
 
 ---
@@ -56,7 +56,7 @@ happy to dream out loud. The [**roadmap**](ROADMAP.md) marks every idea as ✅ w
 🌠 vision, so you always know which is which. If you love big ideas, you're our kind of person.
 
 **Where he's going:** Windows first (that's what works today), then Linux, then macOS, then Android phones and tablets,
-then Smart TVs, and, if all that goes well, iOS. Windows and Linux exist now; macOS is in phase 1; the rest is our shared
+then Smart TVs, and, if all that goes well, iOS. Windows and Linux exist now; macOS is in phase 2; the rest is our shared
 plan, listed with honest caveats in the [roadmap](ROADMAP.md#where-mickey-will-live).
 
 ## Meet Mickey
@@ -116,7 +116,7 @@ Mickey works with any OpenAI-compatible server, hosted or local. Switch with one
 | | |
 |---|---|
 | **Sees almost any app** | Accessibility tree, OCR and a pixel detector, with a vision model only if you allow it |
-| **Runs on macOS** *(phase 1)* | Screen capture, mouse, keyboard, windows and overlay focus |
+| **Runs on macOS** *(phase 2)* | Screen capture, mouse, keyboard, windows, the Accessibility tree and overlay focus |
 | **Learns once, repeats free** | A run you approve becomes a memory. Next time: "from memory", zero model calls |
 | **Stays safe** | One gate allows, asks or blocks every action. Delete, send, pay and submit always ask |
 | **Stays stoppable** | Kill switch on any key. Long drawings lock your mouse, and any key unlocks and stops |
@@ -339,11 +339,11 @@ a venv or conda too. On Wayland, Mickey acts through accessibility actions. For 
 uinput (`MICKEY_UINPUT=1`, user in the `input` group) or run under XWayland (`MICKEY_XWAYLAND=1`).
 `mickey doctor` explains what's missing, and `mickey doctor --setup-hotkey` adds a GNOME shortcut for the hotkey.
 
-**macOS (phase 1):** screen capture, mouse, keyboard, windows and the overlay work. Grant Screen Recording and
-Accessibility to the app you launch Mickey from (Terminal, iTerm2, VS Code, ...), then quit and reopen it.
-`mickey doctor --setup-permissions` asks macOS and opens the right Settings panes. Install OCR with
-`pip install -e ".[ocr]"` (or `brew install tesseract`) for apps with a thin AX tree. The Accessibility tree and the
-event tap follow in separate PRs; see [docs/MACOS.md](docs/MACOS.md).
+**macOS (phase 2):** screen capture, mouse, keyboard, windows, the Accessibility tree and the overlay work. Grant
+Screen Recording and Accessibility to the app you launch Mickey from (Terminal, iTerm2, VS Code, ...), then quit and
+reopen it. `mickey doctor --setup-permissions` asks macOS and opens the right Settings panes. Install OCR with
+`pip install -e ".[ocr]"` (or `brew install tesseract`) for apps with a thin AX tree. The event tap follows in a
+separate PR; see [docs/MACOS.md](docs/MACOS.md).
 
 **Model:** Mickey talks to any OpenAI-compatible server. Pick one with a single command (see
 [Pick a model](#pick-a-model-cloud-or-your-own-machine)).
@@ -409,7 +409,7 @@ act → verify loop). Each folder has one job:
 ```
 mickey/
   core/        types, config, logging, the LLM client
-  platform/    base adapter, windows (UIA + SendInput), macos (CoreGraphics, phase 1), linux (AT-SPI + X11/uinput/portal), fake desktop
+  platform/    base adapter, windows (UIA + SendInput), macos (CoreGraphics + AX, phase 2), linux (AT-SPI + X11/uinput/portal), fake desktop
   perception/  observer, OCR, widget detector, merge, element ids/locators, pixel-to-stroke primitives
   grounding/   local text-to-element scorer
   agent/       loop, planner, checked-program interpreter, safety gate, kill switch, verification, audit log
@@ -449,8 +449,8 @@ use that: it's better. Mickey is for the apps that don't. Read the longer story 
 
 - It has run on a handful of real apps, not hundreds. The simulated numbers say the logic works, not that every real
   app cooperates. **App reports from real use are the best contribution you can make.**
-- macOS is phase 1: screen capture, mouse, keyboard, windows and overlay focus work; the Accessibility tree, event
-  tap, Retina and an app bundle are next. See [docs/MACOS.md](docs/MACOS.md).
+- macOS is phase 2: screen capture, mouse, keyboard, windows, the Accessibility tree and overlay focus work; the
+  event tap, Retina and an app bundle are next. See [docs/MACOS.md](docs/MACOS.md).
 - Chromium and Electron apps expose accessibility lazily on Linux; Mickey falls back to OCR there.
 - On Wayland, screenshots need the portal permission prompt once, and real input needs uinput.
 - Apps running as administrator can't be controlled unless Mickey also runs as administrator (Windows).

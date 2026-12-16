@@ -1,23 +1,19 @@
-"""macOS adapter: screen capture, mouse, keyboard and windows, via ctypes only.
+"""macOS adapter: screen capture, mouse, keyboard, windows and the Accessibility tree, via ctypes only.
 
-This is phase 1 of issue #15. It does not need PyObjC.
+This is phase 2 of issue #15. It does not need PyObjC.
 
 What works here:
   * screenshots of the screen or a region (Screen Recording permission)
   * mouse move/click/drag/scroll and keyboard text/combos (Accessibility permission)
   * window list, foreground window, point-to-window and focus
+  * the Accessibility tree (Tier 1), element_at/selected_text and AX press/focus actions
   * native overlay window handling (borderless/key windows, fullscreen Spaces, focus restore)
   * `mickey doctor` permission checks and guidance
 
 What deliberately does not work yet:
-  * the Accessibility tree and AX actions (phase 2)
   * the event tap, recording, global hotkey and mouse lock (phase 3)
   * the cursor shape (Tier 0; not needed)
   * Retina 2x capture (nominal 1x is used so points and pixels line up)
-
-Coordinates are Quartz global points, origin at the top-left of the main display. Captures use nominal
-1x resolution, so one point is one image pixel and element rectangles line up with screenshots. Retina
-capture is a later refinement; the capture is resized to the requested rect if macOS still returns 2x.
 """
 
 from __future__ import annotations
@@ -29,6 +25,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import deque
 from typing import Callable, Optional
 
 from PIL import Image, ImageDraw
@@ -113,6 +110,86 @@ _KEYCODES = {
 _SYSTEM_OWNERS = {"window server", "dock", "notification centre", "notification center", "control center",
                   "spotlight", "systemuiserver", "loginwindow", "screenshot"}
 
+# AXValue types (AXValueGetType).
+AX_VALUE_POINT = 1
+AX_VALUE_SIZE = 2
+AX_VALUE_RECT = 3
+
+# AX roles → the vocabulary in core/types.py.
+_AX_ROLES = {
+    "AXButton": "button", "AXMenuButton": "button", "AXDisclosureTriangle": "button",
+    "AXMenuItem": "menuitem", "AXMenuBarItem": "menuitem",
+    "AXMenu": "menu", "AXMenuBar": "menu",
+    "AXTextField": "edit", "AXTextArea": "edit", "AXSearchField": "edit", "AXSecureTextField": "edit",
+    "AXComboBox": "combobox", "AXPopUpButton": "combobox",
+    "AXCheckBox": "checkbox", "AXRadioButton": "radio",
+    "AXTab": "tab", "AXTabGroup": "tab",
+    "AXLink": "link",
+    "AXRow": "listitem", "AXCell": "cell",
+    "AXList": "list", "AXOutline": "list", "AXTable": "table",
+    "AXColumn": "cell",
+    "AXStaticText": "text", "AXHeading": "header",
+    "AXImage": "image", "AXToolbar": "toolbar",
+    "AXWindow": "window", "AXSheet": "dialog", "AXDialog": "dialog",
+    "AXScrollArea": "pane", "AXScrollBar": "scrollbar",
+    "AXSlider": "slider", "AXProgressIndicator": "progress",
+    "AXSpinButton": "spin", "AXIncrementor": "spin",
+    "AXGroup": "pane", "AXSplitGroup": "pane", "AXLayoutArea": "pane",
+    "AXWebArea": "document", "AXDocument": "document",
+    "AXStatusBar": "statusbar",
+}
+
+_AX_PRESS_ROLES = {"button", "menuitem", "checkbox", "radio", "tab", "link", "listitem", "cell", "icon",
+                   "treeitem", "combobox"}
+_AX_CONTAINER_ROLES = {"window", "pane", "toolbar", "list", "table", "scrollbar", "progress", "other"}
+
+_AX_ATTRIBUTES = {
+    "role": "AXRole", "title": "AXTitle", "description": "AXDescription", "role_description": "AXRoleDescription",
+    "value": "AXValue", "placeholder": "AXPlaceholderValue", "identifier": "AXIdentifier",
+    "enabled": "AXEnabled", "focused": "AXFocused", "position": "AXPosition", "size": "AXSize", "frame": "AXFrame",
+    "title_ui": "AXTitleUIElement",
+    "children": "AXChildren", "contents": "AXContents", "rows": "AXRows", "columns": "AXColumns",
+    "visible_children": "AXVisibleChildren", "children_in_nav": "AXChildrenInNavigationOrder",
+    "disclosed_rows": "AXDisclosedRows",
+    "focused_window": "AXFocusedWindow", "main_window": "AXMainWindow", "windows": "AXWindows",
+    "frontmost": "AXFrontmost", "focused_ui": "AXFocusedUIElement", "selected_text": "AXSelectedText",
+}
+_AX_ACTIONS = {"press": "AXPress", "raise": "AXRaise", "confirm": "AXConfirm", "cancel": "AXCancel",
+               "show_menu": "AXShowMenu"}
+_AX_SKIP_RAW = {"AXApplication", "AXWindow", "AXGroup", "AXSplitGroup", "AXScrollArea", "AXToolbar",
+                "AXList", "AXOutline", "AXTable", "AXMenu", "AXMenuBar", "AXTabGroup", "AXSplitter",
+                "AXProgressIndicator", "AXScrollBar", "AXLayoutArea", "AXRadioGroup", "AXUnknown"}
+_AX_UNNAMED_OK = {"button", "checkbox", "radio", "tab", "link", "icon", "menuitem", "combobox", "edit"}
+_AX_GENERIC_NAMES = {"button", "menu item", "checkbox", "radio button", "tab", "link", "combo box", "text",
+                     "image", "dialog", "group", "outline row", "column", "row", "scroll area", "toolbar",
+                     "window", "menu"}
+
+
+def ax_role(raw: str) -> str:
+    return _AX_ROLES.get(raw or "", "other")
+
+
+def ax_should_include(fields: dict) -> bool:
+    """Whether an AX node is worth putting in the merged element list.
+
+    Containers are skipped (their children are walked), but unnamed buttons, icons and fields stay because
+    OCR may name them later or the user may point at them.
+    """
+    raw = fields.get("role") or ""
+    role = ax_role(raw)
+    if raw in _AX_SKIP_RAW or role in _AX_CONTAINER_ROLES:
+        return False
+    if not fields.get("rect"):
+        return False
+    rect = fields["rect"]
+    if rect.width <= 0 or rect.height <= 0:
+        return False
+    if not (fields.get("name") or fields.get("value")):
+        return role in _AX_UNNAMED_OK
+    return True
+
+
+
 def _load(name: str):
     path = ctypes.util.find_library(name)
     if not path:
@@ -182,6 +259,8 @@ class MacOSPlatform(Platform):
         self._keys_down: set[int] = set()
         self._last_click: tuple[float, Optional[tuple[int, int]]] = (0.0, None)
         self._click_state = 1
+        self._ax_refs: dict[tuple, int] = {}
+        self._ax_strings: dict[str, int] = {}
         self._previous_app_pid: Optional[int] = None
         self._objc = None
         self._appkit = None
@@ -246,6 +325,23 @@ class MacOSPlatform(Platform):
         _fn(cg, "CGRequestPostEventAccess", ctypes.c_bool, [])
 
         _fn(self._ax, "AXIsProcessTrusted", ctypes.c_bool, [])
+        _fn(self._ax, "AXIsProcessTrustedWithOptions", ctypes.c_bool, [ctypes.c_void_p])
+        _fn(self._ax, "AXUIElementCreateApplication", ctypes.c_void_p, [ctypes.c_int32])
+        _fn(self._ax, "AXUIElementCreateSystemWide", ctypes.c_void_p, [])
+        _fn(self._ax, "AXUIElementCopyAttributeValue", ctypes.c_int32,
+            [ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)])
+        _fn(self._ax, "AXUIElementCopyActionNames", ctypes.c_int32,
+            [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)])
+        _fn(self._ax, "AXUIElementPerformAction", ctypes.c_int32, [ctypes.c_void_p, ctypes.c_void_p])
+        _fn(self._ax, "AXUIElementSetAttributeValue", ctypes.c_int32,
+            [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p])
+        _fn(self._ax, "AXUIElementCopyElementAtPosition", ctypes.c_int32,
+            [ctypes.c_void_p, ctypes.c_float, ctypes.c_float, ctypes.POINTER(ctypes.c_void_p)])
+        _fn(self._ax, "AXUIElementSetMessagingTimeout", ctypes.c_int32, [ctypes.c_void_p, ctypes.c_float])
+        _fn(self._ax, "AXUIElementGetTypeID", ctypes.c_long, [])
+        _fn(self._ax, "AXValueGetTypeID", ctypes.c_long, [])
+        _fn(self._ax, "AXValueGetType", ctypes.c_int32, [ctypes.c_void_p])
+        _fn(self._ax, "AXValueGetValue", ctypes.c_bool, [ctypes.c_void_p, ctypes.c_int32, ctypes.c_void_p])
         _fn(self._carbon, "GetProcessForPID", ctypes.c_int32,
             [ctypes.c_int32, ctypes.POINTER(ProcessSerialNumber)])
         _fn(self._carbon, "SetFrontProcessWithOptions", ctypes.c_int32,
@@ -289,6 +385,41 @@ class MacOSPlatform(Platform):
         except Exception:  # noqa: BLE001 -- no AX is the cautious answer
             return False
 
+    def _ax_name(self, name: str):
+        """A cached CFString for an attribute/action name. Released in shutdown()."""
+        ref = self._ax_strings.get(name)
+        if ref:
+            return ref
+        ref = self._cf.CFStringCreateWithCString(None, name.encode("utf-8"), CF_STRING_ENCODING_UTF8)
+        if ref:
+            self._ax_strings[name] = ref
+        return ref
+
+    def _ax_release(self, ref) -> None:
+        if ref:
+            self._cf.CFRelease(ref)
+
+    def _ax_clear_refs(self) -> None:
+        for ref in self._ax_refs.values():
+            self._ax_release(ref)
+        self._ax_refs.clear()
+
+    def _ax_get(self, ref, key: str):
+        """A retained attribute value, or None. The caller owns and releases it."""
+        name = _AX_ATTRIBUTES.get(key)
+        if not name or not ref:
+            return None
+        cfname = self._ax_name(name)
+        if not cfname:
+            return None
+        value = ctypes.c_void_p()
+        try:
+            err = self._ax.AXUIElementCopyAttributeValue(ref, cfname, ctypes.byref(value))
+        except Exception as e:  # noqa: BLE001
+            log.debug("AX attribute %s failed: %s", key, e)
+            return None
+        return value.value if err == 0 and value.value else None
+
     def _ax_str(self, value) -> str:
         if not value:
             return ""
@@ -302,6 +433,405 @@ class MacOSPlatform(Platform):
             log.debug("AX string conversion failed: %s", e)
         return ""
 
+    def _ax_get_str(self, ref, key: str) -> str:
+        value = self._ax_get(ref, key)
+        try:
+            return self._ax_str(value)
+        finally:
+            self._ax_release(value)
+
+    def _ax_get_bool(self, ref, key: str) -> Optional[bool]:
+        value = self._ax_get(ref, key)
+        if not value:
+            return None
+        try:
+            tid = self._cf.CFGetTypeID(value)
+            if tid == self._cf.CFBooleanGetTypeID():
+                return bool(self._cf.CFBooleanGetValue(value))
+            if tid == self._cf.CFNumberGetTypeID():
+                n = ctypes.c_double()
+                if self._cf.CFNumberGetValue(value, CF_NUMBER_FLOAT64, ctypes.byref(n)):
+                    return bool(n.value)
+        except Exception as e:  # noqa: BLE001
+            log.debug("AX bool conversion failed: %s", e)
+        finally:
+            self._ax_release(value)
+        return None
+
+    def _ax_value_text(self, value, role: str) -> str:
+        if not value:
+            return ""
+        try:
+            tid = self._cf.CFGetTypeID(value)
+            if tid == self._cf.CFStringGetTypeID():
+                return self._ax_str(value)[:2000]
+            if tid == self._cf.CFNumberGetTypeID():
+                n = ctypes.c_double()
+                if self._cf.CFNumberGetValue(value, CF_NUMBER_FLOAT64, ctypes.byref(n)):
+                    return str(int(n.value)) if float(n.value).is_integer() else f"{n.value:g}"
+            if tid == self._cf.CFBooleanGetTypeID():
+                on = bool(self._cf.CFBooleanGetValue(value))
+                return ("on" if on else "off") if role in ("checkbox", "radio") else ("1" if on else "0")
+        except Exception as e:  # noqa: BLE001
+            log.debug("AX value conversion failed: %s", e)
+        return ""
+
+    def _ax_actions(self, ref) -> list[str]:
+        arr = ctypes.c_void_p()
+        try:
+            if self._ax.AXUIElementCopyActionNames(ref, ctypes.byref(arr)) != 0 or not arr.value:
+                return []
+            out = []
+            for i in range(int(self._cf.CFArrayGetCount(arr.value))):
+                name = self._ax_str(self._cf.CFArrayGetValueAtIndex(arr.value, i))
+                if name.startswith("AX") and "\n" not in name and len(name) <= 40:
+                    out.append(name)
+                if len(out) >= 16:
+                    break
+            return out
+        except Exception as e:  # noqa: BLE001
+            log.debug("AX actions failed: %s", e)
+            return []
+        finally:
+            self._ax_release(arr.value)
+
+    def _ax_point(self, value):
+        if not value or self._cf.CFGetTypeID(value) != self._ax.AXValueGetTypeID():
+            return None
+        if self._ax.AXValueGetType(value) != AX_VALUE_POINT:
+            return None
+        p = CGPoint()
+        return (p.x, p.y) if self._ax.AXValueGetValue(value, AX_VALUE_POINT, ctypes.byref(p)) else None
+
+    def _ax_size(self, value):
+        if not value or self._cf.CFGetTypeID(value) != self._ax.AXValueGetTypeID():
+            return None
+        if self._ax.AXValueGetType(value) != AX_VALUE_SIZE:
+            return None
+        s = CGSize()
+        return (s.width, s.height) if self._ax.AXValueGetValue(value, AX_VALUE_SIZE, ctypes.byref(s)) else None
+
+    def _ax_rect_value(self, value) -> Optional[Rect]:
+        if not value or self._cf.CFGetTypeID(value) != self._ax.AXValueGetTypeID():
+            return None
+        if self._ax.AXValueGetType(value) != AX_VALUE_RECT:
+            return None
+        r = CGRect()
+        if not self._ax.AXValueGetValue(value, AX_VALUE_RECT, ctypes.byref(r)):
+            return None
+        return Rect(int(round(r.origin.x)), int(round(r.origin.y)),
+                    int(round(r.origin.x + r.size.width)), int(round(r.origin.y + r.size.height)))
+
+    def _ax_rect(self, ref) -> Optional[Rect]:
+        pos = self._ax_get(ref, "position")
+        size = self._ax_get(ref, "size")
+        try:
+            p, s = self._ax_point(pos), self._ax_size(size)
+            if p and s:
+                return Rect(int(round(p[0])), int(round(p[1])),
+                            int(round(p[0] + s[0])), int(round(p[1] + s[1])))
+        finally:
+            self._ax_release(pos)
+            self._ax_release(size)
+        frame = self._ax_get(ref, "frame")
+        try:
+            return self._ax_rect_value(frame)
+        finally:
+            self._ax_release(frame)
+
+    def _ax_fields(self, ref) -> Optional[dict]:
+        raw = self._ax_get_str(ref, "role")
+        if not raw:
+            return None
+        role = ax_role(raw)
+        title = self._ax_get_str(ref, "title")
+        desc = self._ax_get_str(ref, "description")
+        role_desc = self._ax_get_str(ref, "role_description")
+        placeholder = self._ax_get_str(ref, "placeholder")
+        value_ref = self._ax_get(ref, "value")
+        try:
+            value = self._ax_value_text(value_ref, role)
+        finally:
+            self._ax_release(value_ref)
+        identifier = self._ax_get_str(ref, "identifier")
+        name = title or desc
+        if not name and role == "text":
+            name = value
+        if not name and role == "edit":
+            name = placeholder
+        if not name and role in ("button", "checkbox", "radio", "tab", "link", "menuitem", "combobox",
+                                 "image", "dialog") and role_desc.lower() not in _AX_GENERIC_NAMES:
+            name = role_desc
+        if not name and not value:
+            title_ui = self._ax_get(ref, "title_ui")
+            if title_ui:
+                try:
+                    if self._cf.CFGetTypeID(title_ui) == self._ax.AXUIElementGetTypeID():
+                        name = self._ax_get_str(title_ui, "title") or self._ax_get_str(title_ui, "description")
+                        if not name:
+                            tv = self._ax_get(title_ui, "value")
+                            try:
+                                name = self._ax_value_text(tv, role)
+                            finally:
+                                self._ax_release(tv)
+                finally:
+                    self._ax_release(title_ui)
+        enabled = self._ax_get_bool(ref, "enabled")
+        focused = self._ax_get_bool(ref, "focused")
+        return {"role": raw, "title": title, "description": desc, "role_description": role_desc,
+                "placeholder": placeholder, "name": name[:300], "value": value, "identifier": identifier,
+                "enabled": True if enabled is None else enabled, "focused": bool(focused),
+                "rect": self._ax_rect(ref), "actions": self._ax_actions(ref) if role in _AX_PRESS_ROLES else []}
+
+    def _ax_element(self, fields: dict) -> Element:
+        role = ax_role(fields["role"])
+        rect = fields["rect"]
+        extra = {"actions": fields.get("actions", []), "ax_role": fields["role"],
+                 "ax_key": (role, fields.get("name", ""), tuple(rect.to_list()), fields.get("identifier", ""))}
+        if fields["role"] == "AXSecureTextField":
+            extra["password"] = True
+        return Element(id="", role=role, name=fields.get("name", ""), rect=rect,
+                       source="a11y", value=fields.get("value", ""),
+                       enabled=bool(fields.get("enabled", True)), focused=bool(fields.get("focused", False)),
+                       automation_id=fields.get("identifier", ""), native_role=fields["role"], extra=extra)
+
+    def _ax_children(self, ref) -> list[int]:
+        """Retained AX children. Children arrays are borrowed, so each one is retained before the array goes."""
+        for key in ("children", "contents", "rows", "columns", "visible_children", "children_in_nav",
+                    "disclosed_rows"):
+            arr = self._ax_get(ref, key)
+            if not arr:
+                continue
+            out, seen = [], set()
+            try:
+                n = int(self._cf.CFArrayGetCount(arr))
+                for i in range(min(n, 1000)):
+                    child = self._cf.CFArrayGetValueAtIndex(arr, i)
+                    if not child or self._cf.CFGetTypeID(child) != self._ax.AXUIElementGetTypeID():
+                        continue
+                    ident = int(child)
+                    if ident in seen:
+                        continue
+                    seen.add(ident)
+                    self._cf.CFRetain(child)
+                    out.append(child)
+            finally:
+                self._ax_release(arr)
+            if out:
+                return out
+        return []
+
+    @staticmethod
+    def _ax_key(el: Element) -> tuple:
+        cached = (el.extra or {}).get("ax_key")
+        if cached:
+            return (cached[0], cached[1], tuple(cached[2]), cached[3])
+        return (el.role, el.name, tuple(el.rect.to_list()), el.automation_id)
+
+    def _ax_store(self, el: Element, ref) -> None:
+        """Take ownership of an AX ref for a later click. Replaces any old ref with the same key."""
+        key = self._ax_key(el)
+        old = self._ax_refs.get(key)
+        if old is not None and old != ref:
+            self._ax_release(old)
+        self._ax_refs[key] = ref
+
+    def _ax_matches_window(self, ref, window: WindowInfo) -> bool:
+        if window is None:
+            return True
+        title = self._ax_get_str(ref, "title")
+        if title and window.title and title.casefold() == window.title.casefold():
+            return True
+        r = self._ax_rect(ref)
+        return bool(r and r.iou(window.rect) >= 0.85)
+
+    def _ax_window(self, app, window: WindowInfo):
+        """The retained AXWindowRef for `window`, preferring the focused window, then a matching one."""
+        cands = []
+        focused = self._ax_get(app, "focused_window")
+        if focused:
+            cands.append(focused)
+        main = self._ax_get(app, "main_window")
+        if main and all(int(main) != int(c) for c in cands):
+            cands.append(main)
+        else:
+            self._ax_release(main)
+        arr = self._ax_get(app, "windows")
+        if arr:
+            try:
+                for i in range(int(self._cf.CFArrayGetCount(arr))):
+                    child = self._cf.CFArrayGetValueAtIndex(arr, i)
+                    if child and self._cf.CFGetTypeID(child) == self._ax.AXUIElementGetTypeID() \
+                            and all(int(child) != int(c) for c in cands):
+                        self._cf.CFRetain(child)
+                        cands.append(child)
+            finally:
+                self._ax_release(arr)
+        if not cands:
+            return None
+        for c in cands:
+            if self._ax_matches_window(c, window):
+                for other in cands:
+                    if other != c:
+                        self._ax_release(other)
+                return c
+        chosen = cands[0]
+        for other in cands[1:]:
+            self._ax_release(other)
+        return chosen
+
+    def _ax_app(self, window: WindowInfo):
+        if window is None or not window.pid:
+            return None
+        try:
+            return self._ax.AXUIElementCreateApplication(int(window.pid)) or None
+        except Exception as e:  # noqa: BLE001
+            log.debug("AX application for pid %s failed: %s", window.pid, e)
+            return None
+
+    def _ax_action(self, key: str):
+        return self._ax_name(_AX_ACTIONS.get(key, key))
+
+    def _ax_perform(self, ref, key: str) -> int:
+        action = self._ax_action(key)
+        if not action:
+            return -1
+        try:
+            return int(self._ax.AXUIElementPerformAction(ref, action))
+        except Exception as e:  # noqa: BLE001
+            log.debug("AX action %s failed: %s", key, e)
+            return -1
+
+    def _ax_set(self, ref, key: str, value) -> bool:
+        name = _AX_ATTRIBUTES.get(key) or key
+        cfname = self._ax_name(name)
+        if not cfname:
+            return False
+        try:
+            return int(self._ax.AXUIElementSetAttributeValue(ref, cfname, value)) == 0
+        except Exception as e:  # noqa: BLE001
+            log.debug("AX set %s failed: %s", key, e)
+            return False
+
+    def read_tree(self, window: WindowInfo, max_elements: int = 300, max_visits: int = 1500,
+                  timeout_ms: int = 1500) -> list[Element]:
+        """The AX tree for `window`, capped by element count, visits and time. Empty when AX isn't trusted."""
+        if window is None or not self._ax_trusted():
+            return []
+        app = self._ax_app(window)
+        if not app:
+            return []
+        queue = deque()
+        try:
+            self._ax.AXUIElementSetMessagingTimeout(app, max(0.5, timeout_ms / 1000.0))
+            root = self._ax_window(app, window)
+            if not root:
+                return []
+            self._ax_clear_refs()
+            out: list[Element] = []
+            queue.append((root, 0))
+            seen: set[int] = set()
+            deadline = time.monotonic() + max(0.3, timeout_ms / 1000.0)
+            visits = 0
+            while queue and len(out) < max_elements and visits < max_visits and time.monotonic() < deadline:
+                ref, depth = queue.popleft()
+                visits += 1
+                ident = int(ref)
+                if ident in seen:
+                    self._ax_release(ref)
+                    continue
+                seen.add(ident)
+                fields = self._ax_fields(ref)
+                children = self._ax_children(ref) if depth < 40 else []
+                if fields and ax_should_include(fields):
+                    el = self._ax_element(fields)
+                    out.append(el)
+                    self._ax_store(el, ref)       # cache takes ownership
+                else:
+                    self._ax_release(ref)
+                if depth < 40 and len(out) < max_elements and visits < max_visits and time.monotonic() < deadline:
+                    queue.extend((child, depth + 1) for child in children)
+                else:
+                    for child in children:
+                        self._ax_release(child)
+            while queue:
+                self._ax_release(queue.popleft()[0])
+            return out
+        except Exception as e:  # noqa: BLE001 -- AX is an aid; OCR is the fallback
+            while queue:
+                self._ax_release(queue.popleft()[0])
+            log.debug("AX tree read failed: %s", e)
+            return []
+        finally:
+            self._ax_release(app)
+
+    def element_at(self, x: int, y: int) -> Optional[Element]:
+        """The actionable AX element under a screen point, or None when it is only a container."""
+        if not self._ax_trusted():
+            return None
+        system = self._ax.AXUIElementCreateSystemWide()
+        if not system:
+            return None
+        try:
+            self._ax.AXUIElementSetMessagingTimeout(system, 0.6)
+            ref = ctypes.c_void_p()
+            if self._ax.AXUIElementCopyElementAtPosition(system, float(x), float(y), ctypes.byref(ref)) != 0 \
+                    or not ref.value:
+                return None
+            try:
+                fields = self._ax_fields(ref.value)
+                return self._ax_element(fields) if fields and ax_should_include(fields) else None
+            finally:
+                self._ax_release(ref.value)
+        except Exception as e:  # noqa: BLE001
+            log.debug("AX element_at failed: %s", e)
+            return None
+        finally:
+            self._ax_release(system)
+
+    def selected_text(self) -> str:
+        """The focused app's selected text, used as context when the command bar opens."""
+        if not self._ax_trusted():
+            return ""
+        system = self._ax.AXUIElementCreateSystemWide()
+        if not system:
+            return ""
+        try:
+            self._ax.AXUIElementSetMessagingTimeout(system, 0.6)
+            focused = self._ax_get(system, "focused_ui")
+            if not focused:
+                return ""
+            try:
+                return self._ax_get_str(focused, "selected_text")
+            finally:
+                self._ax_release(focused)
+        except Exception as e:  # noqa: BLE001
+            log.debug("AX selected_text failed: %s", e)
+            return ""
+        finally:
+            self._ax_release(system)
+
+    def act_on_element(self, el: Element, action, guard) -> bool:
+        """Press a control through AX when that is more faithful than a synthetic click. Typing stays with
+        CGEvent (AXValue replaces a field's whole contents). Returning False means "use the normal path"."""
+        if not self._ax_trusted() or el is None:
+            return False
+        ref = self._ax_refs.get(self._ax_key(el))
+        if not ref:
+            return False
+        if action.type == "type":
+            if el.role in ("edit", "document", "combobox"):
+                guard()
+                self._ax_set(ref, "focused", self._cf_true)
+            return False
+        if action.type != "click" or el.role not in _AX_PRESS_ROLES:
+            return False
+        actions = el.extra.get("actions") or self._ax_actions(ref)
+        if actions and "AXPress" not in actions:
+            return False
+        guard()
+        return self._ax_perform(ref, "press") == 0
+
     def capabilities(self) -> Capabilities:
         screen = self._screen_access()
         post = self._post_access()
@@ -313,12 +843,16 @@ class MacOSPlatform(Platform):
         if not post:
             notes.append("Accessibility is off: mouse/keyboard control needs it")
         if not ax:
-            notes.append("Accessibility is off: grant it to the launch app, then quit and reopen it")
+            notes.append("Accessibility is off: the AX tree and AX actions are unavailable")
         notes.append("Retina captures use nominal 1x resolution")
         return Capabilities(cursor_shape=False, a11y=ax, screenshot=screen, input=post,
-                            a11y_actions=False, global_hotkey=False, input_monitor=False, notes=notes)
+                            a11y_actions=ax, global_hotkey=False, input_monitor=False, notes=notes)
 
     def shutdown(self) -> None:
+        self._ax_clear_refs()
+        for ref in self._ax_strings.values():
+            self._ax_release(ref)
+        self._ax_strings.clear()
         self.release_all()
         super().shutdown()
 
@@ -414,6 +948,17 @@ class MacOSPlatform(Platform):
     def focus_window(self, window: WindowInfo) -> bool:
         if window is None:
             return False
+        if self._ax_trusted():
+            app = self._ax_app(window)
+            if app:
+                root = self._ax_window(app, window)
+                try:
+                    if root and self._ax_perform(root, "raise") == 0:
+                        self._ax_set(app, "frontmost", self._cf_true)
+                        return True
+                finally:
+                    self._ax_release(root)
+                    self._ax_release(app)
         psn = ProcessSerialNumber()
         status = self._carbon.GetProcessForPID(int(window.pid), ctypes.byref(psn))
         if status != 0:
@@ -918,10 +1463,6 @@ class MacOSPlatform(Platform):
                 log.warning("could not release key %s: %s", code, e)
         self._buttons_down.clear()
         self._keys_down.clear()
-
-    def read_tree(self, window: WindowInfo, max_elements: int = 300, max_visits: int = 1500,
-                  timeout_ms: int = 1500) -> list[Element]:
-        return []
 
     def register_hotkey(self, combo: str, callback: Callable[[], None]) -> bool:
         return False

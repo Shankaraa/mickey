@@ -1,15 +1,17 @@
-# macOS (phase 1, experimental)
+# macOS (phase 2, experimental)
 
-Mickey has a macOS adapter for issue #15. Phase 1 covers **screen capture, mouse, keyboard and windows**. It is
-written with `ctypes` only, so there is nothing extra to install. The Accessibility tree (phase 2) and the event tap
-for the kill switch, recording, hotkey and mouse lock (phase 3) follow in separate PRs.
+Mickey has a macOS adapter for issue #15. Phase 2 covers **screen capture, mouse, keyboard, windows and the
+Accessibility tree**. It is written with `ctypes` only, so there is nothing extra to install. The event tap for the
+kill switch, recording, hotkey and mouse lock (phase 3) follows in a separate PR.
 
-## What works in phase 1
+## What works in phase 2
 
 - Screenshots of the screen or a region, used by OCR and the pixel detector.
 - Mouse move, click, double-click, right-click, drag and scroll.
 - Keyboard text and key combinations (for example `cmd+s`).
 - Window list, foreground window, focus, and point-to-window.
+- **Accessibility tree (Tier 1):** roles, names, values, positions, enabled/focused state, actions, and
+  `AXPress`/`AXRaise` for controls where that is more faithful than a synthetic click.
 - The macOS overlay uses managed Tk windows with native borderless styling, so the command bar can become the key
   window and fullscreen terminals keep focus.
 - `mickey doctor` checks the macOS permissions and shows exactly what to fix.
@@ -17,7 +19,6 @@ for the kill switch, recording, hotkey and mouse lock (phase 3) follow in separa
 
 ## What is not here yet
 
-- **Accessibility tree and AX actions** (phase 2).
 - **Event tap, recording, global hotkey and mouse lock** (phase 3).
 - **Retina 2x capture.** Phase 1 uses nominal 1x so points and pixels line up.
 - **A signed `.app` bundle.** Run it from source for now.
@@ -41,7 +42,7 @@ the Python binary. Grant them there, then **quit and reopen that app**.
 | Permission | Used for | Where |
 |---|---|---|
 | Screen Recording | screenshots, window titles | Privacy & Security → Screen & System Audio Recording |
-| Accessibility | mouse and keyboard control, AX tree/actions (phase 2) | Privacy & Security → Accessibility |
+| Accessibility | mouse and keyboard control, AX tree and AX actions | Privacy & Security → Accessibility |
 
 If a switch was already on but Mickey still says no, the host app may need a restart. A future `.app` bundle will
 carry its own permission identity.
@@ -58,10 +59,12 @@ carry its own permission identity.
 2. `python demo/macos_probe.py` prints the front window and saves a screenshot.
 3. In TextEdit or Finder, move, click, drag and scroll.
 4. Type text, then `cmd+s`.
-5. Start `mickey`: the ready toast appears over the terminal; run `mickey toggle` to open the command bar, type,
+5. `mickey guide "where is ..."` finds a control through the AX tree; `mickey do` can press controls through
+   `AXPress` (the safety gate still decides).
+6. Start `mickey`: the ready toast appears over the terminal; run `mickey toggle` to open the command bar, type,
    and Esc to close it. Keyboard focus returns to the terminal.
-6. `mickey demo` still works (it uses the simulated desktop and needs no permissions).
-7. Try a second display, including one left of the main display (negative coordinates).
+7. `mickey demo` still works (it uses the simulated desktop and needs no permissions).
+8. Try a second display, including one left of the main display (negative coordinates).
 
 ## Reporting a problem
 
