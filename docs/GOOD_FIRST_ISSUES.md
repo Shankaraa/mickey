@@ -65,8 +65,8 @@ brush, overlapping strokes, lighter first pass. Compare before and after on the 
 
 ### 14. 🔴 New platform: macOS
 **Area:** `mickey/platform/`. See [issue #15](https://github.com/Shankaraa/mickey/issues/15) and
-[`docs/MACOS.md`](../docs/MACOS.md). Phase 2 (screen capture, mouse, keyboard, windows, Accessibility tree and
-overlay focus) is in; the event tap, Retina capture and a signed app bundle are next.
+[`docs/MACOS.md`](../docs/MACOS.md). Phase 3 (screen capture, mouse, keyboard, windows, Accessibility tree, event tap,
+recording, hotkey and mouse lock) is in; Retina capture and a signed app bundle are next.
 
 ### 15. 🔴 Plug-in tools (an MCP client)
 **Area:** `mickey/agent/`. Let the planner call extra tools (a script, an HTTP API, an MCP server) as a new action type. Every call must go through the safety gate and ask first unless the tool is marked safe. Open an issue first to agree the design.

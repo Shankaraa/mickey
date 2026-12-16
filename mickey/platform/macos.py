@@ -1,29 +1,36 @@
-"""macOS adapter: screen capture, mouse, keyboard, windows and the Accessibility tree, via ctypes only.
+"""macOS adapter: screen capture, mouse, keyboard, windows, the Accessibility tree and an event tap, via ctypes only.
 
-This is phase 2 of issue #15. It does not need PyObjC.
+This covers issue #15's phases 1-3. It does not need PyObjC. Phase 1 (screen, mouse, keyboard, windows) works
+without Accessibility; phase 2 reads the AX tree and presses controls through it; phase 3 adds a CGEventTap for
+instant stop, recording, the global hotkey and the mouse lock.
 
 What works here:
   * screenshots of the screen or a region (Screen Recording permission)
   * mouse move/click/drag/scroll and keyboard text/combos (Accessibility permission)
   * window list, foreground window, point-to-window and focus
-  * the Accessibility tree (Tier 1), element_at/selected_text and AX press/focus actions
-  * native overlay window handling (borderless/key windows, fullscreen Spaces, focus restore)
-  * `mickey doctor` permission checks and guidance
+  * the Accessibility tree (Tier 1) and AX press/focus actions
+  * a CGEventTap: any physical key/click stops, recording, `ctrl+shift+space`, and mouse lock
 
 What deliberately does not work yet:
-  * the event tap, recording, global hotkey and mouse lock (phase 3)
   * the cursor shape (Tier 0; not needed)
   * Retina 2x capture (nominal 1x is used so points and pixels line up)
+
+Coordinates are Quartz global points, origin at the top-left of the main display. Captures use nominal
+1x resolution, so one point is one image pixel and element rectangles line up with screenshots. Retina
+capture is a later refinement; the capture is resized to the requested rect if macOS still returns 2x.
 """
 
 from __future__ import annotations
 
+import atexit
 import ctypes
 import ctypes.util
 import os
+import queue
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections import deque
 from typing import Callable, Optional
@@ -61,7 +68,11 @@ CG_EVENT_RIGHT_MOUSE_UP = 4
 CG_EVENT_MOUSE_MOVED = 5
 CG_EVENT_LEFT_MOUSE_DRAGGED = 6
 CG_EVENT_RIGHT_MOUSE_DRAGGED = 7
+CG_EVENT_KEY_DOWN = 10
+CG_EVENT_KEY_UP = 11
+CG_EVENT_FLAGS_CHANGED = 12
 CG_EVENT_SCROLL_WHEEL = 22
+CG_EVENT_SOURCE_USER_DATA = 42  # kCGEventSourceUserData (41 is kCGEventSourceUnixProcessID)
 CG_MOUSE_EVENT_CLICK_STATE = 1
 CG_KEYBOARD_EVENT_AUTOREPEAT = 8
 CG_KEYBOARD_EVENT_KEYCODE = 9
@@ -69,6 +80,16 @@ CG_MOUSE_BUTTON_LEFT = 0
 CG_MOUSE_BUTTON_RIGHT = 1
 CG_SCROLL_UNIT_LINE = 1
 CG_SESSION_EVENT_TAP = 1
+CG_EVENT_TAP_HEAD_INSERT = 0
+CG_EVENT_TAP_DEFAULT = 0
+CG_EVENT_TAP_LISTEN_ONLY = 1
+CG_EVENT_TAP_DISABLED_BY_TIMEOUT = 0xFFFFFFFE
+CG_EVENT_TAP_DISABLED_BY_USER_INPUT = 0xFFFFFFFF
+_TAP_EVENTS = (1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 22)
+_TAP_MOUSE_EVENTS = {1, 2, 3, 4, 5, 6, 7, 22}
+# Stamped into every event we post, so a future event tap can ignore Mickey's own input. The value is
+# arbitrary; Windows uses the same idea with dwExtraInfo.
+MICKEY_EVENT_MAGIC = 0x4D49434B  # "MICK"
 CG_EVENT_FLAG_SHIFT = 0x00020000
 CG_EVENT_FLAG_CONTROL = 0x00040000
 CG_EVENT_FLAG_ALT = 0x00080000
@@ -93,6 +114,10 @@ class ProcessSerialNumber(ctypes.Structure):
     _fields_ = [("highLongOfPSN", ctypes.c_uint32), ("lowLongOfPSN", ctypes.c_uint32)]
 
 
+_TAP_CALLBACK = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p,
+                                ctypes.c_void_p)
+
+
 # ANSI virtual keycodes. parse_combo() canonicalises names (cmd -> super, return -> enter, ...).
 _KEYCODES = {
     "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9,
@@ -107,6 +132,12 @@ _KEYCODES = {
     "f1": 122, "f2": 120, "f3": 99, "f4": 118, "f5": 96, "f6": 97, "f7": 98, "f8": 100,
     "f9": 101, "f10": 109, "f11": 103, "f12": 111,
 }
+_KEY_NAMES: dict[int, str] = {}
+for _name, _code in _KEYCODES.items():
+    _KEY_NAMES.setdefault(_code, _name)
+_KEY_NAMES.update({55: "super", 56: "shift", 57: "capslock", 58: "alt", 59: "ctrl",
+                   60: "shift", 61: "alt", 62: "ctrl", 63: "fn"})
+
 _SYSTEM_OWNERS = {"window server", "dock", "notification centre", "notification center", "control center",
                   "spotlight", "systemuiserver", "loginwindow", "screenshot"}
 
@@ -261,10 +292,29 @@ class MacOSPlatform(Platform):
         self._click_state = 1
         self._ax_refs: dict[tuple, int] = {}
         self._ax_strings: dict[str, int] = {}
+        self._tap = None
+        self._tap_source = None
+        self._tap_runloop = None
+        self._tap_ready = threading.Event()
+        self._tap_cb = None
+        self._tap_can_modify = False
+        self._tap_error = ""
+        self._monitor_thread: Optional[threading.Thread] = None
+        self._worker_thread: Optional[threading.Thread] = None
+        self._events: queue.Queue = queue.Queue(maxsize=4096)
+        self._hotkey_key = ""
+        self._hotkey_mods: set[str] = set()
+        self._hotkey_cb: Optional[Callable[[], None]] = None
+        self._mouse_lock = False
+        self._mouse_associated = True
+        self._lock_timer: Optional[threading.Timer] = None
+        self._last_physical_pos: Optional[tuple[int, int]] = None
+        self._monitor_running = False
         self._previous_app_pid: Optional[int] = None
         self._objc = None
         self._appkit = None
         self._objc_msg = None
+        atexit.register(self._restore_association)
 
     # --- ctypes bindings -----------------------------------------------------------------------------------
     def _bind(self) -> None:
@@ -319,10 +369,27 @@ class MacOSPlatform(Platform):
         _fn(cg, "CGEventKeyboardSetUnicodeString", None,
             [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_uint16)])
         _fn(cg, "CGEventPost", None, [ctypes.c_uint32, ctypes.c_void_p])
+        _fn(cg, "CGEventTapCreate", ctypes.c_void_p,
+            [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint64, ctypes.c_void_p,
+             ctypes.c_void_p])
+        _fn(cg, "CGEventTapEnable", None, [ctypes.c_void_p, ctypes.c_bool])
+        _fn(cg, "CGAssociateMouseAndMouseCursorPosition", ctypes.c_int32, [ctypes.c_bool])
+        _fn(cg, "CGEventGetType", ctypes.c_uint32, [ctypes.c_void_p])
+        _fn(cg, "CGEventGetFlags", ctypes.c_uint64, [ctypes.c_void_p])
+        _fn(cf, "CFMachPortCreateRunLoopSource", ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_void_p,
+                                                                   ctypes.c_long])
+        _fn(cf, "CFRunLoopGetCurrent", ctypes.c_void_p, [])
+        _fn(cf, "CFRunLoopAddSource", None, [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p])
+        _fn(cf, "CFRunLoopRun", None, [])
+        _fn(cf, "CFRunLoopStop", None, [ctypes.c_void_p])
+        _fn(cf, "CFRunLoopWakeUp", None, [ctypes.c_void_p])
+        self._common_modes = ctypes.c_void_p.in_dll(cf, "kCFRunLoopCommonModes")
         _fn(cg, "CGPreflightScreenCaptureAccess", ctypes.c_bool, [])
         _fn(cg, "CGRequestScreenCaptureAccess", ctypes.c_bool, [])
         _fn(cg, "CGPreflightPostEventAccess", ctypes.c_bool, [])
         _fn(cg, "CGRequestPostEventAccess", ctypes.c_bool, [])
+        _fn(cg, "CGPreflightListenEventAccess", ctypes.c_bool, [])
+        _fn(cg, "CGRequestListenEventAccess", ctypes.c_bool, [])
 
         _fn(self._ax, "AXIsProcessTrusted", ctypes.c_bool, [])
         _fn(self._ax, "AXIsProcessTrustedWithOptions", ctypes.c_bool, [ctypes.c_void_p])
@@ -369,7 +436,8 @@ class MacOSPlatform(Platform):
         to flip a switch in System Settings (the doctor command opens the right panes)."""
         out = {}
         for name, fn in (("screen", self._cg.CGRequestScreenCaptureAccess),
-                         ("post", self._cg.CGRequestPostEventAccess)):
+                         ("post", self._cg.CGRequestPostEventAccess),
+                         ("listen", self._cg.CGRequestListenEventAccess)):
             try:
                 out[name] = bool(fn())
             except Exception as e:  # noqa: BLE001 -- a missing OS API is reported, not fatal
@@ -835,7 +903,9 @@ class MacOSPlatform(Platform):
     def capabilities(self) -> Capabilities:
         screen = self._screen_access()
         post = self._post_access()
+        listen = bool(self._cg.CGPreflightListenEventAccess())
         ax = self._ax_trusted()
+        tap_ok = bool(listen)
         host = os.environ.get("TERM_PROGRAM") or "the app you launch Mickey from"
         notes = [f"macOS · launch app: {host}"]
         if not screen:
@@ -844,11 +914,16 @@ class MacOSPlatform(Platform):
             notes.append("Accessibility is off: mouse/keyboard control needs it")
         if not ax:
             notes.append("Accessibility is off: the AX tree and AX actions are unavailable")
+        if not tap_ok:
+            notes.append("Input Monitoring is off: the event tap (instant stop, recording, hotkey, mouse lock) "
+                         "is unavailable")
         notes.append("Retina captures use nominal 1x resolution")
         return Capabilities(cursor_shape=False, a11y=ax, screenshot=screen, input=post,
-                            a11y_actions=ax, global_hotkey=False, input_monitor=False, notes=notes)
+                            a11y_actions=ax, global_hotkey=tap_ok, input_monitor=tap_ok, notes=notes)
 
     def shutdown(self) -> None:
+        self.set_input_lock(False)
+        self._stop_monitor()
         self._ax_clear_refs()
         for ref in self._ax_strings.values():
             self._ax_release(ref)
@@ -1106,7 +1181,6 @@ class MacOSPlatform(Platform):
                 behavior = (1 << 0) | (1 << 3) | (1 << 6) | (1 << 8) | (1 << 18)
                 self._send_void_ulong(window, "setCollectionBehavior:", behavior)
                 self._send_void_ulong(window, "setHidesOnDeactivate:", 0)
-                self._remember_previous_app()
                 self._send_void(window, "orderFrontRegardless")
                 return True
         except Exception as e:  # noqa: BLE001
@@ -1328,8 +1402,12 @@ class MacOSPlatform(Platform):
         finally:
             self._cf.CFRelease(event)
 
+    def _stamp(self, event) -> None:
+        self._cg.CGEventSetIntegerValueField(event, CG_EVENT_SOURCE_USER_DATA, MICKEY_EVENT_MAGIC)
+
     def _post(self, event) -> None:
         try:
+            self._stamp(event)
             self._cg.CGEventPost(CG_SESSION_EVENT_TAP, event)
         finally:
             self._cf.CFRelease(event)
@@ -1449,6 +1527,10 @@ class MacOSPlatform(Platform):
             self._keys_down.discard(code)
 
     def release_all(self) -> None:
+        if self._mouse_lock:
+            self.set_input_lock(False)
+        else:
+            self._force_association()
         for button in list(self._buttons_down):
             try:
                 self._button(button, False)
@@ -1464,11 +1546,327 @@ class MacOSPlatform(Platform):
         self._buttons_down.clear()
         self._keys_down.clear()
 
-    def register_hotkey(self, combo: str, callback: Callable[[], None]) -> bool:
+    # --- input monitoring, hotkey and mouse lock (phase 3) ---------------------------------------------------
+    def _ensure_monitor(self) -> bool:
+        if self._tap is not None and self._monitor_running:
+            return True
+        if self._tap is not None:
+            self._stop_monitor()
+        ok = self._start_monitor(self._dispatch_input)
+        if ok:
+            self._monitor_running = True
+        return ok
+
+    def _start_monitor(self, dispatch) -> bool:
+        if self._tap is not None:
+            return True
+        self._tap_ready.clear()
+        self._tap_error = ""
+        mask = sum(1 << t for t in _TAP_EVENTS)
+        self._tap_cb = _TAP_CALLBACK(self._on_tap_event)
+        tap = None
+        for option in (CG_EVENT_TAP_DEFAULT, CG_EVENT_TAP_LISTEN_ONLY):
+            try:
+                tap = self._cg.CGEventTapCreate(CG_SESSION_EVENT_TAP, CG_EVENT_TAP_HEAD_INSERT, option, mask,
+                                                self._tap_cb, None)
+            except Exception as e:  # noqa: BLE001
+                log.warning("macOS event tap (%s) failed: %s", option, e)
+                tap = None
+            if tap:
+                self._tap = tap
+                self._tap_can_modify = option == CG_EVENT_TAP_DEFAULT
+                break
+        if not tap:
+            self._tap_cb = None
+            log.warning("macOS input monitoring needs Accessibility/Input Monitoring permission")
+            return False
+        self._events = queue.Queue(maxsize=4096)
+        self._last_physical_pos = None
+        self._worker_thread = threading.Thread(target=self._drain_events, name="macos-input", daemon=True)
+        self._worker_thread.start()
+        self._monitor_thread = threading.Thread(target=self._run_tap, name="macos-tap", daemon=True)
+        self._monitor_thread.start()
+        if not self._tap_ready.wait(2.0) or self._tap_error:
+            log.warning("macOS event tap didn't start: %s", self._tap_error or "timeout")
+            self._stop_monitor()
+            return False
+        return True
+
+    def _run_tap(self) -> None:
+        rl = None
+        try:
+            rl = self._cf.CFRunLoopGetCurrent()
+            self._tap_runloop = rl
+            source = self._cf.CFMachPortCreateRunLoopSource(None, self._tap, 0)
+            self._tap_source = source
+            if not source:
+                raise RuntimeError("couldn't create the macOS run-loop source")
+            self._cf.CFRunLoopAddSource(rl, source, self._common_modes)
+            self._cg.CGEventTapEnable(self._tap, True)
+        except Exception as e:  # noqa: BLE001
+            self._tap_error = str(e)
+            log.warning("macOS event tap thread failed: %s", e)
+        finally:
+            self._tap_ready.set()
+            if rl is not None and not self._tap_error:
+                self._cf.CFRunLoopRun()
+
+    def _stop_monitor(self) -> None:
+        rl = self._tap_runloop
+        if rl is not None:
+            try:
+                self._cf.CFRunLoopStop(rl)
+                self._cf.CFRunLoopWakeUp(rl)
+            except Exception as e:  # noqa: BLE001
+                log.debug("could not stop macOS run loop: %s", e)
+        th = self._monitor_thread
+        if th is not None and th.is_alive():
+            th.join(timeout=2)
+        if self._worker_thread is not None:
+            try:
+                self._events.put_nowait(None)
+            except queue.Full:
+                pass
+            if self._worker_thread.is_alive():
+                self._worker_thread.join(timeout=2)
+        if self._tap is not None:
+            try:
+                self._cg.CGEventTapEnable(self._tap, False)
+            except Exception as e:  # noqa: BLE001
+                log.debug("could not disable macOS event tap: %s", e)
+            self._cf.CFRelease(self._tap)
+            self._tap = None
+        if self._tap_source is not None:
+            self._cf.CFRelease(self._tap_source)
+            self._tap_source = None
+        self._tap_runloop = None
+        self._tap_cb = None
+        self._tap_can_modify = False
+        self._monitor_thread = None
+        self._worker_thread = None
+        self._monitor_running = False
+
+    def stop_input_monitor(self, on_event: Optional[Callable[[dict], None]] = None) -> None:
+        """Base-class listener removal, but keep the tap alive while a hotkey or mouse lock needs it."""
+        listeners = self.__dict__.setdefault("_listeners", [])
+        if on_event is None:
+            listeners.clear()
+        elif on_event in listeners:
+            listeners.remove(on_event)
+        if not listeners and not self._hotkey_key and not self._mouse_lock:
+            self._monitor_running = False
+            self._stop_monitor()
+
+    def _is_synthetic(self, event) -> bool:
+        try:
+            return int(self._cg.CGEventGetIntegerValueField(event, CG_EVENT_SOURCE_USER_DATA)) == MICKEY_EVENT_MAGIC
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _mods(self, event) -> list[str]:
+        try:
+            flags = int(self._cg.CGEventGetFlags(event))
+        except Exception:  # noqa: BLE001
+            return []
+        out = []
+        if flags & CG_EVENT_FLAG_CONTROL:
+            out.append("ctrl")
+        if flags & CG_EVENT_FLAG_ALT:
+            out.append("alt")
+        if flags & CG_EVENT_FLAG_SHIFT:
+            out.append("shift")
+        if flags & CG_EVENT_FLAG_COMMAND:
+            out.append("super")
+        return out
+
+    def _key_name(self, code: int) -> str:
+        return _KEY_NAMES.get(int(code), f"key{int(code)}")
+
+    def _maybe_hotkey(self, event) -> bool:
+        if not self._hotkey_key or self._hotkey_cb is None:
+            return False
+        try:
+            code = int(self._cg.CGEventGetIntegerValueField(event, CG_KEYBOARD_EVENT_KEYCODE))
+            key = self._key_name(code)
+            mods = set(self._mods(event))
+        except Exception as e:  # noqa: BLE001
+            log.debug("hotkey event failed: %s", e)
+            return False
+        if key == self._hotkey_key and mods == self._hotkey_mods:
+            self._enqueue(("hotkey", self._hotkey_cb))
+            return True
         return False
+
+    def _event_data(self, etype: int, event) -> Optional[dict]:
+        if etype in (CG_EVENT_LEFT_MOUSE_DOWN, CG_EVENT_RIGHT_MOUSE_DOWN):
+            p = self._cg.CGEventGetLocation(event)
+            count = int(self._cg.CGEventGetIntegerValueField(event, CG_MOUSE_EVENT_CLICK_STATE)) or 1
+            return {"kind": "click", "x": int(round(p.x)), "y": int(round(p.y)),
+                    "button": "left" if etype == CG_EVENT_LEFT_MOUSE_DOWN else "right",
+                    "count": max(1, count), "synthetic": False}
+        if etype in (CG_EVENT_MOUSE_MOVED, CG_EVENT_LEFT_MOUSE_DRAGGED, CG_EVENT_RIGHT_MOUSE_DRAGGED):
+            p = self._cg.CGEventGetLocation(event)
+            x, y = int(round(p.x)), int(round(p.y))
+            last = self._last_physical_pos
+            dist = ((x - last[0]) ** 2 + (y - last[1]) ** 2) ** 0.5 if last else 0.0
+            self._last_physical_pos = (x, y)
+            return {"kind": "move", "x": x, "y": y, "distance": dist, "synthetic": False}
+        if etype == CG_EVENT_SCROLL_WHEEL:
+            p = self._cg.CGEventGetLocation(event)
+            return {"kind": "scroll", "x": int(round(p.x)), "y": int(round(p.y)), "synthetic": False}
+        if etype == CG_EVENT_KEY_DOWN:
+            code = int(self._cg.CGEventGetIntegerValueField(event, CG_KEYBOARD_EVENT_KEYCODE))
+            return {"kind": "key", "key": self._key_name(code), "mods": self._mods(event), "synthetic": False}
+        if etype == CG_EVENT_FLAGS_CHANGED:
+            code = int(self._cg.CGEventGetIntegerValueField(event, CG_KEYBOARD_EVENT_KEYCODE))
+            return {"kind": "key", "key": self._key_name(code), "mods": self._mods(event), "synthetic": False}
+        return None
+
+    def _on_tap_event(self, tap, etype, event, ref):
+        try:
+            if etype in (CG_EVENT_TAP_DISABLED_BY_TIMEOUT, CG_EVENT_TAP_DISABLED_BY_USER_INPUT):
+                if self._tap is not None:
+                    self._cg.CGEventTapEnable(self._tap, True)
+                return event
+            if not event:
+                return event
+            if self._is_synthetic(event):
+                return event
+            if self._mouse_lock and etype in _TAP_MOUSE_EVENTS:
+                return None
+            if etype in (CG_EVENT_LEFT_MOUSE_DOWN, CG_EVENT_RIGHT_MOUSE_DOWN):
+                # A click on one of our passive overlays activates the accessory app; remember the app that was
+                # frontmost before that activation so the overlay can hand focus back after the click.
+                w = self.foreground_window()
+                if w is not None and w.pid:
+                    self._previous_app_pid = int(w.pid)
+            if etype == CG_EVENT_KEY_DOWN:
+                if int(self._cg.CGEventGetIntegerValueField(event, CG_KEYBOARD_EVENT_AUTOREPEAT)):
+                    return event
+                hotkey = self._maybe_hotkey(event)
+            else:
+                hotkey = False
+            data = self._event_data(etype, event)
+            if data is not None:
+                if data["kind"] == "move":
+                    self._dispatch_input(data)      # cheap; don't queue a flood of moves
+                else:
+                    self._enqueue(("input", data))
+            return None if hotkey else event
+        except Exception as e:  # noqa: BLE001 -- never let the tap die from a Python error
+            log.debug("macOS event tap callback failed: %s", e)
+            return event
+
+    def _enqueue(self, item) -> None:
+        try:
+            self._events.put_nowait(item)
+        except queue.Full:
+            if item[0] != "input" or item[1].get("kind") != "move":
+                log.warning("macOS input queue is full; dropped %s", item[0])
+
+    def _drain_events(self) -> None:
+        while True:
+            item = self._events.get()
+            if item is None:
+                return
+            try:
+                kind, data = item
+                if kind == "hotkey":
+                    data()
+                else:
+                    self._dispatch_input(data)
+            except Exception as e:  # noqa: BLE001 -- one listener mustn't kill the worker
+                log.warning("macOS input listener failed: %s", e)
+
+    def register_hotkey(self, combo: str, callback: Callable[[], None]) -> bool:
+        try:
+            keys = parse_combo(combo)
+        except ValueError as e:
+            log.warning("bad macOS hotkey %r: %s", combo, e)
+            return False
+        if not keys or not self._ensure_monitor():
+            return False
+        self._hotkey_mods = set(keys[:-1])
+        self._hotkey_key = keys[-1]
+        self._hotkey_cb = callback
+        return True
+
+    def unregister_hotkeys(self) -> None:
+        self._hotkey_key = ""
+        self._hotkey_mods = set()
+        self._hotkey_cb = None
+        if not self.__dict__.get("_listeners") and not self._mouse_lock:
+            self._monitor_running = False
+            self._stop_monitor()
+
+    def _set_association(self, connected: bool) -> bool:
+        if self._mouse_associated == connected:
+            return True
+        try:
+            err = int(self._cg.CGAssociateMouseAndMouseCursorPosition(bool(connected)))
+        except Exception as e:  # noqa: BLE001
+            log.warning("macOS mouse association %s failed: %s", connected, e)
+            return False
+        if err == 0:
+            self._mouse_associated = bool(connected)
+            return True
+        log.warning("CGAssociateMouseAndMouseCursorPosition(%s) returned %s", connected, err)
+        return False
+
+    def _restore_association(self) -> None:
+        try:
+            self._force_association()
+        except Exception as e:  # noqa: BLE001 -- best effort at exit
+            log.debug("could not restore the macOS mouse association: %s", e)
+
+    def _force_association(self) -> bool:
+        """Re-associate the mouse even if this process thinks it already is: a previous Mickey that crashed
+        while locked (or `mickey release` after a crash) must still be able to repair it."""
+        try:
+            err = int(self._cg.CGAssociateMouseAndMouseCursorPosition(True))
+        except Exception as e:  # noqa: BLE001
+            log.debug("could not restore the macOS mouse association: %s", e)
+            return False
+        if err == 0:
+            self._mouse_associated = True
+            return True
+        return False
+
+    def set_input_lock(self, locked: bool, max_s: float = 1800.0) -> bool:
+        if not locked:
+            self._mouse_lock = False
+            self._force_association()
+            if self._lock_timer is not None:
+                self._lock_timer.cancel()
+                self._lock_timer = None
+            if not self.__dict__.get("_listeners") and not self._hotkey_key:
+                self._monitor_running = False
+                self._stop_monitor()
+            return False
+        if not self._ensure_monitor() or not self._tap_can_modify:
+            return False
+        if not self._set_association(False):
+            return False
+        self._mouse_lock = True
+        if self._lock_timer is not None:
+            self._lock_timer.cancel()
+        self._lock_timer = threading.Timer(max_s, self._unlock_mouse)
+        self._lock_timer.daemon = True
+        self._lock_timer.start()
+        return True
+
+    def _unlock_mouse(self) -> None:
+        self._mouse_lock = False
+        self._force_association()
+        self._lock_timer = None
+
+    @property
+    def input_locked(self) -> bool:
+        return self._mouse_lock
 
 
 def permission_panes() -> list[str]:
     """The System Settings panes `mickey doctor` opens on macOS."""
     return ["x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
-            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"]
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"]

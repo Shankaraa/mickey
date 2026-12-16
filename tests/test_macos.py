@@ -86,6 +86,12 @@ class TestPureHelpers(unittest.TestCase):
                      extra={"ax_key": ("button", "", (1, 2, 3, 4), "")})
         self.assertEqual(MacOSPlatform._ax_key(el), ("button", "", (1, 2, 3, 4), ""))
 
+    def test_key_names_for_the_event_tap(self):
+        from mickey.platform.macos import _KEY_NAMES
+        self.assertEqual(_KEY_NAMES[49], "space")
+        self.assertEqual(_KEY_NAMES[36], "enter")
+        self.assertEqual(_KEY_NAMES[56], "shift")
+        self.assertEqual(_KEY_NAMES[55], "super")
 
 
 @unittest.skipUnless(DARWIN, "macOS framework tests")
@@ -106,28 +112,30 @@ class TestMacOSPlatform(unittest.TestCase):
             p.shutdown()
 
     def test_capabilities_from_permission_flags(self):
+        from types import SimpleNamespace
         p = self.platform()
         p._screen_access = lambda: True
         p._post_access = lambda: False
         p._ax_trusted = lambda: False
+        p._cg = SimpleNamespace(CGPreflightListenEventAccess=lambda: True)
         c = p.capabilities()
         self.assertTrue(c.screenshot)
         self.assertFalse(c.input)
         self.assertFalse(c.a11y)
-        self.assertFalse(c.a11y_actions)
-        self.assertFalse(c.input_monitor)
-        self.assertFalse(c.global_hotkey)
+        self.assertTrue(c.input_monitor)
+        self.assertTrue(c.global_hotkey)
         self.assertTrue(any("Accessibility is off" in n for n in c.notes))
 
-    def test_capabilities_report_ax_actions_when_trusted(self):
+    def test_capabilities_without_event_tap_permission(self):
+        from types import SimpleNamespace
         p = self.platform()
         p._screen_access = lambda: True
-        p._post_access = lambda: True
-        p._ax_trusted = lambda: True
+        p._post_access = lambda: False
+        p._ax_trusted = lambda: False
+        p._cg = SimpleNamespace(CGPreflightListenEventAccess=lambda: False)
         c = p.capabilities()
-        self.assertTrue(c.a11y)
-        self.assertTrue(c.a11y_actions)
         self.assertFalse(c.input_monitor)
+        self.assertFalse(c.global_hotkey)
 
     def test_window_at_picks_the_topmost_window(self):
         p = self.platform()
@@ -227,6 +235,12 @@ class TestMacOSPlatform(unittest.TestCase):
         self.assertTrue(p.act_on_element(el, Action(type="click"), lambda: None))
         self.assertFalse(p.act_on_element(el, Action(type="type", text="x"), lambda: None))
 
+    def test_input_lock_needs_a_modifying_tap(self):
+        p = object.__new__(MacOSPlatform)
+        p._ensure_monitor = lambda: True
+        p._tap_can_modify = False
+        self.assertFalse(p.set_input_lock(True))
+
     def test_real_ax_tree_when_trusted(self):
         p = self.platform()
         if not p._ax_trusted():
@@ -319,6 +333,16 @@ class TestMacOSPlatform(unittest.TestCase):
         finally:
             w.destroy()
             root.destroy()
+
+    def test_posted_events_are_marked_synthetic_for_the_event_tap(self):
+        p = self.platform()
+        ev = p._cg.CGEventCreateKeyboardEvent(None, 0, True)
+        self.assertTrue(ev)
+        try:
+            p._stamp(ev)
+            self.assertTrue(p._is_synthetic(ev))
+        finally:
+            p._cf.CFRelease(ev)
 
     def test_activation_guard_uses_accessory_policy(self):
         try:

@@ -581,7 +581,8 @@ class App:
         if hk:
             hint = f"Press {self.cfg.ui.hotkey.title()} anywhere to ask mickey."
         elif self.p.name == "macos":
-            hint = "Run `mickey toggle` (or bind a macOS Shortcut to it) to ask mickey."
+            hint = ("Global hotkey needs Accessibility/Input Monitoring; grant it, or bind a macOS Shortcut to "
+                    "`mickey toggle` (see docs/MACOS.md).")
         else:
             hint = "Bind a keyboard shortcut to `mickey toggle` (run `mickey doctor` to set it up)."
         self._announce_ready(hint)

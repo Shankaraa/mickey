@@ -217,10 +217,10 @@ action repeats three times. The source of each step is logged and shown on the s
 The interface is `mickey/platform/base.py` (`Platform`). Implementations:
 - **Windows**: UI Automation (`uiautomation`), `SendInput` (move, buttons, wheel, unicode keyboard), `RegisterHotKey`,
   PIL `ImageGrab`, and cursor shape through `GetCursorInfo`. It's DPI-aware.
-- **macOS (phase 2)**: CoreGraphics via ctypes for captures (`CGWindowListCreateImage`) and input (`CGEvent`),
+- **macOS (phase 3)**: CoreGraphics via ctypes for captures (`CGWindowListCreateImage`) and input (`CGEvent`),
   `CGWindowListCopyWindowInfo` for windows, Carbon `SetFrontProcessWithOptions` for focus, ApplicationServices
-  `AXUIElement` for the Accessibility tree/actions, and native AppKit window handling for the overlay. No new
-  dependency. The event tap (phase 3), Retina capture and a signed app bundle are later. See `docs/MACOS.md`.
+  `AXUIElement` for the Accessibility tree/actions, and a CGEventTap for the kill switch, recording, hotkey and mouse
+  lock. No new dependency. Retina capture and a signed app bundle are later. See `docs/MACOS.md`.
 - **Linux X11**: AT-SPI (in-process if `gi` imports, otherwise through the `atspi_bridge.py` JSON-lines subprocess under the
   system Python), XTest via ctypes for input, XFixes cursor name for Tier 0, `XGrabKey` hotkey, and PIL screenshots.
 - **Linux Wayland**: AT-SPI for reading **and acting** (the action interface clicks, the editable-text interface types), so
@@ -238,6 +238,8 @@ The interface is `mickey/platform/base.py` (`Platform`). Implementations:
 - The JEPA predictor runs on handcrafted features unless an ONNX encoder is supplied. Its value has to show up on the
   benchmark against the memory baseline (`python -m mickey bench nextaction`).
 - Chromium and Electron build their accessibility tree lazily on Linux (Edge returned 0 elements); OCR covers them.
-- macOS phase 2 has capture, windows, cursor, event posting, overlay focus and the Accessibility tree/actions, but
-  no event tap, Retina 2x capture or signed app bundle yet. It needs Screen Recording + Accessibility permissions for
-  the launch app. See `docs/MACOS.md`.
+- macOS phase 3 has capture, AX, the event tap, recording, hotkey and mouse lock, but no Retina 2x capture or signed app
+  bundle yet. It needs Screen Recording + Accessibility + Input Monitoring permissions for the launch app. It has been
+  checked on one Mac for capture, windows, cursor, event posting, AX reading/pressing, hotkey and input monitoring;
+  physical mouse-lock behavior still needs a real-hardware report. See `docs/MACOS.md`.
+- Windows and Linux end-to-end behavior is as previously measured.

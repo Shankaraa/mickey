@@ -1,10 +1,10 @@
-# macOS (phase 2, experimental)
+# macOS (phase 3, experimental)
 
-Mickey has a macOS adapter for issue #15. Phase 2 covers **screen capture, mouse, keyboard, windows and the
-Accessibility tree**. It is written with `ctypes` only, so there is nothing extra to install. The event tap for the
-kill switch, recording, hotkey and mouse lock (phase 3) follows in a separate PR.
+Mickey has a macOS adapter for issue #15: **screen capture, mouse, keyboard and windows first; the
+Accessibility tree next; the event tap now.** Phase 3 adds instant physical-input stop, recording, the global
+hotkey and the mouse lock. It is written with `ctypes` only, so there is nothing extra to install.
 
-## What works in phase 2
+## What works in phase 3
 
 - Screenshots of the screen or a region, used by OCR and the pixel detector.
 - Mouse move, click, double-click, right-click, drag and scroll.
@@ -12,15 +12,16 @@ kill switch, recording, hotkey and mouse lock (phase 3) follows in a separate PR
 - Window list, foreground window, focus, and point-to-window.
 - **Accessibility tree (Tier 1):** roles, names, values, positions, enabled/focused state, actions, and
   `AXPress`/`AXRaise` for controls where that is more faithful than a synthetic click.
-- The macOS overlay uses managed Tk windows with native borderless styling, so the command bar can become the key
-  window and fullscreen terminals keep focus.
+- **A CGEventTap:** any physical key or click stops instantly, `mickey record` sees your own clicks and keys,
+  `Ctrl+Shift+Space` opens the bar, and long drawings can lock the physical mouse.
 - `mickey doctor` checks the macOS permissions and shows exactly what to fix.
-- `demo/macos_probe.py` prints the front window and saves a screenshot.
+- If a crash ever leaves the cursor disconnected from the mouse, run `mickey release` (it restores the normal
+  mouse association); a logout/login is the fallback.
 
 ## What is not here yet
 
-- **Event tap, recording, global hotkey and mouse lock** (phase 3).
-- **Retina 2x capture.** Phase 1 uses nominal 1x so points and pixels line up.
+- **Retina 2x capture.** Phase 3 uses nominal 1x so points and pixels line up. If OCR looks weak on a
+  Retina display, report it; a later phase can add 2x capture and coordinate scaling.
 - **A signed `.app` bundle.** Run it from source for now.
 
 ## Install and permissions
@@ -34,18 +35,19 @@ python -m mickey doctor --setup-permissions   # asks macOS and opens Settings
 ```
 
 If `rapidocr-onnxruntime` has no wheel for your Python, `brew install tesseract` gives Mickey a fallback OCR
-engine. Without either, only the pixel detector runs.
+engine. Without either, only the pixel detector and the AX tree run.
 
-macOS attaches permissions to the app that **launches** Mickey (Terminal, iTerm2, VS Code, PyCharm, ...), not to
-the Python binary. Grant them there, then **quit and reopen that app**.
+macOS attaches permissions to the app that **launches** Mickey (Terminal, iTerm2, VS Code, PyCharm, ...),
+not to the Python binary. Grant them there, then **quit and reopen that app**.
 
 | Permission | Used for | Where |
 |---|---|---|
 | Screen Recording | screenshots, window titles | Privacy & Security → Screen & System Audio Recording |
-| Accessibility | mouse and keyboard control, AX tree and AX actions | Privacy & Security → Accessibility |
+| Accessibility | AX tree, AX actions, mouse and keyboard control | Privacy & Security → Accessibility |
+| Input Monitoring | instant stop, recording, global hotkey, mouse lock | Privacy & Security → Input Monitoring |
 
-If a switch was already on but Mickey still says no, the host app may need a restart. A future `.app` bundle will
-carry its own permission identity.
+If a switch was already on but Mickey still says no, the host app may need a restart. A future `.app`
+bundle will carry its own permission identity.
 
 ## Paths
 
@@ -55,16 +57,20 @@ carry its own permission identity.
 
 ## Manual smoke check
 
-1. `python -m mickey doctor` shows Screen Recording and Accessibility as ✓.
+A CI runner cannot grant TCC permissions, so phase 3 has a short manual list:
+
+1. `python -m mickey doctor` shows Screen Recording, Accessibility and Input Monitoring as ✓.
 2. `python demo/macos_probe.py` prints the front window and saves a screenshot.
 3. In TextEdit or Finder, move, click, drag and scroll.
 4. Type text, then `cmd+s`.
 5. `mickey guide "where is ..."` finds a control through the AX tree; `mickey do` can press controls through
    `AXPress` (the safety gate still decides).
-6. Start `mickey`: the ready toast appears over the terminal; run `mickey toggle` to open the command bar, type,
-   and Esc to close it. Keyboard focus returns to the terminal.
-7. `mickey demo` still works (it uses the simulated desktop and needs no permissions).
-8. Try a second display, including one left of the main display (negative coordinates).
+6. Press `Ctrl+Shift+Space`: the bar opens. While a task is running, touch the mouse or press any key: it stops.
+7. `mickey record test` sees your own clicks and keys; `mickey replay test` repeats them.
+8. Start a long drawing program: the glass box says **Mouse locked**; a physical mouse/click is ignored, and any
+   key unlocks and stops.
+9. `mickey demo` still works (it uses the simulated desktop and needs no permissions).
+10. Try a second display, including one left of the main display (negative coordinates).
 
 ## Reporting a problem
 
@@ -73,6 +79,6 @@ Run `python demo/macos_probe.py`, then open an issue titled `App report: macOS` 
 - macOS version and Apple Silicon/Intel
 - the app you launched Mickey from (Terminal, iTerm2, VS Code, ...)
 - the probe output and screenshot
-- what you asked, what happened, and whether `mickey doctor` showed the permissions as ✓
+- what you asked, what happened, and whether `mickey doctor` showed all permissions as ✓
 
 See [issue #15](https://github.com/Shankaraa/mickey/issues/15) for the phase plan.

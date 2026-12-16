@@ -663,13 +663,14 @@ def cmd_doctor(a) -> int:
              "`mickey stop`, or the UI." if mac else
              "This only affects how mickey reads the mouse pointer shape, so you can safely ignore it for now.")
         line(c.input_monitor, "physical input monitor (instant kill switch, recording)",
-             "macOS phase 1 doesn't include the event tap yet; instant stop, recording and the hotkey arrive in "
-             "phase 3." if mac else
+             "Grant Input Monitoring (and Accessibility) to {host} in System Settings → Privacy & Security, then "
+             "quit and reopen it. Instant stop, recording and the hotkey use this event tap.".format(host=host)
+             if mac else
              "On Linux, add yourself to the 'input' group with `sudo usermod -aG input $USER`, then log in again "
              "and run `mickey doctor` to check.")
         line(c.global_hotkey, "global hotkey",
-             "The global hotkey arrives in macOS phase 3; until then run `mickey toggle` or bind a macOS Shortcut "
-             "to it." if mac else
+             "Grant Accessibility/Input Monitoring to {host}, then quit and reopen it. Or bind a macOS Shortcut to "
+             "`mickey toggle`.".format(host=host) if mac else
              "Bind a desktop shortcut to `mickey toggle`, or run `mickey doctor --setup-hotkey` and follow the prompt.")
         for n in c.notes:
             print(f"      {n}")
@@ -721,7 +722,8 @@ def _setup_macos_permissions(p) -> None:
     if callable(fn):
         got = fn()
         for key, label in (("screen", "Screen Recording (screenshots, window titles)"),
-                           ("post", "Accessibility (mouse and keyboard, posting events)")):
+                           ("post", "Accessibility (mouse and keyboard, posting events)"),
+                           ("listen", "Input Monitoring (phase 3: instant stop, recording, hotkey)")):
             print(f"        {'✓' if got.get(key) else '·'} {label}")
     try:
         from .platform.macos import permission_panes
