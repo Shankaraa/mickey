@@ -23,8 +23,10 @@ drains every 16 ms. Callers never touch widgets directly.
 
 from __future__ import annotations
 
+import itertools
 import os
 import queue
+import re
 import sys
 import time
 from typing import Callable, Optional
@@ -160,9 +162,28 @@ def _x11_blur(win) -> bool:
         return False
 
 
+_OVERLAY_NO = itertools.count(1)
+
+
+def _toast_xy(rect: Optional[Rect], screen: Rect, w: int, h: int) -> tuple[int, int]:
+    if rect is None:
+        return int(screen.right - w - 24), int(screen.bottom - h - 64)
+    x = max(rect.left + 12, rect.right - w - 24)
+    y = max(rect.top + 12, rect.bottom - h - 24)
+    x = min(x, screen.right - w - 12)
+    y = min(y, screen.bottom - h - 12)
+    return int(max(12, x)), int(max(12, y))
+
+
 def _make_overlay(root, *, focus: bool = False):
     w = tk.Toplevel(root)
-    w.overrideredirect(True)
+    # A unique title lets macOS find this exact NSWindow and make it key; borderless windows otherwise stay
+    # behind the terminal and never receive typing.
+    w.title(f"mickey-overlay-{next(_OVERLAY_NO)}")
+    if sys.platform != "darwin":
+        # macOS uses a managed window with its title bar removed natively in _show(); an override-redirect
+        # window there cannot become the key window, so typing never reaches the entry.
+        w.overrideredirect(True)
     try:
         w.attributes("-topmost", True)
     except Exception:  # noqa: BLE001
@@ -182,7 +203,8 @@ class Overlay:
     def __init__(self, cfg_ui, platform=None, on_submit: Optional[Callable[[str], None]] = None,
                  on_answer: Optional[Callable[[object], None]] = None,
                  on_feedback: Optional[Callable[[bool], None]] = None,
-                 on_stop: Optional[Callable[[], None]] = None):
+                 on_stop: Optional[Callable[[], None]] = None,
+                 on_cancel: Optional[Callable[[], None]] = None):
         if not TK_OK:
             raise RuntimeError("tkinter is not available")
         self.cfg = cfg_ui
@@ -193,10 +215,17 @@ class Overlay:
         self.on_answer = on_answer or (lambda a: None)
         self.on_feedback = on_feedback or (lambda ok: None)
         self.on_stop = on_stop or (lambda: None)
+        self.on_cancel = on_cancel or (lambda: None)
         self.q: "queue.Queue[tuple[str, dict]]" = queue.Queue()
         self.root = tk.Tk()
         self.root.withdraw()
         self.root.title("mickey")
+        guard = getattr(self.p, "guard_tk_activation", None) if self.p is not None else None
+        if callable(guard):
+            try:
+                guard()
+            except Exception as e:  # noqa: BLE001 -- a focus quirk; never fail to start the overlay
+                log.debug("Tk activation guard failed: %s", e)
         self._set_app_icon()
         fams = set(tkfont.families(self.root))
         self.font_family = next((f for f in (self.t.font, "SF Pro Text", "Segoe UI Variable", "Segoe UI", "Cantarell",
@@ -223,6 +252,8 @@ class Overlay:
         self._build_toast()
         self._build_lockbox()
         self._build_plan()
+        for w in (self.toast, self.pill, self.lockbox, self.ring, *self.edges):
+            w.bind("<ButtonPress>", self._passive_click, add="+")
         self.root.after(16, self._drain)
 
     # ===================================================================================================== icons
@@ -381,14 +412,33 @@ class Overlay:
     def _build_ring(self):
         self.ring = _make_overlay(self.root)
         key = "#010203"
+        if sys.platform == "darwin":
+            # macOS has no -transparentcolor key; a transparent window with a systemTransparent canvas lets only
+            # the accent ring draw, without a black square around it.
+            try:
+                self.ring.configure(bg="systemTransparent")
+                self.ring.attributes("-transparent", True)
+                key = "systemTransparent"
+            except Exception:  # noqa: BLE001
+                pass
         self.ring.configure(bg=key)
-        try:
-            self.ring.attributes("-transparentcolor", key)   # Windows
-        except Exception:  # noqa: BLE001
-            pass
+        if sys.platform != "darwin":
+            try:
+                self.ring.attributes("-transparentcolor", key)   # Windows / X11 keyed transparency
+            except Exception:  # noqa: BLE001
+                pass
         self.ring_canvas = tk.Canvas(self.ring, width=64, height=64, bg=key, highlightthickness=0)
         self.ring_canvas.pack()
-        _rgba_alpha(self.ring, 0.9)
+        if sys.platform != "darwin":
+            _rgba_alpha(self.ring, 0.9)
+
+    def _flat_button(self, parent, text: str, bg: str, fg: str, cmd, padx: int = 12, pady: int = 4):
+        # macOS Aqua ignores bg/fg on tk.Button (rendering blank white buttons); a clickable Label looks right
+        # on every platform.
+        lb = tk.Label(parent, text=text, font=self.f_body, bg=bg, fg=fg, padx=padx, pady=pady, cursor="hand2",
+                      highlightthickness=1, highlightbackground=self.t.border)
+        lb.bind("<Button-1>", lambda e: cmd())
+        return lb
 
     def _build_card(self):
         t = self.t
@@ -406,10 +456,8 @@ class Overlay:
         btns = tk.Frame(f, bg=t.surface)
         btns.pack(fill="x")
         self.card_btns = btns
-        self.card_ok = tk.Button(btns, text="Do it  ⏎", font=self.f_body, bg=t.accent, fg="#ffffff", relief="flat",
-                                 activebackground=t.accent, padx=12, pady=4, command=self._card_enter)
-        self.card_cancel = tk.Button(btns, text="Cancel  Esc", font=self.f_body, bg=t.bg, fg=t.text, relief="flat",
-                                     padx=12, pady=4, command=lambda: self._answer(None))
+        self.card_ok = self._flat_button(btns, "Do it  ⏎", t.accent, "#ffffff", self._card_enter)
+        self.card_cancel = self._flat_button(btns, "Cancel  Esc", t.bg, t.text, lambda: self._answer(None))
         self.card_ok.pack(side="right")
         self.card_cancel.pack(side="right", padx=(0, 8))
         self.card.bind("<Return>", lambda e: self._card_enter())
@@ -459,10 +507,10 @@ class Overlay:
         self.plan_note.pack(fill="x", pady=(0, 8))
         b = tk.Frame(f, bg=t.surface)
         b.pack(fill="x")
-        tk.Button(b, text="Go  ⏎", font=self.f_body, bg=t.accent, fg="#ffffff", relief="flat", padx=14, pady=4,
-                  activebackground=t.accent, command=lambda: self._plan_answer(True)).pack(side="right")
-        tk.Button(b, text="Cancel  Esc", font=self.f_body, bg=t.bg, fg=t.text, relief="flat", padx=12, pady=4,
-                  command=lambda: self._plan_answer(None)).pack(side="right", padx=(0, 8))
+        self._flat_button(b, "Go  ⏎", t.accent, "#ffffff", lambda: self._plan_answer(True),
+                          padx=14).pack(side="right")
+        self._flat_button(b, "Cancel  Esc", t.bg, t.text, lambda: self._plan_answer(None)).pack(side="right",
+                                                                                                padx=(0, 8))
         self.plan.bind("<Return>", lambda e: self._plan_answer(True))
         self.plan.bind("<Escape>", lambda e: self._plan_answer(None))
         self._plan_rows: list = []
@@ -507,10 +555,59 @@ class Overlay:
                 if h and h not in self.p.excluded_windows:
                     excl(h)
 
+    def _passive_click(self, _event=None):
+        # Clicking a toast/pill/lockbox activates the accessory app just to deliver the click. After the click is
+        # handled, give keyboard focus back to the app the user was in (the bar/cards keep focus).
+        self.root.after(120, self._restore_passive_focus)
+
+    def _restore_passive_focus(self):
+        for w in (self.bar, self.card, self.plan):
+            try:
+                if w.winfo_viewable():
+                    return
+            except Exception:  # noqa: BLE001
+                pass
+        restore = getattr(self.p, "restore_focus", None) if self.p is not None else None
+        if callable(restore):
+            try:
+                restore()
+            except Exception as e:  # noqa: BLE001
+                log.debug("restore focus after overlay click failed: %s", e)
+
+    def _borderless(self, win) -> bool:
+        border = getattr(self.p, "borderless", None) if self.p is not None else None
+        if callable(border):
+            try:
+                return bool(border(win))
+            except Exception as e:  # noqa: BLE001 -- a title bar is cosmetic; never fail to show the surface
+                log.debug("macOS borderless failed: %s", e)
+        return False
+
+    def _map(self, win):
+        """Show a window at the geometry the caller asked for, on the active Space. macOS setStyleMask:0
+        re-cascades the frame and Tk resets collectionBehavior when mapping, so both are restored after."""
+        pos = ""
+        try:
+            win.update_idletasks()     # make sure the NSWindow exists so _borderless() can find it
+            m = re.search(r"([+-]\d+)([+-]\d+)$", win.wm_geometry())
+            pos = m.group(0) if m else ""
+        except Exception:  # noqa: BLE001
+            pass
+        borderless = self._borderless(win)
+        win.deiconify()
+        if borderless and pos:
+            win.geometry(pos)
+        shown = getattr(self.p, "overlay_shown", None) if self.p is not None else None
+        if callable(shown):
+            try:
+                shown(win)
+            except Exception as e:  # noqa: BLE001 -- space behavior is best-effort; never fail to show
+                log.debug("overlay_shown failed: %s", e)
+        win.lift()
+
     def _show(self, win):
         self._gen[id(win)] = self._gen.get(id(win), 0) + 1
-        win.deiconify()
-        win.lift()
+        self._map(win)
         if not self.reduce_motion:
             _rgba_alpha(win, 0.0)
             self._fade(win, 0.0, 0.97, 120)
@@ -529,6 +626,13 @@ class Overlay:
 
     def _hide(self, win):
         _x11_blur(win)      # give the keyboard back before the window goes away (no-op for the passive surfaces)
+        if win in (getattr(self, "bar", None), getattr(self, "card", None), getattr(self, "plan", None)):
+            restore = getattr(self.p, "restore_focus", None) if self.p is not None else None
+            if callable(restore):
+                try:
+                    restore()
+                except Exception as e:  # noqa: BLE001
+                    log.debug("restore focus failed: %s", e)
         gen = self._gen.get(id(win), 0) + 1
         self._gen[id(win)] = gen
         if self.reduce_motion:
@@ -541,6 +645,7 @@ class Overlay:
     # ===================================================================================================== the bar
     def show_bar(self, x: int, y: int, context_label: str = "", suggestions: Optional[list[str]] = None):
         self.entry.delete(0, "end")
+        self._live_hint()
         self.bar_ctx.configure(text=context_label or "Ask mickey to do something here")
         for c in self.suggest.winfo_children():
             c.destroy()
@@ -557,8 +662,22 @@ class Overlay:
 
     def _grab_focus(self, win=None, widget=None):
         """Puts the keyboard in `win` (the bar by default): Tk's focus, plus the real X focus on X11, where neither
-        Tk nor the window manager ever hands it to an override-redirect window (see `_x11_focus`)."""
+        Tk nor the window manager ever hands it to an override-redirect window (see `_x11_focus`). On macOS the
+        process also has to be brought forward; Tk's focus_force alone only moves focus inside the app."""
         win = win or self.bar
+        focus = getattr(self.p, "focus_overlay", None) if self.p is not None else None
+        if callable(focus):
+            try:
+                focus(win)
+            except Exception as e:  # noqa: BLE001 -- never die from a focus call
+                log.debug("macOS focus_overlay failed: %s", e)
+        else:
+            act = getattr(self.p, "activate", None) if self.p is not None else None
+            if callable(act):
+                try:
+                    act()
+                except Exception as e:  # noqa: BLE001 -- never die from a focus call
+                    log.debug("macOS activate failed: %s", e)
         try:
             win.focus_force()
             (widget or (self.entry if win is self.bar else win)).focus_set()
@@ -567,9 +686,15 @@ class Overlay:
         _x11_focus(win)
 
     def hide_bar(self):
-        if self._mode == "bar":
+        was_bar = self._mode == "bar"
+        if was_bar:
             self._mode = "idle"
         self._hide(self.bar)
+        if was_bar:
+            try:
+                self.on_cancel()
+            except Exception as e:  # noqa: BLE001
+                log.debug("bar cancel callback failed: %s", e)
 
     def _maybe_hide_on_blur(self):
         try:
@@ -652,8 +777,7 @@ class Overlay:
                (r.left - k, r.top, k, r.height), (r.right, r.top, k, r.height)]
         for e, (x, y, w, h) in zip(self.edges, geo):
             e.geometry(f"{max(1, w)}x{max(1, h)}+{x}+{y}")
-            e.deiconify()
-            e.lift()
+            self._map(e)
         self.root.after(20, self._register_own)
 
     def frame_hide(self):
@@ -667,8 +791,7 @@ class Overlay:
         cx, cy = r.center
         size = 64
         self.ring.geometry(f"{size}x{size}+{cx - size // 2}+{cy - size // 2}")
-        self.ring.deiconify()
-        self.ring.lift()
+        self._map(self.ring)
         col = colour or self.t.accent
         c = self.ring_canvas
         frames = [28, 22, 16, 12] if not self.reduce_motion else [12]
@@ -696,8 +819,7 @@ class Overlay:
             lb.pack()
             lb.bind("<Button-1>", lambda e, m=o["mark"]: self._pick(m))
             b.geometry(f"+{max(0, r.left - 10)}+{max(0, r.top - 10)}")
-            b.deiconify()
-            b.lift()
+            self._map(b)
             self._badges.append(b)
         lines = "\n".join(f"{o['mark']}   {o['label']}" for o in options[:9])
         self._card(question, lines, ok_text=None, near=Rect.from_list(options[0]["rect"]).center if options else None)
@@ -729,8 +851,8 @@ class Overlay:
         if ask:
             self.card_entry.delete(0, "end")
             self.card_entry.pack(fill="x", pady=(0, 10), before=self.card_btns)
-            self.card_entry.bind("<Return>", lambda e: self._card_enter())
-            self.card_entry.bind("<Escape>", lambda e: self._answer(None))
+            self.card_entry.bind("<Return>", self._ask_enter)
+            self.card_entry.bind("<Escape>", self._ask_escape)
         if ok_text:
             self.card_ok.configure(text=ok_text, bg=self.t.danger if danger else self.t.accent)
             self.card_ok.pack(side="right")
@@ -742,6 +864,14 @@ class Overlay:
         self._place_near(self.card, near[0], near[1], 24, 24)
         self._show(self.card)
         self.card.after(30, lambda: self._grab_focus(self.card, self.card_entry if ask else None))
+
+    def _ask_enter(self, _event=None):
+        self._card_enter()
+        return "break"          # don't also fire the card's Return binding
+
+    def _ask_escape(self, _event=None):
+        self._answer(None)
+        return "break"
 
     def _card_enter(self):
         if self._card_ask:
@@ -809,7 +939,8 @@ class Overlay:
         self._reply(v)
 
     # ===================================================================================================== toast
-    def toast_show(self, text: str, meta: str = "", ok: bool = True, feedback: bool = True, ms: int = 6000):
+    def toast_show(self, text: str, meta: str = "", ok: bool = True, feedback: bool = True, ms: int = 6000,
+                   rect: Optional[list] = None):
         self.toast_icon.configure(text="✓" if ok else "!", fg=self.t.ok if ok else self.t.warn)
         self.toast_text.configure(text=text)
         self.toast_meta.configure(text=meta)
@@ -818,10 +949,10 @@ class Overlay:
             self.toast_fb.pack(side="left", padx=(12, 0))
         else:
             self.toast_fb.pack_forget()
-        s = self._screen()
         self.toast.update_idletasks()
         w, h = self.toast.winfo_reqwidth(), self.toast.winfo_reqheight()
-        self.toast.geometry(f"+{s.right - w - 24}+{s.bottom - h - 64}")
+        x, y = _toast_xy(Rect.from_list(rect) if rect else None, self._screen(), w, h)
+        self.toast.geometry(f"+{x}+{y}")
         self._show(self.toast)
         self._toast_ms = ms
         self._release_toast()
@@ -915,7 +1046,8 @@ class Overlay:
             self.frame_hide()
             self.toast_show(d.get("text", "Something went wrong."), "", ok=False, feedback=False, ms=7000)
         elif kind == "toast":
-            self.toast_show(d.get("text", ""), d.get("meta", ""), ok=d.get("ok", True), feedback=False)
+            self.toast_show(d.get("text", ""), d.get("meta", ""), ok=d.get("ok", True), feedback=False,
+                            rect=d.get("rect"))
         elif kind == "quit":
             self.root.quit()
 

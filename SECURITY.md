@@ -37,6 +37,9 @@ Mickey controls a real mouse and keyboard, so please read this before running it
 - **Global input hooks (Windows).** It installs low-level mouse and keyboard hooks so the kill switch and the mouse
   lock work. The hooks only watch for "did a human touch this" (and, while the mouse is locked, block mouse events that
   Mickey didn't send). They don't record or store what you type.
+- **macOS permissions.** Phase 1 asks for Screen Recording (screenshots), Accessibility (mouse/keyboard) and, later,
+  Input Monitoring (instant stop, recording, hotkey). macOS grants these to the app that launches Mickey, not to
+  Python, so Terminal/iTerm/VS Code gets the permission. Nothing is sent anywhere; the screenshots stay local.
 - **Mouse lock.** During a long drawing run, your mouse is ignored. **Pressing any key unlocks it and stops the run.**
   The lock also expires on its own at a deadline.
 - **Stop controls.** The kill switch stops everything on any key press. Plans are shown before they run.

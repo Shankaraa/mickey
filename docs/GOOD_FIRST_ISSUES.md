@@ -64,8 +64,9 @@ vision approach is fine. Add a test using a saved screenshot.
 brush, overlapping strokes, lighter first pass. Compare before and after on the same poster.
 
 ### 14. 🔴 New platform: macOS
-**Area:** `mickey/platform/`. Open an issue first and we'll plan it together. A good first goal is just screen capture and
-the mouse, with the accessibility tree after.
+**Area:** `mickey/platform/`. See [issue #15](https://github.com/Shankaraa/mickey/issues/15) and
+[`docs/MACOS.md`](../docs/MACOS.md). Phase 1 (screen capture, mouse, keyboard, windows and overlay focus) is in;
+the Accessibility tree, event tap, Retina capture and a signed app bundle are next.
 
 ### 15. 🔴 Plug-in tools (an MCP client)
 **Area:** `mickey/agent/`. Let the planner call extra tools (a script, an HTTP API, an MCP server) as a new action type. Every call must go through the safety gate and ask first unless the tool is marked safe. Open an issue first to agree the design.
