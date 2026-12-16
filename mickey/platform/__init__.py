@@ -1,10 +1,11 @@
 """Platform adapters. `get_platform()` picks the right one for this machine.
 
     windows  ctypes + optional uiautomation             mickey/platform/windows.py
+    macos    ctypes + CoreGraphics + AX + event tap     mickey/platform/macos.py
     linux    X11 (XTest/XFixes) or Wayland (AT-SPI)     mickey/platform/linux.py
     fake     a simulated desktop for tests and demos    mickey/platform/fake.py
 
-MICKEY_PLATFORM (or config `platform`) overrides the choice: auto | windows | linux | fake.
+MICKEY_PLATFORM (or config `platform`) overrides the choice: auto | windows | macos | linux | fake.
 """
 
 from __future__ import annotations
@@ -20,6 +21,8 @@ def get_platform(kind: str = "auto") -> Platform:
     if kind == "auto":
         if sys.platform == "win32":
             kind = "windows"
+        elif sys.platform == "darwin":
+            kind = "macos"
         elif sys.platform.startswith("linux"):
             kind = "linux"
         else:
@@ -27,6 +30,9 @@ def get_platform(kind: str = "auto") -> Platform:
     if kind == "windows":
         from .windows import WindowsPlatform
         return WindowsPlatform()
+    if kind in ("macos", "darwin", "osx"):
+        from .macos import MacOSPlatform
+        return MacOSPlatform()
     if kind in ("linux", "x11", "wayland"):
         from .linux import LinuxPlatform
         return LinuxPlatform()

@@ -328,9 +328,9 @@ class Platform(ABC):
 
 
 _KEY_ALIASES = {
-    "control": "ctrl", "ctl": "ctrl", "cmd": "super", "win": "super", "windows": "super", "meta": "super",
-    "option": "alt", "return": "enter", "escape": "esc", "del": "delete", "pgup": "pageup", "pgdn": "pagedown",
-    "ins": "insert", "spacebar": "space", "bksp": "backspace",
+    "control": "ctrl", "ctl": "ctrl", "cmd": "super", "command": "super", "win": "super", "windows": "super",
+    "meta": "super", "option": "alt", "opt": "alt", "return": "enter", "escape": "esc", "del": "delete",
+    "pgup": "pageup", "pgdn": "pagedown", "ins": "insert", "spacebar": "space", "bksp": "backspace",
 }
 MODIFIERS = ("ctrl", "alt", "shift", "super")
 

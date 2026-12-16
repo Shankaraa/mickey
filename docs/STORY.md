@@ -35,9 +35,10 @@ What we want to build is a particular *kind* of helper:
 
 ## Where it is today
 
-An honest alpha. It works on Windows and Linux. It can find buttons in almost any app, learn a task once and repeat
-it from memory, and take a spoken request that you confirm before it runs. A lot is still missing: real-world voice
-testing, more platforms, better reliability, and plenty more.
+An honest alpha. It works on Windows and Linux, with a phase-2 macOS adapter (screen, mouse, keyboard, windows, the
+Accessibility tree and overlay focus). It can find buttons in almost any app, learn a task once and repeat it from
+memory, and take a spoken request that you confirm before it runs. A lot is still missing: real-world voice testing,
+more platforms, better reliability, and plenty more.
 
 The dream is bigger: a pointer that follows you from your laptop to your phone, your tablet and your TV. A mouse for
 people who can't use a mouse. A helper that plays, paints and works while you do something better with your day. We'll
