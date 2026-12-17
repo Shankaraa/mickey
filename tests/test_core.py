@@ -169,6 +169,12 @@ class TestPlannerValidate(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate({"type": "rm -rf"}, o)
 
+    def test_type_cannot_target_a_window_titlebar_label(self):
+        from mickey.agent.planner import validate
+        o = obs_of([el(1, "text", "ry )", (221, 33, 291, 61), source="ocr")], rect=(221, 33, 1423, 834))
+        with self.assertRaises(ValueError):
+            validate({"type": "type", "target": "e1", "text": "hi from mickey"}, o)
+
     def test_screen_text_wraps_and_redacts(self):
         from mickey.agent.planner import screen_text
         o = obs_of([el(1, "text", "card 4111111111111111", (10, 10, 300, 40))])

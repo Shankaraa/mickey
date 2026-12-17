@@ -274,6 +274,10 @@ def validate(d: dict, obs: Observation, source: str = "llm") -> Action:
         if len(foc) != 1:
             raise ValueError("type needs a target")
         target = foc[0].id
+    if t == "type" and target and obs.window is not None:
+        el = obs.by_id(target)
+        if el is not None and el.role == "text" and el.source == "ocr" and el.rect.bottom <= obs.window.rect.top + 35:
+            raise ValueError("type target is in the window title bar, not a text field")
     if t == "drag" and not (target and to_target):
         raise ValueError("drag needs a target and a to_target")
     text = str(d.get("text") or "")
