@@ -879,6 +879,25 @@ class MacOSPlatform(Platform):
         finally:
             self._ax_release(system)
 
+    def wait_for_typing_focus(self, el: Optional[Element], timeout: float = 0.5) -> None:
+        """Wait after a click before typing. Custom search bars and Catalyst/Electron fields animate focus and
+        silently drop keys sent in the first 100-300 ms; poll AX focused (when available) with a safe minimum."""
+        start = time.monotonic()
+        deadline = start + max(0.25, timeout)
+        ref = None
+        if el is not None:
+            try:
+                ref = self._ax_refs.get(self._ax_key(el))
+            except Exception:  # noqa: BLE001
+                ref = None
+        while time.monotonic() < deadline:
+            if ref is not None and self._ax_get_bool(ref, "focused"):
+                break
+            time.sleep(0.04)
+        settle = 0.25 - (time.monotonic() - start)
+        if settle > 0:
+            time.sleep(settle)
+
     def act_on_element(self, el: Element, action, guard) -> bool:
         """Press a control through AX when that is more faithful than a synthetic click. Typing stays with
         CGEvent (AXValue replaces a field's whole contents). Returning False means "use the normal path"."""

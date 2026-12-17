@@ -871,7 +871,11 @@ class Program:
         if not el.focused:
             self._gate(Action(type="click", target=el.id, source="program"))
             self.rt.platform.click(*self._point(el, None), duration_ms=self.rt.motion_ms, guard=self.rt.guard)
-            time.sleep(0.06)
+            wait = getattr(self.rt.platform, "wait_for_typing_focus", None)
+            if callable(wait):
+                wait(el, timeout=0.4)
+            else:
+                time.sleep(0.06)
         if op.get("replace", True):
             self.rt.platform.key("ctrl+a", guard=self.rt.guard)
         secret = bool((el.extra or {}).get("password")) or bool(find_secrets(text))

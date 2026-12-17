@@ -1064,7 +1064,15 @@ class Agent:
         elif t == "type":
             if pt and not (el is not None and el.focused):
                 self.p.click(*pt, duration_ms=dur, guard=g)
-                time.sleep(0.08)
+                wait = getattr(self.p, "wait_for_typing_focus", None)
+                if callable(wait):
+                    try:
+                        wait(el, timeout=0.5)
+                    except Exception as e:  # noqa: BLE001
+                        log.debug("typing focus wait failed: %s", e)
+                        time.sleep(0.08)
+                else:
+                    time.sleep(0.08)
             self._type_text(a.text, el, g)
         elif t == "key":
             self.p.key(a.text, guard=g)

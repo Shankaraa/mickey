@@ -392,6 +392,11 @@ class VerifyTests(unittest.TestCase):
         a3 = obs_of([el(1, "edit", "Other", (10, 10, 200, 30), focused=True, value="abc")])
         self.assertTrue(verify(Action(type="type", text="abc"), b3, a3).ok)
 
+    def test_type_recognizes_the_same_field_after_it_moves(self):
+        b = obs_of([el(1, "text", "\u200eSearch", (10, 10, 200, 30), value="old", automation_id="SearchBar")])
+        a = obs_of([el(1, "text", "\u200eSearch", (10, 90, 420, 140), value="new", automation_id="SearchBar")])
+        self.assertTrue(verify(Action(type="type", target="e1", text="abc"), b, a).ok)
+
 
 # ------------------------------------------------------------------------------------------------ #9 untargeted type
 class UntargetedTypeTests(unittest.TestCase):

@@ -226,6 +226,9 @@ class Gate:
             if label and _DESTRUCTIVE_RE.search(label):
                 reasons.append(f"“{label[:40]}” looks irreversible")
                 tags.append("destructive_label")
+            elif el is not None and _is_window_close_button(el, obs.window):
+                reasons.append("this is the window's close button; it closes the whole window or app")
+                tags.append("window_close")
             elif dialog and el is not None and el.role in ("button", "text") and label.strip().lower() in (
                     "ok", "yes", "continue", "proceed", "apply", "accept", "agree", "next", "finish"):
                 reasons.append("it answers a confirmation dialog")
@@ -275,6 +278,19 @@ class Gate:
         if reasons:
             return Verdict(CONFIRM, "Check this: " + "; ".join(reasons) + ".", tags)
         return Verdict(ALLOW, "", tags)
+
+
+def _is_window_close_button(el: Element, window) -> bool:
+    """A window's own close control (top-left on macOS, top-right on Windows) vs a content button named Close."""
+    if el is None or window is None or el.role != "button":
+        return False
+    name = (el.name or "").replace("\u200e", "").replace("\u200f", "").strip().lower()
+    if name not in ("close", "close button", "close window"):
+        return False
+    r, w = el.rect, window.rect
+    near_top = r.top <= w.top + 80 and r.bottom <= w.top + 110
+    near_side = r.left <= w.left + 80 or r.right >= w.right - 80
+    return near_top and near_side
 
 
 def _norm_combo(k: str) -> str:
