@@ -54,6 +54,19 @@ def _find_same(el: Element, obs: Observation):
     return None
 
 
+def _same_field(el: Element, obs: Observation) -> Optional[Element]:
+    """Find the same field after an edit even when a search/overlay animation moved or resized it."""
+    same = _find_same(el, obs)
+    if same is not None:
+        return same
+    matches = [e for e in obs.elements if e.role == el.role and normalize_name(e.name) == normalize_name(el.name)]
+    if el.automation_id:
+        exact = [e for e in matches if e.automation_id == el.automation_id]
+        if len(exact) == 1:
+            return exact[0]
+    return matches[0] if len(matches) == 1 else None
+
+
 def verify(action: Action, before: Observation, after: Observation) -> Check:
     if action.type in ("wait", "done", "ask", "move"):
         return Check(True, "no effect expected")
@@ -72,7 +85,7 @@ def verify(action: Action, before: Observation, after: Observation) -> Check:
         # Typing only counts when a field's value changed: the target's, or the focused field's, or (for apps with no
         # accessibility values) the typed text itself became visible. Other movement on screen isn't enough.
         if el is not None:
-            same = _find_same(el, after)
+            same = _same_field(el, after)
             if same is not None and same.value != el.value:
                 return Check(True, "field value changed")
         if _focused_value_changed(before, after):
@@ -136,7 +149,16 @@ def _text_appeared(text: str, before: Observation, after: Observation) -> bool:
     if not want:
         return False
     b, a = _visible_text(before), _visible_text(after)
-    return a.count(want) > b.count(want)
+    if a.count(want) > b.count(want):
+        return True
+    # OCR often splits or truncates a line ("Hi from" + "ickey"); accept a clear new prefix of what was typed.
+    for n in (12, 8, 6):
+        if n >= len(want):
+            continue
+        prefix = want[:n].rstrip()
+        if len(prefix) >= 4 and a.count(prefix) > b.count(prefix):
+            return True
+    return False
 
 
 def _new_container(before: Observation, after: Observation) -> bool:

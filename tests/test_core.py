@@ -131,6 +131,16 @@ class TestSafety(unittest.TestCase):
         o2 = obs_of([el(1, "button", "Open", (10, 10, 80, 40))], app="KeePassXC")
         self.assertEqual(g.check(Action(type="click", target="e1"), o2, GateContext(task="x")).decision, BLOCK)
 
+    def test_window_close_button_asks_first(self):
+        from mickey.agent.safety import ALLOW, CONFIRM, Gate, GateContext
+        o = obs_of([el(1, "button", "close button", (10, 10, 30, 30))])
+        v = Gate().check(Action(type="click", target="e1"), o, GateContext(task="close this tab", app_known=True))
+        self.assertEqual(v.decision, CONFIRM)
+        self.assertIn("window_close", v.tags)
+        o2 = obs_of([el(2, "button", "Close", (300, 300, 360, 330))])
+        self.assertEqual(Gate().check(Action(type="click", target="e2"), o2,
+                                      GateContext(task="close the panel", app_known=True)).decision, ALLOW)
+
     def test_secret_not_from_user_is_blocked(self):
         from mickey.agent.safety import BLOCK, Gate, GateContext
         o = obs_of([el(1, "edit", "Card", (10, 10, 200, 40))])
@@ -158,6 +168,12 @@ class TestPlannerValidate(unittest.TestCase):
             validate({"type": "click", "target": "e99"}, o)
         with self.assertRaises(ValueError):
             validate({"type": "rm -rf"}, o)
+
+    def test_type_cannot_target_a_window_titlebar_label(self):
+        from mickey.agent.planner import validate
+        o = obs_of([el(1, "text", "ry )", (221, 33, 291, 61), source="ocr")], rect=(221, 33, 1423, 834))
+        with self.assertRaises(ValueError):
+            validate({"type": "type", "target": "e1", "text": "hi from mickey"}, o)
 
     def test_screen_text_wraps_and_redacts(self):
         from mickey.agent.planner import screen_text

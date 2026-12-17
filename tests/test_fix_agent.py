@@ -188,6 +188,18 @@ class PlanDriftTests(unittest.TestCase):
         v = Gate().check(Action(type="click", target="e1", source="llm"), o, ctx)
         self.assertIn("plan_drift", v.tags)
 
+    def test_entry_fields_and_task_terms_are_not_plan_drift(self):
+        from mickey.agent.safety import ALLOW
+        o = obs_of([el(1, "text", "\u200eSearch", (10, 10, 200, 40)),
+                    el(2, "button", "RP_IEEE", (10, 80, 200, 120))])
+        ctx = GateContext(task="Open RP_IEEE group and text Hi from Mickey",
+                          approved_targets=plan_terms(["Open the group", "Send a message"]), app_known=True)
+        for a in (Action(type="click", target="e1", source="llm"),
+                  Action(type="type", target="e1", text="RP_IEEE", source="llm"),
+                  Action(type="click", target="e2", source="llm")):
+            v = Gate().check(a, o, ctx)
+            self.assertEqual(v.decision, ALLOW, v)
+
 
 # ------------------------------------------------------------------------------------------------ #4 screen escaping
 class ScreenTextTests(unittest.TestCase):
@@ -391,6 +403,18 @@ class VerifyTests(unittest.TestCase):
         b3 = obs_of([el(1, "edit", "Other", (10, 10, 200, 30), focused=True)])
         a3 = obs_of([el(1, "edit", "Other", (10, 10, 200, 30), focused=True, value="abc")])
         self.assertTrue(verify(Action(type="type", text="abc"), b3, a3).ok)
+
+    def test_type_recognizes_the_same_field_after_it_moves(self):
+        b = obs_of([el(1, "text", "\u200eSearch", (10, 10, 200, 30), value="old", automation_id="SearchBar")])
+        a = obs_of([el(1, "text", "\u200eSearch", (10, 90, 420, 140), value="new", automation_id="SearchBar")])
+        self.assertTrue(verify(Action(type="type", target="e1", text="abc"), b, a).ok)
+
+    def test_type_accepts_a_clear_ocr_prefix_when_the_field_is_transient(self):
+        b = obs_of([el(1, "edit", "Compose message", (10, 10, 400, 40), focused=True)])
+        a = obs_of([el(2, "text", "Hi from", (12, 14, 80, 30))])
+        self.assertTrue(verify(Action(type="type", target="e1", text="Hi from Mickey"), b, a).ok)
+        a2 = obs_of([el(2, "text", "Hi there", (12, 14, 80, 30))])
+        self.assertFalse(verify(Action(type="type", target="e1", text="Hi from Mickey"), b, a2).ok)
 
 
 # ------------------------------------------------------------------------------------------------ #9 untargeted type

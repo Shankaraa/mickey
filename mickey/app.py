@@ -206,9 +206,10 @@ class App:
         if kind in ("auto", "tk"):
             try:
                 from .ui.overlay import TK_OK, Overlay
-                if TK_OK and (sys.platform == "win32" or os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+                if TK_OK and (sys.platform in ("win32", "darwin") or os.environ.get("DISPLAY")
+                              or os.environ.get("WAYLAND_DISPLAY")):
                     ov = Overlay(self.cfg.ui, self.p, on_submit=self.submit, on_answer=self.agent.respond,
-                                 on_feedback=self.feedback, on_stop=self.stop)
+                                 on_feedback=self.feedback, on_stop=self.stop, on_cancel=self._cancel_listening)
                     return ov
             except Exception as e:  # noqa: BLE001 -- fall back to the terminal, never refuse to start
                 log.warning("overlay unavailable (%s), using the terminal shell", e)
@@ -236,6 +237,10 @@ class App:
         self.ui.post("state", {"state": "acting", "text": f"Recording · {desc}"})
 
     # ------------------------------------------------------------------------------------------------ user actions
+    def _cancel_listening(self) -> None:
+        if self.state == "listening":
+            self.state = "idle"
+
     def summon(self) -> None:
         """Hotkey handler. Context first, UI second (review #10)."""
         if self.state in ("acting", "thinking", "previewing", "asking", "confirm"):
@@ -397,6 +402,8 @@ class App:
         self.state = "idle"
         rows = [e for e in self.store.episodes() if e["id"] == ep] if ep else []
         name = rows[0].get("name") if rows else ""
+        if ep is not None:
+            self._last_episode = ep
         self.ui.post("done", {"ok": bool(steps), "summary": (f"Learned “{name}” ({steps} steps). Say “replay {name}” "
                                                              "to run it.") if steps else "Nothing was recorded.",
                               "steps": 0, "ms": 0, "episode": ep})
@@ -547,6 +554,18 @@ class App:
             return {"ok": True, "forgot": n, "head": head}
 
     # ------------------------------------------------------------------------------------------------ run
+    def _announce_ready(self, hint: str) -> None:
+        """Show the ready toast over the window that launched us (the terminal), like the overlay does elsewhere."""
+        d = {"text": "mickey is ready", "meta": hint}
+        if self.tk_ui:
+            try:
+                win = self.p.foreground_window()
+                if win is not None:
+                    d["rect"] = win.rect.to_list()
+            except Exception as e:  # noqa: BLE001 -- placement is cosmetic; the toast still shows
+                log.debug("ready toast anchor failed: %s", e)
+        self.ui.post("toast", d)
+
     def run(self) -> int:
         if send_control({"op": "status"}, timeout=0.5):
             print("mickey is already running. Use `mickey toggle` or the hotkey.")
@@ -559,9 +578,14 @@ class App:
         except Exception as e:  # noqa: BLE001
             log.warning("hotkey registration failed: %s", e)
         caps = self.p.capabilities()
-        hint = (f"Press {self.cfg.ui.hotkey.title()} anywhere to ask mickey." if hk else
-                "Bind a keyboard shortcut to `mickey toggle` (run `mickey doctor` to set it up).")
-        self.ui.post("toast", {"text": "mickey is ready", "meta": hint})
+        if hk:
+            hint = f"Press {self.cfg.ui.hotkey.title()} anywhere to ask mickey."
+        elif self.p.name == "macos":
+            hint = ("Global hotkey needs Accessibility/Input Monitoring; grant it, or bind a macOS Shortcut to "
+                    "`mickey toggle` (see docs/MACOS.md).")
+        else:
+            hint = "Bind a keyboard shortcut to `mickey toggle` (run `mickey doctor` to set it up)."
+        self._announce_ready(hint)
         try:
             from .agent.warm import warm_in_background
             self._warm = warm_in_background(self.agent)        # first-use work happens now, not on the first task

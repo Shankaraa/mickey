@@ -226,6 +226,9 @@ class Gate:
             if label and _DESTRUCTIVE_RE.search(label):
                 reasons.append(f"“{label[:40]}” looks irreversible")
                 tags.append("destructive_label")
+            elif el is not None and _is_window_close_button(el, obs.window):
+                reasons.append("this is the window's close button; it closes the whole window or app")
+                tags.append("window_close")
             elif dialog and el is not None and el.role in ("button", "text") and label.strip().lower() in (
                     "ok", "yes", "continue", "proceed", "apply", "accept", "agree", "next", "finish"):
                 reasons.append("it answers a confirmation dialog")
@@ -264,7 +267,10 @@ class Gate:
                 tags.append("untrusted_text")
 
         if ctx.approved_targets and el is not None and label and action.source == "llm":
-            if not in_plan(label, ctx.approved_targets):
+            allowed = set(ctx.approved_targets)
+            if ctx.task or ctx.user_text:
+                allowed |= plan_terms([ctx.task or "", ctx.user_text or ""], (), ())
+            if not in_plan(label, allowed) and not _entry_field_action(action, el):
                 reasons.append("this step wasn't in the plan you approved")
                 tags.append("plan_drift")
 
@@ -275,6 +281,34 @@ class Gate:
         if reasons:
             return Verdict(CONFIRM, "Check this: " + "; ".join(reasons) + ".", tags)
         return Verdict(ALLOW, "", tags)
+
+
+def _entry_field_action(action: Action, el: Element) -> bool:
+    """Focusing or typing into a text/search field is an auxiliary step (other gates check what is typed), so
+    it shouldn't be flagged as plan drift just because the plan didn't name the field."""
+    role = (el.role or "").lower()
+    if action.type == "type":
+        return role in ("edit", "document", "combobox", "text")
+    if action.type in ("click", "double_click"):
+        if role in ("edit", "document", "combobox"):
+            return True
+        if role == "text":
+            name = (el.name or "").lower()
+            return any(k in name for k in ("search", "field", "input", "compose", "message"))
+    return False
+
+
+def _is_window_close_button(el: Element, window) -> bool:
+    """A window's own close control (top-left on macOS, top-right on Windows) vs a content button named Close."""
+    if el is None or window is None or el.role != "button":
+        return False
+    name = (el.name or "").replace("\u200e", "").replace("\u200f", "").strip().lower()
+    if name not in ("close", "close button", "close window"):
+        return False
+    r, w = el.rect, window.rect
+    near_top = r.top <= w.top + 80 and r.bottom <= w.top + 110
+    near_side = r.left <= w.left + 80 or r.right >= w.right - 80
+    return near_top and near_side
 
 
 def _norm_combo(k: str) -> str:

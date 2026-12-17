@@ -30,6 +30,7 @@ log = get_logger("replay")
 
 _KEY_SPECIAL = {"enter", "tab", "esc", "escape", "backspace", "delete", "up", "down", "left", "right", "home",
                 "end", "pageup", "pagedown", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12"}
+_MODIFIER_KEYS = {"ctrl", "shift", "alt", "super", "capslock", "fn"}
 
 
 class Recorder:
@@ -74,6 +75,8 @@ class Recorder:
             self._record_click(int(ev["x"]), int(ev["y"]), ev.get("button", "left"), int(ev.get("count", 1)))
         elif kind == "key":
             k = str(ev.get("key", ""))
+            if k.lower() in _MODIFIER_KEYS:
+                return                      # a modifier alone is not a recorded step
             mods = ev.get("mods") or []
             if mods or k.lower() in _KEY_SPECIAL:
                 self._flush_typing()

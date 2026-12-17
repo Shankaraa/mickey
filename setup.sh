@@ -42,12 +42,18 @@ if [ "$(uname -s)" = "Linux" ]; then
   python -c "import gi" 2>/dev/null \
     || echo "hint: AT-SPI (real desktop) needs PyGObject ->  sudo apt install python3-gi gir1.2-atspi-2.0"
 fi
+if [ "$(uname -s)" = "Darwin" ]; then
+  python -c "import tkinter" 2>/dev/null \
+    || echo "hint: overlay UI needs Tk ->  use python.org Python, or: brew install python-tk"
+  echo "hint: macOS needs Screen Recording + Accessibility for the app you launch mickey from."
+  echo "      Run: python -m mickey doctor --setup-permissions"
+fi
 
 # 5. Local config: use the simulated desktop by default (no real clicks)
 mkdir -p "${MICKEY_HOME:-$HOME/.mickey}"
 cat > .env.example <<'ENV'
 # source this file (or export these) before running mickey
-export MICKEY_PLATFORM=fake        # fake = simulated desktop; unset for real Windows/Linux
+export MICKEY_PLATFORM=fake        # fake = simulated desktop; unset for real Windows/Linux/macOS
 # export MICKEY_HOME=$HOME/.mickey # data dir
 # export MICKEY_LLM_BASE_URL=http://localhost:8080/v1   # any OpenAI-compatible endpoint
 # export MICKEY_LLM_MODEL=your-model

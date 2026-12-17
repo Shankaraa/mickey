@@ -27,6 +27,10 @@ Set a model key (any OpenAI-compatible endpoint works; DeepSeek is the default):
 export DEEPSEEK_API_KEY=your_key_here      # Windows PowerShell: $env:DEEPSEEK_API_KEY = "your_key_here"
 ```
 
+On macOS, grant Screen Recording and Accessibility to the app you launch Mickey from, then restart it.
+`mickey doctor --setup-permissions` asks macOS and opens the right panes; [`docs/MACOS.md`](docs/MACOS.md) has the
+details.
+
 Run the tests on the simulated desktop. They need no display, no key and no network:
 
 ```
