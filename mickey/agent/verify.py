@@ -149,7 +149,16 @@ def _text_appeared(text: str, before: Observation, after: Observation) -> bool:
     if not want:
         return False
     b, a = _visible_text(before), _visible_text(after)
-    return a.count(want) > b.count(want)
+    if a.count(want) > b.count(want):
+        return True
+    # OCR often splits or truncates a line ("Hi from" + "ickey"); accept a clear new prefix of what was typed.
+    for n in (12, 8, 6):
+        if n >= len(want):
+            continue
+        prefix = want[:n].rstrip()
+        if len(prefix) >= 4 and a.count(prefix) > b.count(prefix):
+            return True
+    return False
 
 
 def _new_container(before: Observation, after: Observation) -> bool:

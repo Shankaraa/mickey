@@ -267,7 +267,10 @@ class Gate:
                 tags.append("untrusted_text")
 
         if ctx.approved_targets and el is not None and label and action.source == "llm":
-            if not in_plan(label, ctx.approved_targets):
+            allowed = set(ctx.approved_targets)
+            if ctx.task or ctx.user_text:
+                allowed |= plan_terms([ctx.task or "", ctx.user_text or ""], (), ())
+            if not in_plan(label, allowed) and not _entry_field_action(action, el):
                 reasons.append("this step wasn't in the plan you approved")
                 tags.append("plan_drift")
 
@@ -278,6 +281,21 @@ class Gate:
         if reasons:
             return Verdict(CONFIRM, "Check this: " + "; ".join(reasons) + ".", tags)
         return Verdict(ALLOW, "", tags)
+
+
+def _entry_field_action(action: Action, el: Element) -> bool:
+    """Focusing or typing into a text/search field is an auxiliary step (other gates check what is typed), so
+    it shouldn't be flagged as plan drift just because the plan didn't name the field."""
+    role = (el.role or "").lower()
+    if action.type == "type":
+        return role in ("edit", "document", "combobox", "text")
+    if action.type in ("click", "double_click"):
+        if role in ("edit", "document", "combobox"):
+            return True
+        if role == "text":
+            name = (el.name or "").lower()
+            return any(k in name for k in ("search", "field", "input", "compose", "message"))
+    return False
 
 
 def _is_window_close_button(el: Element, window) -> bool:

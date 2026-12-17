@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import threading
 import itertools
+import re
 import time
 from collections import Counter, deque
 from dataclasses import dataclass, field
@@ -585,9 +586,17 @@ class Agent:
             return None
         loc = make_locator(el, before.elements, before.window.rect)
         got, _score = relocate(loc, fresh.elements, fresh.window.rect)
-        if got is None or got.role != el.role or normalize_name(got.name) != normalize_name(el.name):
+        if got is None or got.role != el.role:
             return None
-        return got
+        na, nb = normalize_name(got.name), normalize_name(el.name)
+        if na == nb:
+            return got
+        # OCR labels wobble while a card is open ("Search" -> "Q Search", "Hi from" -> "Hi from Mickey")
+        ca = re.sub(r"[^a-z0-9]", "", na)
+        cb = re.sub(r"[^a-z0-9]", "", nb)
+        if len(ca) >= 4 and len(cb) >= 4 and (ca.startswith(cb) or cb.startswith(ca)):
+            return got
+        return None
 
     def _recheck(self, a: Action, obs: Observation, verdict, ctx: GateContext, win, strict: bool = False):
         """After a confirmation (up to two minutes), the screen may have changed. Look again, find the target again
