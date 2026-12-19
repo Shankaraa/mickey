@@ -204,6 +204,10 @@ class App:
         self.speaker = None
         if speak.wanted(self.cfg.ui):
             self.speaker = speak.Speaker()
+        self.companion = None
+        self._voice_ready: Optional[tuple] = None       # (session, transcriber) once the speech model is loaded
+        if self.cfg.voice.listen_while_working:
+            self._start_voice_setup()
         self.kill.on_trip(lambda reason: self.ui.post("state", {"state": "stopped", "text": f"Stopped. {reason}"}))
 
     # ------------------------------------------------------------------------------------------------ shells
@@ -400,9 +404,75 @@ class App:
             self._worker = threading.Thread(target=self._run_task, args=(task,), daemon=True, name="agent")
             self._worker.start()
 
+    # ------------------------------------------------------------------------------------------------ voice while working
+    def _start_voice_setup(self) -> None:
+        """Loads the speech model in the background (it can take seconds) so the first task is not delayed. If voice is not
+        installed, says so once and carries on without it."""
+        from .voice_live import Companion, WakeProfile, make_hear
+
+        def setup() -> None:
+            try:
+                from .voice import ApiTranscriber, FasterWhisperTranscriber, Speaker, VoiceSession, hear_fast
+                v = self.cfg.voice
+                if v.stt == "local":
+                    tr = FasterWhisperTranscriber(v.stt_model)
+                    tr.warm_up()
+                else:
+                    tr = ApiTranscriber.from_spec(v.stt)
+                comp = Companion(self.agent, on_event=self._on_voice_event)
+                speaker = Speaker() if v.speak else None
+                fast = not isinstance(tr, ApiTranscriber)
+                profile = WakeProfile.load()
+                sess = comp.wire(VoiceSession, tr, on_command=comp.enqueue, require_wake=v.require_wake_word,
+                                 wake=profile, busy_fn=lambda: self.agent.running,
+                                 speaker=speaker if speaker is not None and speaker.available else None,
+                                 hear=make_hear(tr, profile, lambda: self.agent.running) if fast else None)
+                self.companion, self._voice_ready = comp, (sess, tr)
+                self.ui.post("toast", {"text": "Voice is on while I work", "meta": 'Say "Mickey, ..." to add or change something, "stop" to stop.'})
+            except Exception as e:  # noqa: BLE001 -- voice is optional: say why once, never block the app
+                log.warning("voice while working is not available: %s", e)
+                self.ui.post("toast", {"text": "Voice isn't available", "meta": str(e)[:120]})
+        threading.Thread(target=setup, daemon=True, name="voice-setup").start()
+
+    def set_voice(self, on: bool) -> None:
+        """Turns the microphone-while-working feature on or off right now (the saved setting is the CLI's job)."""
+        self.cfg.voice.listen_while_working = on
+        if on and self.companion is None:
+            self._start_voice_setup()
+        elif not on:
+            self.companion, self._voice_ready = None, None
+            self.ui.post("toast", {"text": "Voice while working is off", "meta": "The microphone stays closed."})
+
+    def _on_voice_event(self, kind: str, text: str) -> None:
+        # mic_on / mic_off are how the UI shows that the microphone is open: always visible, never silent
+        self.ui.post("error" if kind == "error" else "toast",
+                     {"text": text[:160], "meta": "microphone" if kind.startswith("mic_") else "voice"})
+        if kind.startswith("mic_"):
+            self.ui.post("mic", {"open": kind == "mic_on"})
+
+    def _voice_task(self, nxt) -> Optional[Task]:
+        """Turns a queued spoken task into a Task, with the screen context from when it was said."""
+        ctx = dict(nxt.context)
+        win = ctx.get("window")
+        mode, why = request_mode(nxt.text, win, self.cfg)
+        if mode is None:
+            self.ui.post("error", {"text": why})
+            return None
+        return Task(text=nxt.text, mode=mode, context=ctx, auto_approve=bool(self.cfg.safety.auto_run_safe_plans))
+
     def _run_task(self, task: Task) -> None:
+        comp = self.companion
+        if comp is not None and self._voice_ready is not None:
+            comp.listen_while_working(self._voice_ready[0])        # the microphone opens now and closes when everything is done
+        while task is not None:
+            task = self._run_one(task)
+
+    def _run_one(self, task: Task) -> Optional[Task]:
+        """Runs one task; returns the next spoken one, if the user queued any."""
         self._active_window = task.context.get("window") or self.p.foreground_window()
         busy = False
+        r = None
+        nxt: Optional[Task] = None
         try:
             r = self.agent.run(task)
             busy = isinstance(r, dict) and r.get("summary") == "busy"
@@ -410,11 +480,19 @@ class App:
             log.exception("task crashed")
             self.ui.post("error", {"text": f"Something went wrong: {e}"})
         finally:
-            if not busy:      # another run owns the agent (and this state): leave it alone
-                self._context = {}
-                self._active_window = None
-                self.state = "idle"   # whatever happened, the hotkey must open the bar again
-                self.ui.post("idle", {})
+            if self.companion is not None and not busy:
+                queued = self.companion.after_task(r)
+                nxt = self._voice_task(queued) if queued is not None else None
+                if queued is not None and nxt is None:
+                    self.companion.queue.clear()
+        if nxt is not None:
+            return nxt
+        if not busy:          # another run owns the agent (and this state): leave it alone
+            self._context = {}
+            self._active_window = None
+            self.state = "idle"   # whatever happened, the hotkey must open the bar again
+            self.ui.post("idle", {})
+        return None
 
     def stop(self) -> None:
         self.kill.trip("You pressed Stop.")
@@ -598,6 +676,8 @@ class App:
             fn = getattr(self.p, "release_all", None)
             if callable(fn):
                 fn()
+        elif op == "voice":
+            self.set_voice(bool(msg.get("on")))
         elif op == "forget":
             return self.forget_app(str(msg.get("app", "")), bool(msg.get("keep_recordings")))
         else:

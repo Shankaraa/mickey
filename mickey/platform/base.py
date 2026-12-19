@@ -225,6 +225,10 @@ class Platform(ABC):
             return
         sx, sy = self.cursor_pos()
         dist = math.hypot(x - sx, y - sy)
+        if dist < 2:                     # already there: gliding nowhere would still take the whole duration
+            if guard:
+                guard()
+            return
         steps = max(2, min(60, int(dist / 12)))
         # a slight arc makes the motion readable and natural-looking (Fitts-style ease-in-out)
         mx, my = (sx + x) / 2, (sy + y) / 2

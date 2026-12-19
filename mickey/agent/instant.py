@@ -1,0 +1,258 @@
+"""Instant commands: a small English grammar matched before anything else, with no model and no screen read.
+
+    scroll up|down [N | a bit | a lot]     -> scroll N notches (default 3) in the window
+    page up | page down | scroll down a page, two pages
+                                           -> press pageup / pagedown (that many times, at most 10)
+    again | a little more | more           -> within 15 s of a scroll: the same scroll (a little more: half)
+    next tab | previous tab                -> press ctrl+tab | ctrl+shift+tab
+    zoom in | zoom out                     -> press ctrl+= | ctrl+-
+    find | go back | go forward | reload | new tab
+                                           -> press ctrl+f | alt+left | alt+right | ctrl+r | ctrl+t   (browsers only)
+    undo                                   -> press ctrl+z
+    press <key chord>                      -> press that chord
+
+A match runs through the same safety gate as everything else (it must say ALLOW, otherwise the normal path takes over
+and asks), the same kill switch, and the same audit log. Nothing here ever clicks or types text. Anything that only
+*looks* like one of these ("scroll down to the invoices", "press the save button") does not match, and goes to the
+normal path as before. A phrase only matches if the whole sentence does.
+
+What it does not do: check the result. A scroll or a key press has no small place on screen to compare, so it says
+"done", not "verified". If you want every step checked, set MICKEY_INSTANT=0.
+
+Why it is fast: the normal path reads the whole screen (about 0.6 s on a real app) and may ask a model (seconds) before
+the first key goes down. These tasks need neither.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import time
+from typing import Optional
+
+from ..core.log import get_logger
+from ..core.types import Action, Observation
+from .killswitch import Stopped
+from .safety import ALLOW, BROWSER_APPS, RISKY_KEYS, GateContext
+
+log = get_logger("instant")
+
+REPEAT_WINDOW_S = 15.0
+DEFAULT_NOTCHES = 3
+MAX_NOTCHES = 30
+MAX_PAGES = 10
+KEY_GAP_S = 0.04                 # between repeated key presses, so the app sees each one
+
+
+def enabled() -> bool:
+    return (os.environ.get("MICKEY_INSTANT") or "1").strip().lower() not in ("0", "false", "no", "off")
+
+
+_POLITE = re.compile(r"^(?:please\s+|hey\s+mickey[,\s]+|mickey[,\s]+|can you\s+|could you\s+)+", re.I)
+_PLEASE_SUFFIX = re.compile(r"\s+please[.!]*$", re.I)
+_END = re.compile(r"[.!]+$")
+
+_NUM = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+        "ten": 10}
+_NUMBER = r"(?:\d{1,3}|" + "|".join(k for k in _NUM if k != "a") + ")"
+
+_SCROLL = re.compile(
+    r"^scroll\s+(up|down)(?:\s+(?:by\s+)?(?:(" + _NUMBER + r")(?:\s+(?:times|notches|steps|lines|clicks))?"
+    r"|(a\s+(?:little\s+)?bit|a\s+little|a\s+lot|more)))?$", re.I)
+_PAGES = re.compile(
+    r"^(?:(?:scroll|go|move)\s+(up|down)\s+(?:by\s+)?(a|one|two|three|four|five|\d{1,2})\s+(?:full\s+)?(?:page|screen)s?"
+    r"|page\s+(up|down))$", re.I)
+_AGAIN = re.compile(r"^(again|once more|one more time|more|a little more|a bit more|a little again)$", re.I)
+_TAB = re.compile(r"^(?:(?:go|switch)\s+to\s+)?(?:the\s+)?(next|previous|prev)\s+tab$", re.I)
+_ZOOM = re.compile(r"^zoom\s+(in|out)$", re.I)
+_UNDO = re.compile(r"^undo(?:\s+that)?$", re.I)
+_PRESS = re.compile(r"^press\s+([A-Za-z0-9+\-= ]{1,30})$", re.I)
+_BROWSER_PHRASES = (
+    (re.compile(r"^(?:find|find\s+(?:on|in)\s+(?:this\s+|the\s+)?page|(?:open|show)\s+(?:the\s+)?find(?:\s+bar)?)$", re.I),
+     "ctrl+f", "Open the find bar"),
+    (re.compile(r"^(?:go\s+back|back|navigate\s+back)$", re.I), "alt+left", "Go back"),
+    (re.compile(r"^(?:go\s+forward|forward|navigate\s+forward)$", re.I), "alt+right", "Go forward"),
+    (re.compile(r"^(?:reload|refresh|reload\s+(?:the\s+|this\s+)?page|refresh\s+(?:the\s+|this\s+)?page)$", re.I),
+     "ctrl+r", "Reload the page"),
+    (re.compile(r"^(?:new\s+tab|open\s+a\s+new\s+tab)$", re.I), "ctrl+t", "Open a new tab"),
+)
+
+
+def _count(word: str) -> int:
+    word = word.lower()
+    return int(word) if word.isdigit() else _NUM.get(word, 1)
+
+
+def clean(text: str) -> str:
+    t = " ".join((text or "").strip().split())
+    t = _POLITE.sub("", t)
+    t = _PLEASE_SUFFIX.sub("", t)
+    return _END.sub("", t).strip()
+
+
+class Parsed:
+    """What a phrase means: a list of (kind, payload) steps and a short caption, plus the scroll it repeats."""
+
+    def __init__(self, steps: list, caption: str, scroll: Optional[int] = None):
+        self.steps = steps            # [("scroll", dy)] or [("key", "ctrl+t"), ...]
+        self.caption = caption
+        self.scroll = scroll          # the signed notches, to remember for "again"
+
+
+def parse(text: str, is_browser: bool = False, last_scroll: Optional[int] = None) -> Optional[Parsed]:
+    """The instant meaning of `text`, or None when it is anything else (so the normal path handles it)."""
+    if len(text or "") > 200:
+        return None              # cleaning a very long string is slow, and no command is this long
+    t = clean(text)
+    if not t or len(t) > 60:
+        return None
+    m = _SCROLL.match(t)
+    if m:
+        up = m.group(1).lower() == "up"
+        if m.group(2):
+            n = _count(m.group(2))
+        else:
+            word = (m.group(3) or "").lower()
+            n = 10 if "lot" in word else 1 if word else DEFAULT_NOTCHES
+        n = max(1, min(MAX_NOTCHES, n))
+        dy = n if up else -n
+        return Parsed([("scroll", dy)], f"Scroll {'up' if up else 'down'}", scroll=dy)
+    m = _PAGES.match(t)
+    if m:
+        up = (m.group(1) or m.group(3)).lower() == "up"
+        n = 1 if m.group(3) else max(1, min(MAX_PAGES, _count(m.group(2))))
+        key = "pageup" if up else "pagedown"
+        return Parsed([("key", key)] * n, f"Page {'up' if up else 'down'}" + (f" x {n}" if n > 1 else ""))
+    m = _AGAIN.match(t)
+    if m:
+        if last_scroll is None:
+            return None
+        half = "little" in t.lower() or "bit" in t.lower()
+        dy = last_scroll if not half else (last_scroll // 2 or (1 if last_scroll > 0 else -1))
+        return Parsed([("scroll", dy)], f"Scroll {'up' if dy > 0 else 'down'} again", scroll=last_scroll)
+    m = _TAB.match(t)
+    if m:
+        nxt = m.group(1).lower() == "next"
+        return Parsed([("key", "ctrl+tab" if nxt else "ctrl+shift+tab")], "Next tab" if nxt else "Previous tab")
+    m = _ZOOM.match(t)
+    if m:
+        zin = m.group(1).lower() == "in"
+        return Parsed([("key", "ctrl+=" if zin else "ctrl+-")], "Zoom in" if zin else "Zoom out")
+    if _UNDO.match(t):
+        return Parsed([("key", "ctrl+z")], "Undo")
+    if is_browser:
+        for rx, combo, caption in _BROWSER_PHRASES:
+            if rx.match(t):
+                return Parsed([("key", combo)], caption)
+    m = _PRESS.match(t)
+    if m:
+        from ..platform.base import parse_combo
+        raw = m.group(1).strip()
+        try:
+            parts = parse_combo(raw)
+        except ValueError:
+            return None
+        if len(parts) > 4 or any(len(p) > 12 for p in parts):
+            return None
+        # "press the save button" must not become a key press: every part has to be a modifier or a real key name
+        if not all(_is_keyname(p) for p in parts):
+            return None
+        return Parsed([("key", "+".join(parts))], f"Press {raw}")
+    return None
+
+
+_NAMED_KEYS = {"enter", "esc", "tab", "space", "backspace", "delete", "insert", "home", "end", "pageup", "pagedown",
+               "up", "down", "left", "right", "ctrl", "alt", "shift", "super", "minus", "plus", "equal", "=", "-", "+"}
+
+
+def _is_keyname(p: str) -> bool:
+    return p in _NAMED_KEYS or (len(p) == 1 and p.isalnum()) or bool(re.fullmatch(r"f([1-9]|1[0-2])", p))
+
+
+def _may_answer_dialog(combo: str) -> bool:
+    """Keys that can answer or confirm a dialog nobody has looked at: Delete and friends, Alt+letter (menu and button
+    mnemonics), a bare letter or digit (dialog accelerators), and Enter/Space with any modifier. Plain Enter and Space
+    are left to the gate, which knows whether the app is familiar and whether the title shows a dialog."""
+    from ..platform.base import parse_combo
+    try:
+        parts = parse_combo(combo)
+    except ValueError:
+        return True
+    mods, key = parts[:-1], parts[-1]
+    if combo in RISKY_KEYS and combo not in ("enter", "space"):
+        return True
+    if key in ("enter", "return", "space", "kp_enter", "numpad_enter") and mods:
+        return True
+    if "alt" in mods and len(key) == 1:
+        return True
+    return not mods and len(key) == 1
+
+
+def try_instant(agent, task, win, t_start: float) -> Optional[dict]:
+    """Returns the finished result when the phrase was an instant command (and it ran), or None to hand back to the
+    normal path. Nothing is acted on before every step has passed the safety gate."""
+    if task.mode != "act" or task.replay_episode is not None:
+        return None
+    last = getattr(agent, "_instant_last", None)
+    last_scroll = last[1] if last and time.monotonic() - last[0] <= REPEAT_WINDOW_S else None
+    is_browser = bool(BROWSER_APPS.search(win.app or ""))
+    if len(task.text or "") > 200:
+        return None                                        # no spoken command is this long; don't spend time cleaning it
+    parsed = parse(task.text, is_browser=is_browser, last_scroll=last_scroll)
+    if parsed is None:
+        return None
+    if any(k == "key" and _may_answer_dialog(p) for k, p in parsed.steps):
+        agent.instant_stats["gate"] += 1
+        return None                                        # Enter, Delete, Space... may answer a dialog this path can't see
+    t0 = time.perf_counter()
+    stats = agent.instant_stats
+    fg = agent.p.foreground_window()
+    if fg is None or fg.handle != win.handle:
+        return None
+    cx, cy = agent.p.cursor_pos()
+    obs = Observation(window=win, elements=[], cursor=(cx, cy))
+    app = win.key()
+    ctx = GateContext(task=task.text, user_text=task.text, app_known=agent.store.known_app(app))
+    actions: list[Action] = []
+    for kind, payload in parsed.steps:
+        if kind == "scroll":
+            pt = (cx, cy) if win.rect.contains(cx, cy) else None
+            actions.append(Action("scroll", point=pt, dy=payload, reason=parsed.caption, source="instant", confidence=1.0))
+        else:
+            actions.append(Action("key", text=payload, reason=parsed.caption, source="instant", confidence=1.0))
+    unique = {(a.type, a.text, a.dy): a for a in actions}.values()      # a repeated key is checked once
+    if any(agent.gate.check(a, obs, ctx).decision != ALLOW for a in unique):
+        stats["gate"] += 1
+        return None                                        # anything but a plain "allow": the careful path asks
+
+    episode = agent.store.begin_episode(app, task.text, source="agent")
+    agent._open_episode = episode
+    try:
+        agent.kill.arm()
+        agent._stop_if_tripped()
+        agent.audit.write("decide", task=task.text, app=app, step=0, action=actions[0].to_dict(), desc=parsed.caption,
+                          source="instant", confidence=1.0, gate=ALLOW, count=len(actions),
+                          check_ms=round((time.perf_counter() - t0) * 1000, 2))
+        agent.emit("step", {"index": 0, "desc": parsed.caption, "source": "instant",
+                            "ms": round((time.perf_counter() - t0) * 1000), "target_rect": None, "confidence": 1.0})
+        for i, a in enumerate(actions):
+            agent._stop_if_tripped()
+            agent._execute(a, obs)
+            if i + 1 < len(actions):
+                time.sleep(KEY_GAP_S)
+        agent.observer.invalidate(win)
+        if parsed.scroll is not None:
+            agent._instant_last = (time.monotonic(), parsed.scroll)
+        ms = round((time.perf_counter() - t0) * 1000, 1)
+        agent.audit.write("result", step=0, ok=True, how="instant (not verified)", path="instant")
+        agent.emit("result", {"ok": True, "desc": parsed.caption, "how": "instant"})
+        stats["ran"] += 1
+        return agent._finish(episode, True, f"Done: {parsed.caption.lower()}. (instant, {ms:g} ms)", len(actions), t_start)
+    except Stopped as s:
+        summary = f"Stopped. {s.reason}"
+        agent.emit("state", {"state": "stopped", "text": summary})
+        return agent._finish(episode, None, summary, 0, t_start)
+    except Exception as e:  # noqa: BLE001
+        log.exception("instant command failed")
+        agent.emit("error", {"text": f"Something went wrong: {e}"})
+        return agent._finish(episode, False, f"Something went wrong ({e}). Please check the screen.", 0, t_start)

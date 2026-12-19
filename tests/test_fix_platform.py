@@ -226,8 +226,10 @@ class TestMcpGateContext(unittest.TestCase):
         s._call("act", {"type": "type", "target": _eid(s, "Document"), "text": "ls"})
         s._call("act", {"type": "key", "text": "enter"})
         self.assertIsNone(ctxs[0].last_action)
-        self.assertEqual(ctxs[1].last_action.type, "type")
-        self.assertEqual(ctxs[1].last_action.text, "ls")
+        # typing into a field that isn't focused is gated twice now (the click that focuses it, then the typing),
+        # so the key press is the last check, not the second
+        self.assertEqual(ctxs[-1].last_action.type, "type")
+        self.assertEqual(ctxs[-1].last_action.text, "ls")
 
 
 # =====================================================================================================================

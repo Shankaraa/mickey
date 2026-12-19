@@ -22,6 +22,19 @@ def data_dir() -> Path:
     return d
 
 
+class _RedactFilter(logging.Filter):
+    """Secrets (API keys, tokens, card numbers, passwords) never reach the log file, whatever was being logged."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            from ..agent.safety import redact
+            record.msg = redact(record.getMessage())
+            record.args = ()
+        except Exception:  # noqa: BLE001 -- logging must never fail the program
+            pass
+        return True
+
+
 def setup_logging(level: str = "INFO", to_file: bool = True) -> None:
     global _CONFIGURED
     if _CONFIGURED:
@@ -33,10 +46,13 @@ def setup_logging(level: str = "INFO", to_file: bool = True) -> None:
     sh.setFormatter(fmt)
     sh.setLevel(logging.WARNING)
     root.addHandler(sh)
+    sh.addFilter(_RedactFilter())
     if to_file:
         try:
-            fh = logging.FileHandler(data_dir() / "mickey.log", encoding="utf-8")
+            from logging.handlers import RotatingFileHandler
+            fh = RotatingFileHandler(data_dir() / "mickey.log", maxBytes=1_000_000, backupCount=2, encoding="utf-8")
             fh.setFormatter(fmt)
+            fh.addFilter(_RedactFilter())
             root.addHandler(fh)
         except OSError as e:
             root.warning("file logging disabled: %s", e)

@@ -20,7 +20,7 @@ from ..core.llm import LLMClient, LLMError, image_part
 from ..core.log import get_logger
 from ..core.types import ACTION_TYPES, Action, Observation
 from ..perception import som
-from .safety import redact
+from .safety import is_secret_field, redact
 
 log = get_logger("planner")
 
@@ -99,6 +99,58 @@ TITLE_MAX = 120
 _CTRL = re.compile(r"[\x00-\x1f\x7f\u2028\u2029]+")
 
 
+def multi_enabled() -> bool:
+    """Several actions per model call is opt-in (MICKEY_MULTI=1) until it has been measured on real apps."""
+    import os
+    return os.environ.get("MICKEY_MULTI", "0") == "1"
+
+
+FOLLOW_TYPES = ("click", "double_click", "right_click", "type", "key", "scroll", "wait")
+MAX_FOLLOW = 3
+
+THEN_PROP = {
+    "type": "array", "maxItems": MAX_FOLLOW,
+    "description": "Optional. Up to 3 more actions to do right after this one, only when you are sure they will still "
+                   "be right: they must use element ids visible in <screen> now, and the first action must not "
+                   "change the screen (no new page, dialog or menu). Leave it out otherwise.",
+    "items": {"type": "object", "properties": {
+        "type": {"type": "string", "enum": list(FOLLOW_TYPES)},
+        "target": {"type": "string"}, "text": {"type": "string"}, "dy": {"type": "integer"},
+        "ms": {"type": "integer"}, "reason": {"type": "string"}}, "required": ["type"]},
+}
+
+
+def act_tool(multi: bool) -> dict:
+    if not multi:
+        return ACT_TOOL
+    import copy
+    t = copy.deepcopy(ACT_TOOL)
+    t["function"]["parameters"]["properties"]["then"] = THEN_PROP
+    return t
+
+
+def parse_followups(d: dict, obs: Observation) -> list[tuple[Action, Optional[tuple]]]:
+    """The extra actions a reply asked for, each checked against the screen it was planned on. Stops at the first
+    one that is invalid or of a kind that must be decided fresh (ask, done, drag, program, typing with no target).
+    Each comes with the (role, name) of its target, so it can be re-matched on the screen that exists by then."""
+    raw = d.get("then") if isinstance(d, dict) else None
+    out: list[tuple[Action, Optional[tuple]]] = []
+    if not isinstance(raw, list):
+        return out
+    for item in raw[:MAX_FOLLOW]:
+        if not isinstance(item, dict) or str(item.get("type", "")).lower() not in FOLLOW_TYPES:
+            break
+        if item.get("type") in ("click", "double_click", "right_click", "type") and not item.get("target"):
+            break
+        try:
+            a = validate(item, obs, source="llm")
+        except (ValueError, TypeError):
+            break
+        el = obs.by_id(a.target) if a.target else None
+        out.append((a, (el.role, el.name) if el is not None else None))
+    return out
+
+
 def esc(text: str, limit: int = 0) -> str:
     """Screen text as inert data inside <screen>: no tags, no quote that ends an attribute or a name, no line break
     that starts a fake element row (review #4). Applied after redaction and before truncation."""
@@ -116,7 +168,8 @@ def screen_text(obs: Observation, limit: int = 160) -> str:
         if w and w.width and w.height:
             cx, cy = e.center
             pos = f" @{int(100 * (cx - w.left) / w.width)}%,{int(100 * (cy - w.top) / w.height)}%"
-        val = f' value="{esc(redact(e.value), 40)}"' if e.value and e.value != e.name else ""
+        val = (' value="[hidden]"' if is_secret_field(e.name, getattr(e, 'extra', None)) else f' value="{esc(redact(e.value), 40)}"') \
+            if e.value and e.value != e.name else ""
         dis = " disabled" if not e.enabled else ""
         foc = " focused" if e.focused else ""
         rows.append(f'{e.id} {esc(e.role, 20)} "{esc(redact(e.name), 70)}"{val}{pos}{dis}{foc}')
@@ -139,7 +192,7 @@ ACT_TOOL = {
                 "target": {"type": "string", "description": "element id from <screen>, like e12"},
                 "to_target": {"type": "string", "description": "drag destination element id"},
                 "text": {"type": "string", "description": "text to type, key combo, question, or the final message"},
-                "dy": {"type": "integer", "description": "scroll amount; negative scrolls up"},
+                "dy": {"type": "integer", "description": "scroll amount in notches; positive scrolls up, negative scrolls down"},
                 "ms": {"type": "integer", "description": "milliseconds to wait"},
                 "reason": {"type": "string", "description": "a few words on why"},
                 "program": {"type": "object", "description": "a checked program ({\"steps\": [...]}), only with type=program"},
@@ -158,6 +211,8 @@ class Planner:
         self.fast = fast        # a small/local model for easy steps (short screens, no failures yet)
         self.tool_calling = tool_calling      # auto | on | off
         self._no_tools: set[int] = set()      # clients (by id) whose server turned out not to support function calling
+        self.multi = multi_enabled()
+        self.followups: list[tuple[Action, Optional[tuple]]] = []   # extra actions from the last reply (see parse_followups)
 
     def _act_by_tool(self, client, msgs: list[dict]) -> Optional[dict]:
         """The model's next action as a native function call, or None to use the JSON-reply path instead."""
@@ -165,7 +220,7 @@ class Planner:
         if self.tool_calling == "off" or not hasattr(client, "chat_tools") or id(client) in self._no_tools:
             return None
         try:
-            calls = client.chat_tools(msgs, [ACT_TOOL], force="act" if self.tool_calling == "on" else None)
+            calls = client.chat_tools(msgs, [act_tool(self.multi)], force="act" if self.tool_calling == "on" else None)
         except ToolsUnsupported as e:
             self._no_tools.add(id(client))
             log.info("function calling isn't supported here, using JSON replies: %s", str(e)[:120])
@@ -181,6 +236,15 @@ class Planner:
     @property
     def available(self) -> bool:
         return self.llm.available
+
+    def warm(self) -> None:
+        """Start opening the model connections in the background (no effect for a client that can't)."""
+        for c in (self.llm, self.fast, self.vision):
+            try:
+                if c is not None and hasattr(c, "warm") and c.available:
+                    c.warm()
+            except Exception:  # noqa: BLE001 - warming is only ever a head start
+                pass
 
     def preview(self, task: str, obs: Observation, context: str = "") -> Plan:
         msgs = [{"role": "system", "content": PLAN_SYSTEM},
@@ -198,9 +262,13 @@ class Planner:
 
     def next_action(self, task: str, obs: Observation, history: list[dict], context: str = "",
                     use_vision: bool = False) -> Action:
+        self.followups = []
         hist = "\n".join(f"{i + 1}. {h['desc']} -> {'ok' if h['ok'] else 'FAILED: ' + h.get('detail', '')}"
                           for i, h in enumerate(history[-10:])) or "(none yet)"
         user = f"TASK: {redact(task)}\n{redact(context)}\nHISTORY:\n{redact(hist)}\n{screen_text(obs)}"
+        if self.multi:
+            user += ('\nOptional: add "then": [up to 3 more actions, same fields] only if each is certain to still be '
+                    'right and uses ids visible above and the first action will not change the screen.')
         client = self.llm
         # Speed (Phase E): easy steps go to the fast model when one is configured. "Easy" = a short screen, no
         # failure in the last step, and no vision needed. Its answer passes the same strict validation; if it's
@@ -222,7 +290,10 @@ class Planner:
                 d = self._act_by_tool(client, msgs) if attempt == 0 else None
                 if d is None:
                     d = client.chat_json(msgs, max_tokens=1800)
-                return validate(d, obs, source="llm")
+                act = validate(d, obs, source="llm")
+                if self.multi and act.type in FOLLOW_TYPES:
+                    self.followups = parse_followups(d, obs)
+                return act
             except (LLMError, ValueError) as e:
                 last_err = str(e)
                 log.warning("planner attempt %d rejected: %s", attempt + 1, e)

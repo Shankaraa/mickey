@@ -41,8 +41,27 @@ DESTRUCTIVE = [
 _DESTRUCTIVE_RE = re.compile("|".join(re.escape(w) for w in sorted(DESTRUCTIVE, key=len, reverse=True)), re.I)
 DIALOG_HINTS = re.compile(r"are you sure|confirm|warning|permanently|cannot be undone|can't be undone|"
                           r"irreversible|delete|overwrite|replace|unsaved|discard", re.I)
+# Buttons that answer a dialog. A fast path never sees the dialog text, so it never presses these on its own.
+def answer_word(label: str) -> str:
+    """A button's label reduced to the word it says: full-width letters, mnemonic marks (&OK), zero-width characters,
+    a trailing (Y) or '...' and punctuation are removed, so small spelling tricks don't hide a dialog answer."""
+    import unicodedata
+    t = unicodedata.normalize("NFKC", label or "")
+    t = "".join(c for c in t if unicodedata.category(c) not in ("Cf", "Cc"))
+    t = re.sub(r"\(\s*&?\w\s*\)\s*$", "", t).replace("&", "").replace("_", "")
+    return t.strip().lower().rstrip(".!…>").strip()
+
+
+DIALOG_ANSWERS = ("ok", "okay", "yes", "sure", "continue", "proceed", "apply", "accept", "agree", "allow", "next",
+                  "finish", "confirm", "submit", "install", "run", "got it", "yes, i'm sure", "y", "n", "no", "retry",
+                  "ignore", "abort", "replace", "keep", "keep both", "close", "allow once", "allow always", "always allow",
+                  "proceed anyway", "continue anyway", "run anyway", "enable", "trust", "grant", "grant access", "i agree",
+                  "accept all", "accept cookies", "understood", "install now", "update now", "apply now", "apply changes",
+                  "agree and continue", "ok, got it", "save changes", "don't save",
+                  "ja", "oui", "si", "sí", "sim", "да", "はい", "确定", "確認", "예", "ठीक है", "हाँ", "சரி")
 RISKY_KEYS = {"enter", "delete", "shift+delete", "alt+f4", "ctrl+w", "ctrl+enter", "ctrl+shift+delete",
-              "ctrl+d", "ctrl+shift+w", "ctrl+q", "space", "y"}
+              "ctrl+d", "ctrl+shift+w", "ctrl+q", "space", "y", "ctrl+m", "ctrl+j", "kp_enter", "numpad_enter",
+              "keypad_enter", "numpadenter", "return"}
 DENY_KEYS = {"super+r", "super+x", "super+l", "ctrl+alt+t", "ctrl+shift+esc", "alt+sysrq"}
 COMMAND_APPS = re.compile(r"(cmd\.exe|powershell|pwsh|windowsterminal|wt\.exe|conhost|bash|zsh|fish|"
                           r"gnome-terminal|konsole|xterm|alacritty|kitty|tilix|terminator|wezterm|putty|mobaxterm|"
@@ -120,6 +139,22 @@ def _entropy(s: str) -> float:
     for ch in s:
         counts[ch] = counts.get(ch, 0) + 1
     return -sum(c / len(s) * math.log2(c / len(s)) for c in counts.values())
+
+
+_SECRET_FIELD = re.compile(
+    r"pass(word|code|phrase|wort)?\b|\bpin\b|cvv|cvc|\botp\b|secret|security (code|answer)|"
+    r"(verification|auth(entication)?|2fa|sms|one[- ]time|recovery|backup) (code|key)|\btoken\b|api[ _-]?key|"
+    r"card (number|no)|kennwort|passwort|mot de passe|contrase|senha|parola|пароль|密码|密碼|パスワード|비밀번호|"
+    r"पासवर्ड|கடவுச்சொல்", re.I)
+
+
+def is_secret_field(name, extra=None) -> bool:
+    """A field whose name says it holds a password, PIN, CVV or one-time code, or that the platform flagged as a
+    password box: what it holds is never kept or sent. Names are matched in several languages; it is a name check,
+    so an oddly named secret field can still slip through (documented in NEXT_STEPS)."""
+    if isinstance(extra, dict) and extra.get("password"):
+        return True
+    return bool(name and _SECRET_FIELD.search(str(name)))
 
 
 def redact(text: str) -> str:
@@ -226,8 +261,7 @@ class Gate:
             if label and _DESTRUCTIVE_RE.search(label):
                 reasons.append(f"“{label[:40]}” looks irreversible")
                 tags.append("destructive_label")
-            elif dialog and el is not None and el.role in ("button", "text") and label.strip().lower() in (
-                    "ok", "yes", "continue", "proceed", "apply", "accept", "agree", "next", "finish"):
+            elif dialog and el is not None and el.role in ("button", "text") and answer_word(label) in DIALOG_ANSWERS:
                 reasons.append("it answers a confirmation dialog")
                 tags.append("dialog_answer")
             elif el is not None and not label.strip() and el.role in ("button", "icon"):

@@ -27,9 +27,25 @@ class OcrEngine:
     def read(self, image, origin=(0, 0)) -> list[Element]:
         return []
 
-    def read_line(self, image) -> tuple[str, float]:
-        """Reads one already-cropped box (recognition only, no text detection). Engines without it return ''."""
+    def read_line(self, image, fit: bool = False) -> tuple[str, float]:
+        """Reads one already-cropped box (recognition only, no text detection). Engines without it return ''.
+        `fit=True` first scales a tall crop to a height the engine reads quickly (see fit_line_height); leave it off
+        for crops that were deliberately enlarged to help tiny glyphs."""
         return "", 0.0
+
+
+LINE_H = 24          # RapidOCR reads a one-line crop in ~8 ms up to ~30 px high, and in ~300 ms from 32 px up
+                     # (measured on one laptop); at 24 px it also read a set of rendered button labels best
+
+
+def fit_line_height(image):
+    """A one-line crop at a height the line reader is quick and accurate at: anything taller than 30 px is scaled
+    down to LINE_H px (keeping its shape). Small crops are left alone."""
+    if image.height <= 30:
+        return image
+    from PIL import Image
+    w = max(8, round(image.width * LINE_H / image.height))
+    return image.convert("RGB").resize((w, LINE_H), Image.LANCZOS)
 
 
 class RapidOcr(OcrEngine):
@@ -50,12 +66,16 @@ class RapidOcr(OcrEngine):
             out.append(Element(id="", role="text", name=str(text).strip(), rect=r, source="ocr", confidence=float(score)))
         return out
 
-    def read_line(self, image):
+    def read_line(self, image, fit: bool = False):
         import numpy as np
+        if fit:
+            image = fit_line_height(image)
         res, _ = self._eng(np.asarray(image.convert("RGB")), use_det=False, use_cls=False)
         if not res:
             return "", 0.0
-        text, score = res[0]
+        first = res[0]
+        # Older versions return (text, score); newer ones return (box, text, score) even without detection.
+        text, score = (first[-2], first[-1]) if len(first) >= 3 else first
         return str(text).strip(), float(score)
 
 
@@ -147,7 +167,7 @@ def platform_or_engine(platform, engine: OcrEngine):
             def read(self, image, origin=(0, 0)):
                 return fn(image, origin)
 
-            def read_line(self, image):
-                return engine.read_line(image)
+            def read_line(self, image, fit: bool = False):
+                return engine.read_line(image, fit)
         return _P()
     return engine

@@ -15,6 +15,31 @@ from typing import Optional
 from ..core.log import data_dir, get_logger
 from .safety import redact
 
+
+def _scrub(v):
+    """Redacts every string inside a value. Typed text is never kept: only how long it was. A string that is itself
+    JSON (a program plan) is opened, scrubbed and written back."""
+    if isinstance(v, str):
+        if v[:1] in "{[":
+            try:
+                inner = json.loads(v)
+            except ValueError:
+                inner = None
+            if isinstance(inner, (dict, list)):
+                return json.dumps(_scrub(inner), ensure_ascii=False)
+        return redact(v)
+    if isinstance(v, dict):
+        out = {k: _scrub(x) for k, x in v.items()}
+        if str(v.get("type", "")).lower() == "type":
+            for key in ("text", "value"):
+                if isinstance(v.get(key), str):
+                    out[key] = f"[typed {len(v[key])} chars]"
+        return out
+    if isinstance(v, (list, tuple)):
+        return [_scrub(x) for x in v]
+    return v
+
+
 log = get_logger("audit")
 
 
@@ -38,13 +63,13 @@ class Audit:
     def write(self, kind: str, **fields) -> None:
         rec = {"ts": round(time.time(), 3), "kind": kind}
         for k, v in fields.items():
-            rec[k] = redact(v) if isinstance(v, str) else v
+            rec[k] = _scrub(v)
         path = self.dir / (time.strftime("%Y-%m-%d") + ".jsonl")
         line = json.dumps(rec, ensure_ascii=False, default=str)
         with self._lock:
             try:
                 with open(path, "a", encoding="utf-8") as f:
-                    f.write(redact(line) + "\n")
+                    f.write(line + "\n")   # fields are redacted above; redacting the finished line breaks the JSON
             except OSError as e:
                 log.error("audit write failed: %s", e)
 

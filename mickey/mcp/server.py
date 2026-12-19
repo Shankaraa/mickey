@@ -160,9 +160,13 @@ class McpServer:
             self.out.flush()
 
     def handle(self, req: dict) -> Optional[dict]:
+        if not isinstance(req, dict):   # a JSON-RPC batch, a number, null... must not take the server down
+            return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "invalid request"}}
         mid = req.get("id")
         method = req.get("method", "")
-        params = req.get("params") or {}
+        params = req.get("params")
+        if not isinstance(params, dict):
+            params = {}
         try:
             if method == "initialize":
                 result = {"protocolVersion": PROTOCOL, "capabilities": {"tools": {}},
@@ -243,6 +247,18 @@ class McpServer:
             return self._text(f"Refused: {v.reason}", True)
         if v.decision != ALLOW and not self.allow_confirm and not set(v.tags) <= {"untrusted_text"}:
             return self._text(f"Needs the human: {v.reason} Ask the user to do this step themselves.", True)
+        if a.type == "type" and a.target:
+            # Typing into an element that isn't focused clicks it first. That click is a real click, so it gets the same
+            # judgement as one: otherwise `type` on a "Delete account" button would press it.
+            tel = before.by_id(a.target)
+            if tel is not None and not tel.focused:
+                ck = Action(type="click", target=a.target, source="mcp")
+                v2 = self.gate.check(ck, before, self._ctx(before))
+                self.audit.write("mcp_act", action=ck.to_dict(), gate=v2.decision, reason=v2.reason)
+                if v2.decision == BLOCK:
+                    return self._text(f"Refused: {v2.reason}", True)
+                if v2.decision != ALLOW and not self.allow_confirm and not set(v2.tags) <= {"untrusted_text"}:
+                    return self._text(f"Needs the human: {v2.reason} Ask the user to do this step themselves.", True)
         # last check right before injecting: focus may have moved while we read the tree and ran the gate
         if not self._same_foreground(before.window):
             return self._text(WINDOW_CHANGED, True)
@@ -352,7 +368,7 @@ class McpServer:
                 continue
             try:
                 req = json.loads(line)
-            except ValueError:
+            except (ValueError, RecursionError):
                 self._send({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}})
                 continue
             resp = self.handle(req)

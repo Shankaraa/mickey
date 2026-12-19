@@ -133,6 +133,9 @@ def cmd_do(a, mode: str = "act") -> int:
     from .agent.loop import Task
     from .runtime import request_mode
     text = " ".join(a.task)
+    if not text.strip():
+        print('Tell me what to do, for example: mickey do "open save as"')
+        return 2
     _welcome()
     agent, store, platform, cfg = _shell_agent(auto_yes=a.yes)
     try:
@@ -150,20 +153,136 @@ def cmd_do(a, mode: str = "act") -> int:
         _close_agent(agent, store, platform)
 
 
-def cmd_listen(a) -> int:
-    """Experimental: speak a request. It is transcribed locally, shown to you, and only runs after you confirm."""
-    from .voice import FasterWhisperTranscriber, VoiceUnavailable, listen_once
-    try:
+def _make_transcriber(a):
+    """The speech-to-text engine: local faster-whisper by default, or `--stt openai|groq|<server address>`."""
+    from .voice import ApiTranscriber, FasterWhisperTranscriber
+    spec = getattr(a, "stt", None) or "local"
+    if spec == "local":
         print("Loading the speech model (the first time it downloads about 75 MB, then it is instant)…")
         tr = FasterWhisperTranscriber(a.model)
-        print(f"Listening for {a.seconds:g} seconds… say what you want done (for example: \"Hey Mickey, open Notepad\").")
+        tr.warm_up()
+        return tr
+    tr = ApiTranscriber.from_spec(spec)
+    local = tr.destination.split(":")[0] in ("localhost", "127.0.0.1", "::1", "[::1]")
+    print(f"Speech-to-text through {tr.destination}: " + ("this stays on your computer." if local else
+          "your voice recording is sent there. Press Ctrl+C now if you didn't mean that."))
+    return tr
+
+
+def _listen_loop(a) -> int:
+    """Always listening: say "Mickey, <request>" and it starts. While it works: "stop", "pause", "Mickey, continue",
+    "Mickey, what are you doing?", a correction ("Mickey, use the blue one") or a new request, which joins the queue
+    ("Mickey, add the window to this wall"). "Stop listening" ends it."""
+    from .runtime import request_mode
+    from .voice import ApiTranscriber, Speaker, VoiceSession, VoiceUnavailable
+    from .voice_live import Companion, WakeProfile, make_hear
+    try:
+        tr = _make_transcriber(a)
+        speaker = Speaker() if a.speak else None
+        if speaker is not None and not speaker.available:
+            print("I can't find a speech voice on this computer, so I'll show replies as text only.")
+            speaker = None
+    except VoiceUnavailable as e:
+        print(e)
+        return 2
+    agent, store, platform, cfg = _shell_agent(auto_yes=a.yes)
+    box: dict = {}
+
+    def event(kind: str, text: str) -> None:
+        print({"heard": f"I heard: {text!r}", "stop": "Stopping.", "quit": "Okay, I'll stop listening.",
+               "listening": "I'm listening.", "interject": f"Noted: {text}", "error": f"That task failed: {text}"}.get(kind, text))
+
+    comp = Companion(agent, on_event=event)
+
+    def run_chain(text: str) -> None:
+        """Runs the task, then whatever was queued behind it."""
+        from .agent.loop import Task
+        ctx = agent.observer.snapshot_context()
+        while text:
+            m, why = request_mode(text, ctx.get("window"), cfg)
+            if m is None:
+                box["s"].say(why)
+                r = {"ok": False}
+            else:
+                r = agent.run(Task(text=text, mode=m, context=ctx))
+                box["s"].say("Done." if r.get("ok") else f"Stopped. {r.get('summary', '')}"[:200])
+            nxt = comp.after_task(r)
+            text, ctx = (nxt.text, nxt.context) if nxt else ("", {})
+            if text:
+                print(f"Next in the queue: {text!r}")
+
+    fast = not isinstance(tr, ApiTranscriber)           # speculation would double the cost of a paid speech API
+    profile = WakeProfile.load()
+    hear = make_hear(tr, profile, lambda: session.busy, max_s=a.seconds) if fast else None
+    session = comp.wire(VoiceSession, tr, on_command=run_chain, require_wake=not a.no_wake, max_s=a.seconds,
+                        speaker=speaker, wake=profile, hear=hear)
+    box["s"] = session
+    if hear is not None and hear.gate is not None:
+        print("Your voice template is on: while idle, sounds that clearly aren't your \"Mickey\" are not sent to the speech model.")
+    wake = "" if a.no_wake else 'Say "Mickey, ..." and then what you want. '
+    print(f'Listening. {wake}While I work: "stop", "pause", "Mickey, continue", "Mickey, what are you doing?", a correction '
+          '("Mickey, use the blue one") or a new request, which waits its turn ("Mickey, add the window to this wall"). '
+          '"Stop listening" ends it. (Ctrl+C also ends it.)')
+    try:
+        stats = session.run()
+    except VoiceUnavailable as e:
+        print(e)
+        return 2
+    except KeyboardInterrupt:
+        session.quit()
+        stats = dict(session.stats)
+    finally:
+        _close_agent(agent, store, platform)
+    g = hear.gate if hear is not None else None
+    if g is not None:
+        print(f"Voice template: {g.stats['dropped']} recording(s) skipped without transcribing, {g.stats['transcribed']} transcribed.")
+    print(f"Session over: {stats['commands']} request(s), {stats['queued']} queued, {stats['stops']} stop(s), "
+          f"{stats['interjections']} correction(s); ignored {stats['noise']} noise, {stats['no_wake']} without the wake word.")
+    return 0
+
+
+def cmd_wake(a) -> int:
+    """Teach Mickey how you say its name (three sentences), or show what it has learned."""
+    from .voice import FasterWhisperTranscriber, VoiceUnavailable, record_until_silence
+    from .voice_live import WakeProfile, train_wake
+    if a.action == "show":
+        p = WakeProfile.load()
+        print(f"Wake word: Mickey (and Mickie, Micky, Mikey, Mikki). Learned from you: {', '.join(p.aliases) or 'nothing yet'}. "
+              f"Voice template: {'saved' if p.template else 'none'}. File: {p.path or WakeProfile.default_path()}")
+        return 0
+    if a.action == "reset":
+        f = WakeProfile.default_path()
+        if f.exists():
+            f.unlink()
+        print("Forgot how you say it. The default wake word still works.")
+        return 0
+    try:
+        tr = FasterWhisperTranscriber(a.model)
+        tr.warm_up()
+        print("I'll ask for three short sentences that start with Mickey. Say them the way you really will: from where you sit, at your normal speed.")
+        train_wake(tr, lambda: record_until_silence(max_s=8.0), n=3)
+    except VoiceUnavailable as e:
+        print(e)
+        return 2
+    return 0
+
+
+def cmd_listen(a) -> int:
+    """Experimental: speak a request. It is transcribed locally, shown to you, and only runs after you confirm."""
+    from .voice import FasterWhisperTranscriber, VoiceUnavailable, is_noise, listen_once, spoken_to_text
+    if getattr(a, "loop", False):
+        return _listen_loop(a)
+    try:
+        tr = _make_transcriber(a)
+        print(f"Listening… say what you want done (for example: \"Hey Mickey, open Notepad\"). I stop when you stop talking (up to {a.seconds:g} s).")
         text = listen_once(tr, seconds=a.seconds)
     except VoiceUnavailable as e:
         print(e)
         return 2
-    if not text:
+    if not text or is_noise(text):
         print("I didn't catch anything. Try again a bit closer to the microphone.")
         return 2
+    text = spoken_to_text(text)
     print(f"I heard: {text!r}")
     if not a.yes:
         if input("Run this? [y/N] ").strip().lower() not in ("y", "yes"):
@@ -385,6 +504,23 @@ def cmd_reflex(a) -> int:
         s.close()
 
 
+def _read_json(path):
+    """The parsed JSON in `path`, or None after printing what is wrong in plain words (not a traceback)."""
+    import json
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        if data is None:
+            print(f"{path} is empty (just null), so there is nothing to read.")
+        return data
+    except FileNotFoundError:
+        print(f"I can't find {path}.")
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"I can't read {path}: {type(e).__name__}.")
+    except (ValueError, RecursionError):
+        print(f"{path} isn't a valid JSON file.")
+    return None
+
+
 def cmd_cards(a) -> int:
     """Button cards: list, export to a file, or import from one. Nothing is uploaded; files are the only transport."""
     import json
@@ -397,16 +533,70 @@ def cmd_cards(a) -> int:
             if not a.app or not a.file:
                 print("usage: mickey cards export <app> <file>")
                 return 2
+            if _exists(a.file):
+                return 2
             data = book.export(a.app)
             Path(a.file).write_text(json.dumps(data, indent=1), encoding="utf-8")
             print(f"exported {len(data['cards'])} cards for {a.app} to {a.file} (secrets removed, nothing uploaded)")
             return 0
+        if a.action == "pack":
+            from .memory.pack import make_pack, verify_pack
+            if not a.app or not a.file:
+                print("usage: mickey cards pack <app|all> <file>    (a shareable memory pack; review it before you share it)")
+                return 2
+            if _exists(a.file):
+                return 2
+            apps = [x for x, _ in s.apps()] if a.app == "all" else [a.app]
+            data = make_pack(book, apps)
+            if not data["apps"]:
+                print("Nothing to share yet: no app has controls Mickey has seen enough times, without personal text.")
+                return 2
+            Path(a.file).write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+            n = sum(len(e["cards"]) for e in data["apps"].values())
+            print(f"wrote {n} cards for {len(data['apps'])} app(s) to {a.file}. Nothing was uploaded.")
+            print("Open the file and read it before you share it. It has control names and what they did: no typing, "
+                  "no window content, no file names, numbers masked. It is public-domain data (CC0).")
+            for p in verify_pack(data):
+                print("  note:", p)
+            return 0
+        if a.action == "verify":
+            from .memory.pack import verify_pack
+            path = a.file or a.app
+            if not path:
+                print("usage: mickey cards verify <file>")
+                return 2
+            data = _read_json(path)
+            if data is None:
+                return 2
+            problems = verify_pack(data)
+            for p in problems:
+                print("  -", p)
+            print("OK: this pack is safe to share and to install." if not problems else f"{len(problems)} problem(s): not safe to share.")
+            return 0 if not problems else 2
         if a.action == "import":
             path = a.file or a.app
             if not path:
                 print("usage: mickey cards import <file>")
                 return 2
-            n = book.import_(json.loads(Path(path).read_text(encoding="utf-8")))
+            data = _read_json(path)
+            if data is None:
+                return 2
+            if isinstance(data, dict) and "mickey_memory_pack" not in data and (
+                    not isinstance(data.get("app"), str) or len(data["app"]) > 120 or not isinstance(data.get("cards"), list)):
+                print("That file isn't a Mickey card export (it needs an app name and a list of cards).")
+                return 2
+            if isinstance(data, dict) and "mickey_memory_pack" in data:
+                from .memory.pack import install_pack
+                try:
+                    added = install_pack(book, data)
+                except ValueError as e:
+                    print(e)
+                    return 2
+                s.flush()
+                print(f"installed {sum(added.values())} cards for {', '.join(added) or 'no apps'}. They inform the planner "
+                      "but are only trusted once they work on this machine.")
+                return 0
+            n = book.import_(data)
             s.flush()
             print(f"imported {n} cards. They inform the planner but are only trusted once they work on this machine.")
             return 0
@@ -532,8 +722,48 @@ def cmd_train(a) -> int:
     return 0
 
 
+def _bench_record(a) -> int:
+    if not a.task:
+        print("Give the task to time: mickey bench record --task \"open save as\" --app notepad")
+        return 2
+    print("This drives your REAL mouse and keyboard in the front window, about "
+          f"{2 * a.runs + a.learn} times. Put the app in its starting state and don't touch the mouse until it finishes.")
+    if not a.yes and input("Go? [y/N] ").strip().lower() != "y":
+        print("Cancelled. Nothing was done.")
+        return 1
+    from .bench import record as rec
+    agent, store, p, _cfg = _shell_agent(auto_yes=True)
+    try:
+        from .agent.loop import Task
+        reset = (lambda: agent.run(Task(a.reset, auto_approve=True))) if a.reset else None
+        entries = rec.record(agent, a.task, a.app or "unknown", a.runs, a.learn, reset)
+    finally:
+        _close_agent(agent, store, p)
+    out = a.out or f"mickey-timings-{a.app or 'app'}.json"
+    rec.save(entries, out)
+    for e in entries:
+        ms = e["ms"] or [0]
+        print(f"{e['path']:<8} median {sorted(ms)[len(ms) // 2]:g} ms  ({e['ok_runs']}/{e['runs']} worked, "
+              f"{e['screen_reads_median']} screen reads)")
+    print(f"Saved {out}. Copy it into mickey/bench/real/ to list it in `mickey bench speedups`.")
+    return 0
+
+
+def _exists(path) -> bool:
+    """True (after saying so) when `path` is already there: files mickey writes never replace an existing file."""
+    if path and Path(path).exists():
+        print(f"{path} already exists, so I won't overwrite it. Pick another name, or delete it first.")
+        return True
+    return False
+
+
 def cmd_bench(a) -> int:
     os.environ.setdefault("MICKEY_PLATFORM", "fake")
+    if a.which == "record":
+        if _exists(a.out or f"mickey-timings-{a.app or 'app'}.json"):
+            return 2
+    elif _exists(a.out):
+        return 2
     if a.which == "latency":
         from .bench import latency
         r = latency.run(max(1, a.reps))
@@ -542,6 +772,16 @@ def cmd_bench(a) -> int:
             import json as _json
             Path(a.out).write_text(_json.dumps(r, indent=2), encoding="utf-8")
         return 0 if r["budget"]["ok"] else 1
+    if a.which == "record":
+        return _bench_record(a)
+    if a.which == "speedups":
+        from .bench import speedups
+        r = speedups.run(max(1, a.reps))
+        print(speedups.format_report(r))
+        if a.out:
+            import json as _json
+            Path(a.out).write_text(_json.dumps(r, indent=2), encoding="utf-8")
+        return 0 if all(c["careful"]["ok"] and c["fast"]["ok"] for c in r["cases"]) else 1
     from .bench.run import main as bench_main
     r = bench_main(a.which, a.reps, a.out)
     if "grounding" in r:
@@ -578,6 +818,8 @@ def cmd_program_demo(a) -> int:
     No input reaches the real desktop. The sample image is synthetic, not a photograph."""
     from .bench.program_demo import run
     from pathlib import Path
+    if _exists(a.out):
+        return 2
     r = run(Path(a.out) if a.out else None, a.style)
     print(f"Generic two-window program: {'OK' if r['ok'] else 'failed'} · {r['strokes']} strokes, "
           f"{r['points']} pointer points · {r['ms'] / 1000:.1f} s · {r['result']}")
@@ -794,6 +1036,38 @@ def cmd_config(a) -> int:
     return 0
 
 
+def cmd_voice(a) -> int:
+    """Turns "the microphone opens while Mickey works" on or off (saved, and applied at once if Mickey is running)."""
+    from .app import send_control
+    from .core.config import file_config, save_config
+    cfg = file_config()
+    if a.action == "status":
+        on = cfg.voice.listen_while_working
+        print(f"Voice while working: {'ON' if on else 'off'}. Speech-to-text: {cfg.voice.stt}"
+              + (" (stays on this computer)" if cfg.voice.stt == "local" else " (your voice is sent there)")
+              + f". Wake word needed: {'yes' if cfg.voice.require_wake_word else 'no'}.")
+        return 0
+    cfg.voice.listen_while_working = a.action == "on"
+    path = save_config(cfg)
+    r = send_control({"op": "voice", "on": cfg.voice.listen_while_working})
+    print(f"Voice while working is now {'ON: the microphone opens when a task starts and closes when it and its queue are done' if a.action == 'on' else 'off'}. "
+          f"(saved to {path}" + (", applied to the running app)" if r and r.get("ok") else "; takes effect the next time mickey starts)"))
+    return 0
+
+
+def cmd_autostart(a) -> int:
+    from . import autostart
+    try:
+        if a.action == "status":
+            print("Mickey starts at login: " + ("yes" if autostart.status() else "no"))
+        else:
+            print(autostart.enable() if a.action == "on" else autostart.disable())
+    except (RuntimeError, OSError) as e:
+        print(e)
+        return 2
+    return 0
+
+
 def cmd_use(a) -> int:
     """Switch the model server in one command (a preset from core/providers.py), then check it answers."""
     from .core.config import file_config, save_config
@@ -880,10 +1154,22 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--base-url", default=None)
     sub.add_parser("models", help="list the models the configured server offers")
     sp = sub.add_parser("listen", help="(experimental) speak a request; needs: pip install -e \".[voice]\"")
-    sp.add_argument("--seconds", type=float, default=5.0, help="how long to listen")
+    sp.add_argument("--seconds", type=float, default=12.0, help="the longest to listen; it stops sooner when you stop talking")
+    sp.add_argument("--loop", action="store_true", help="keep listening: say \"Mickey, ...\" to start a task, \"stop\" to stop it")
+    sp.add_argument("--stt", default="local", help="speech-to-text: local (default, on this computer), openai, groq, or a server "
+                    "address like http://localhost:8000/v1 (needs MICKEY_STT_API_KEY for hosted ones; audio is sent there)")
+    sp.add_argument("--speak", action="store_true", help="with --loop: say replies out loud with this computer's voice")
+    sp.add_argument("--no-wake", action="store_true", help="with --loop: act on anything said, without the wake word (not advised)")
     sp.add_argument("--model", default="tiny.en", help="faster-whisper model name")
     sp.add_argument("-y", "--yes", action="store_true", help="don't ask me to confirm what I heard (the plan is still shown)")
     sp.add_argument("--delay", type=float, default=0.0, help="seconds to wait so you can switch windows")
+    sp = sub.add_parser("wake", help="teach Mickey how you say its name (three sentences), show it, or reset it")
+    sp.add_argument("action", choices=["train", "show", "reset"], nargs="?", default="show")
+    sp.add_argument("--model", default="tiny.en", help="faster-whisper model name")
+    sp = sub.add_parser("voice", help="the microphone while Mickey works: on, off or status")
+    sp.add_argument("action", choices=["on", "off", "status"], nargs="?", default="status")
+    sp = sub.add_parser("autostart", help="start Mickey when you log in: on, off or status")
+    sp.add_argument("action", choices=["on", "off", "status"], nargs="?", default="status")
     sp = sub.add_parser("feedback")
     sp.add_argument("episode", type=int)
     sp.add_argument("verdict")
@@ -902,17 +1188,23 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("action", nargs="?", default="list", choices=["list", "forget"])
     sp.add_argument("app", nargs="?")
     sp.add_argument("--top", type=int, default=15)
-    sp = sub.add_parser("cards", help="list, export or import button cards (files only, nothing is uploaded)")
-    sp.add_argument("action", nargs="?", default="list", choices=["list", "export", "import"])
+    sp = sub.add_parser("cards", help="list, export, import, pack or verify button cards (files only, nothing is uploaded)")
+    sp.add_argument("action", nargs="?", default="list", choices=["list", "export", "import", "pack", "verify"])
     sp.add_argument("app", nargs="?")
     sp.add_argument("file", nargs="?")
     sp = sub.add_parser("train")
     sp.add_argument("app", nargs="?")
     sp.add_argument("--epochs", type=int, default=0)
     sp = sub.add_parser("bench")
-    sp.add_argument("which", nargs="?", default="all", choices=["all", "grounding", "nextaction", "e2e", "latency"])
+    sp.add_argument("which", nargs="?", default="all", choices=["all", "grounding", "nextaction", "e2e", "latency", "speedups", "record"])
     sp.add_argument("--reps", type=int, default=3)
     sp.add_argument("--out", default=None)
+    sp.add_argument("--task", default=None, help="record: the task to time, e.g. \"open save as\"")
+    sp.add_argument("--app", default="", help="record: the app's name, for the file")
+    sp.add_argument("--reset", default=None, help="record: a task that puts the app back between runs (not timed)")
+    sp.add_argument("--runs", type=int, default=8, help="record: timed runs per path")
+    sp.add_argument("--learn", type=int, default=5, help="record: untimed runs so habits can form")
+    sp.add_argument("--yes", action="store_true", help="record: don't ask before taking the mouse")
     sp = sub.add_parser("demo")
     sp.add_argument("-y", "--yes", action="store_true")
     sp.add_argument("--slow", action="store_true", help="pause between parts, for screen recordings")
@@ -948,7 +1240,7 @@ def main(argv=None) -> int:
         return cmd_run(a)
     if cmd in ("toggle", "stop", "status"):
         return _forward(cmd)
-    table = {"do": cmd_do, "guide": lambda x: cmd_do(x, "guide"), "dry-run": cmd_dry_run, "setup": cmd_setup, "languages": cmd_languages, "voice-check": cmd_voice_check, "update": cmd_update, "listen": cmd_listen, "use": cmd_use, "models": cmd_models, "feedback": cmd_feedback, "record": cmd_record,
+    table = {"do": cmd_do, "guide": lambda x: cmd_do(x, "guide"), "dry-run": cmd_dry_run, "setup": cmd_setup, "languages": cmd_languages, "voice-check": cmd_voice_check, "update": cmd_update, "listen": cmd_listen, "wake": cmd_wake, "voice": cmd_voice, "autostart": cmd_autostart, "use": cmd_use, "models": cmd_models, "feedback": cmd_feedback, "record": cmd_record,
              "replay": cmd_replay, "recordings": cmd_recordings, "train": cmd_train, "map": cmd_map, "reflex": cmd_reflex, "cards": cmd_cards, "bench": cmd_bench,
              "demo": cmd_demo, "program-demo": cmd_program_demo, "mcp": cmd_mcp,
              "doctor": cmd_doctor, "release": cmd_release, "config": cmd_config,
