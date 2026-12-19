@@ -161,6 +161,9 @@ def _x11_blur(win) -> bool:
         return False
 
 
+METER_W = 64
+
+
 def _make_overlay(root, *, focus: bool = False):
     w = tk.Toplevel(root)
     w.overrideredirect(True)
@@ -294,6 +297,11 @@ class Overlay:
         self.pill_dot.pack(side="left", padx=(0, 6))
         self.pill_text = tk.Label(self.pill_frame, text="", font=self.f_body, fg=t.text, bg=t.surface)
         self.pill_text.pack(side="left")
+        # the level meter, shown only while listening: a slim bar that follows your voice
+        self.meter = tk.Canvas(self.pill_frame, width=METER_W, height=8, bg=t.surface, highlightthickness=0)
+        self.meter_bg = self.meter.create_rectangle(0, 2, METER_W, 6, fill=t.border, width=0)
+        self.meter_fg = self.meter.create_rectangle(0, 2, 0, 6, fill=t.accent, width=0)
+        self._meter_on = False
         self.pill_stop = tk.Label(self.pill_frame, text="  Stop", font=self.f_small, fg=t.subtle, bg=t.surface,
                                   cursor="hand2")
         self.pill_stop.pack(side="left")
@@ -562,8 +570,12 @@ class Overlay:
         self.root.after(140, self._register_own)
 
     # ===================================================================================================== the bar
-    def show_bar(self, x: int, y: int, context_label: str = "", suggestions: Optional[list[str]] = None):
+    def show_bar(self, x: int, y: int, context_label: str = "", suggestions: Optional[list[str]] = None,
+                 text: str = ""):
+        self.pill_hide()
         self.entry.delete(0, "end")
+        if text:
+            self.entry.insert(0, text)          # what was heard: check it, fix it, or press Enter
         self.bar_ctx.configure(text=context_label or "Ask mickey to do something here")
         for c in self.suggest.winfo_children():
             c.destroy()
@@ -637,6 +649,7 @@ class Overlay:
         self._set_icon(self.pill_dot, iconset.FOR_STATE.get(state, "acting"), 32, "●", getattr(self.t, colour))
         self.pill_text.configure(text=text if len(text) <= 70 else text[:67] + "…")
         self.pill_stop.configure(text="  Stop" if state in ("acting", "thinking") else "")
+        self._meter_show(state == "listening")
         if near is None and self.p is not None:
             try:
                 near = self.p.cursor_pos()
@@ -651,6 +664,19 @@ class Overlay:
         if not self.reduce_motion and state in ("acting", "thinking") and self.pill_dot.cget("image") in ("", None):
             self._pulse()   # the dot pulses only when there is no mascot icon to show instead
 
+    def _meter_show(self, on: bool) -> None:
+        if on and not self._meter_on:
+            self.meter.pack(side="left", padx=(8, 0), before=self.pill_stop)
+            self.meter_set(0.0)
+        elif not on and self._meter_on:
+            self.meter.pack_forget()
+        self._meter_on = on
+
+    def meter_set(self, level: float) -> None:
+        w = int(max(0.0, min(1.0, level)) * METER_W)
+        self.meter.coords(self.meter_fg, 0, 2, w, 6)
+        self.meter.itemconfigure(self.meter_fg, fill=self.t.warn if level > 0.92 else self.t.accent)
+
     def _pulse(self, i: int = 0):
         if self._pill_after:
             self.root.after_cancel(self._pill_after)
@@ -662,6 +688,7 @@ class Overlay:
         self._pill_after = self.root.after(520, lambda: self._pulse(i + 1))
 
     def pill_hide(self):
+        self._meter_show(False)
         if self._pill_after:
             self.root.after_cancel(self._pill_after)
             self._pill_after = None
@@ -886,12 +913,13 @@ class Overlay:
         if kind in ("done", "idle") or (kind == "state" and d.get("state") == "stopped"):
             self._dismiss_prompts()
         if kind == "bar":
-            self.show_bar(*d["at"], context_label=d.get("label", ""), suggestions=d.get("suggestions"))
+            self.show_bar(*d["at"], context_label=d.get("label", ""), suggestions=d.get("suggestions"),
+                          text=d.get("text", ""))
         elif kind == "hide_bar":
             self.hide_bar()
         elif kind == "state":
             st = d.get("state")
-            if st in ("thinking", "acting"):
+            if st in ("thinking", "acting", "listening"):
                 self.pill_show(d.get("text", ""), st)
             elif st == "asking":
                 self.pill_show(d.get("text", ""), "asking")
@@ -901,6 +929,12 @@ class Overlay:
                 self.pill_show(d.get("text", "Stopped."), "stopped")
                 self.root.after(1600, self.pill_hide)
                 self.frame_hide()
+        elif kind == "level":
+            if self._meter_on:
+                self.meter_set(float(d.get("level", 0.0)))
+        elif kind == "idle":
+            if self._meter_on:
+                self.pill_hide()
         elif kind == "lock":
             self.lock_show(bool(d.get("locked")))
         elif kind == "frame":

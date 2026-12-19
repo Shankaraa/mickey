@@ -1,0 +1,246 @@
+"""Hold to talk: hold the talk hotkey, say what you want, let go. Mickey shows a level meter while it listens, turns the
+speech into text on this computer, and puts the text in the bar at your pointer. Enter runs it, like anything typed.
+
+    Hold Ctrl+Shift+M (ui.talk_hotkey) ── Listening, meter moves ── let go ── "Heard: open the File menu" in the bar
+
+Why the text lands in the bar rather than running at once: speech-to-text mishears, and a misheard "delete" must never
+act. You see the words and press Enter (or fix them). `ui.talk_autorun = true` skips that and submits straight away; the
+plan preview, the safety gate and the kill switch still apply exactly as for typed requests.
+
+Holding is detected by polling the key while it is down (Windows: GetAsyncKeyState). Where that isn't possible (Linux
+today), the same hotkey toggles: press to start, press again to stop. Either way recording stops by itself after
+`max_s` seconds, and audio never leaves this computer (faster-whisper runs locally) and is never written to disk.
+
+Everything hardware-shaped (the microphone stream, the key state, the transcriber) is injected, so this is unit tested
+without a microphone. The speech engine and the text clean-up come from `voice.py`.
+"""
+
+from __future__ import annotations
+
+import math
+import sys
+import threading
+import time
+from typing import Callable, Optional
+
+from .core.log import get_logger
+
+log = get_logger("talk")
+
+SAMPLE_RATE = 16000
+BLOCK = 480                 # 30 ms of audio per callback
+FLOOR_DB = -60.0            # silence on the meter
+METER_HZ = 30               # how often the overlay hears about the level
+
+
+def voice_installed() -> bool:
+    """True when the optional voice libraries are importable (without importing them, which is slow)."""
+    import importlib.util
+    return all(importlib.util.find_spec(m) is not None for m in ("faster_whisper", "sounddevice"))
+
+
+# ------------------------------------------------------------------------------------------------ the meter
+def rms_db(block) -> float:
+    """Loudness of one block of float audio in dBFS (0 = full scale), floored at FLOOR_DB."""
+    import numpy as np
+    a = np.asarray(block, dtype=np.float64).reshape(-1)
+    if a.size == 0:
+        return FLOOR_DB
+    r = float(np.sqrt(np.mean(a * a)))
+    return max(FLOOR_DB, 20.0 * math.log10(r)) if r > 0 else FLOOR_DB
+
+
+class LevelMeter:
+    """Maps loudness to 0..1 for the overlay, quick to rise and slow to fall, the way a VU meter feels right."""
+
+    def __init__(self, attack: float = 0.6, release: float = 0.15):
+        self.attack, self.release = attack, release
+        self.level = 0.0
+
+    def update(self, block) -> float:
+        target = (rms_db(block) - FLOOR_DB) / -FLOOR_DB      # -60 dB → 0, 0 dB → 1
+        target = max(0.0, min(1.0, target))
+        k = self.attack if target > self.level else self.release
+        self.level += (target - self.level) * k
+        return self.level
+
+
+# ------------------------------------------------------------------------------------------------ the microphone
+def _sounddevice_stream(callback):
+    """A started-on-enter microphone stream calling `callback(block)` with mono float32 blocks."""
+    try:
+        import sounddevice as sd
+    except ImportError as e:
+        from .voice import VoiceUnavailable
+        raise VoiceUnavailable('Voice needs sounddevice. Install it with: pip install -e ".[voice]"') from e
+    return sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32", blocksize=BLOCK,
+                          callback=lambda data, frames, t, status: callback(data[:, 0].copy()))
+
+
+class Recording:
+    """Collects audio blocks from a stream until stopped, reporting the level as it goes."""
+
+    def __init__(self, on_level: Callable[[float], None], stream_factory=None, max_s: float = 30.0):
+        self._blocks: list = []
+        self._meter = LevelMeter()
+        self._on_level = on_level
+        self._last_level = 0.0
+        self._max_blocks = int(max_s * SAMPLE_RATE / BLOCK)
+        self.full = threading.Event()
+        self._stream = (stream_factory or _sounddevice_stream)(self._take)
+        self._stream.__enter__()
+        self.started = time.monotonic()
+
+    def _take(self, block) -> None:
+        if self.full.is_set():
+            return
+        self._blocks.append(block)
+        lv = self._meter.update(block)
+        now = time.monotonic()
+        if now - self._last_level >= 1.0 / METER_HZ:
+            self._last_level = now
+            try:
+                self._on_level(lv)
+            except Exception:  # noqa: BLE001 -- a UI hiccup must not stop the recording
+                pass
+        if len(self._blocks) >= self._max_blocks:
+            self.full.set()
+
+    def stop(self):
+        """Stops the stream and returns all audio as one float32 numpy array."""
+        try:
+            self._stream.__exit__(None, None, None)
+        except Exception as e:  # noqa: BLE001
+            log.debug("closing the microphone: %s", e)
+        import numpy as np
+        if not self._blocks:
+            return np.zeros(0, dtype=np.float32)
+        return np.concatenate([np.asarray(b, dtype=np.float32).reshape(-1) for b in self._blocks])
+
+    @property
+    def seconds(self) -> float:
+        return sum(len(b) for b in self._blocks) / SAMPLE_RATE
+
+
+# ------------------------------------------------------------------------------------------------ the key
+def key_down_probe(combo: str) -> Optional[Callable[[], bool]]:
+    """A function that says whether the combo's main key is still held, or None where that can't be read."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        from .platform.base import parse_combo
+        from .platform.windows import _vk_for
+        vk = _vk_for(parse_combo(combo)[-1])
+        get = ctypes.windll.user32.GetAsyncKeyState
+        return lambda: bool(get(vk) & 0x8000)
+    except Exception as e:  # noqa: BLE001 -- toggle mode works everywhere
+        log.debug("no key-state probe for %s: %s", combo, e)
+        return None
+
+
+# ------------------------------------------------------------------------------------------------ the controller
+class Talk:
+    """Hold-to-talk. `pressed()` is the hotkey callback. Results come back through the callbacks:
+    on_state("listening" | "transcribing" | "idle", text), on_level(0..1), on_text(request) or on_state("idle", why)."""
+
+    MIN_S = 0.35            # shorter than this is a tap, not speech
+
+    def __init__(self, on_state: Callable[[str, str], None], on_level: Callable[[float], None],
+                 on_text: Callable[[str], None], transcriber_factory: Optional[Callable[[], object]] = None,
+                 stream_factory=None, key_down: Optional[Callable[[], bool]] = None, max_s: float = 30.0,
+                 poll_s: float = 0.025):
+        self.on_state, self.on_level, self.on_text = on_state, on_level, on_text
+        self._factory = transcriber_factory or _default_transcriber
+        self._stream_factory = stream_factory
+        self.key_down = key_down
+        self.max_s = max_s
+        self.poll_s = poll_s
+        self._rec: Optional[Recording] = None
+        self._lock = threading.Lock()
+        self._tr = None
+        self._tr_lock = threading.Lock()
+        self.busy = threading.Event()        # set from press until the text is delivered
+
+    @property
+    def listening(self) -> bool:
+        return self._rec is not None
+
+    def warm(self) -> None:
+        """Loads the speech model in the background, so the first request doesn't wait for it."""
+        threading.Thread(target=self._transcriber, daemon=True, name="talk-warm").start()
+
+    def _transcriber(self):
+        with self._tr_lock:
+            if self._tr is None:
+                self._tr = self._factory()
+            return self._tr
+
+    def pressed(self) -> None:
+        """The hotkey went down. Starts listening, or (toggle mode, or a second press) stops."""
+        with self._lock:
+            if self._rec is not None:
+                rec, self._rec = self._rec, None
+            elif self.busy.is_set():
+                return                       # still transcribing the last one
+            else:
+                rec = None
+                try:
+                    self._rec = Recording(self.on_level, self._stream_factory, self.max_s)
+                except Exception as e:  # noqa: BLE001 -- no microphone, no library: say so, once
+                    self.on_state("idle", str(e) or "I couldn't use the microphone.")
+                    return
+                self.busy.set()
+                hint = "release to stop" if self.key_down else "press again to stop"
+                self.on_state("listening", f"Listening… {hint}")
+                threading.Thread(target=self._watch, args=(self._rec,), daemon=True, name="talk-watch").start()
+        if rec is not None:
+            self._finish(rec)
+
+    def _watch(self, rec: Recording) -> None:
+        """Stops when the key is let go (if it can be read), when the time cap is hit, or when pressed() stops it."""
+        released = 0
+        while True:
+            time.sleep(self.poll_s)
+            with self._lock:
+                if self._rec is not rec:
+                    return                   # pressed() already stopped it
+                done = rec.full.is_set() or time.monotonic() - rec.started > self.max_s
+                if self.key_down is not None and not done:
+                    released = released + 1 if not self.key_down() else 0
+                    done = released >= 2     # two polls in a row: not a bounce
+                if not done:
+                    continue
+                self._rec = None
+            self._finish(rec)
+            return
+
+    def _finish(self, rec: Recording) -> None:
+        audio = rec.stop()
+        self.on_level(0.0)
+        if len(audio) < self.MIN_S * SAMPLE_RATE:
+            self.busy.clear()
+            self.on_state("idle", "Hold the key while you talk.")
+            return
+        self.on_state("transcribing", "Got it, writing it down…")
+        threading.Thread(target=self._transcribe, args=(audio,), daemon=True, name="talk-stt").start()
+
+    def _transcribe(self, audio) -> None:
+        from .voice import clean_command
+        try:
+            text = clean_command(self._transcriber().transcribe(audio))
+        except Exception as e:  # noqa: BLE001
+            log.warning("transcription failed: %s", e)
+            self.busy.clear()
+            self.on_state("idle", f"I couldn't turn that into text: {e}")
+            return
+        self.busy.clear()
+        if text:
+            self.on_text(text)
+        else:
+            self.on_state("idle", "I didn't catch that. Try again a little closer to the microphone.")
+
+
+def _default_transcriber():
+    from .voice import FasterWhisperTranscriber
+    return FasterWhisperTranscriber()

@@ -31,6 +31,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
+from . import speak
 from .agent.loop import Task
 from .core.config import Config, load_config
 from .core.log import data_dir, get_logger, setup_logging
@@ -199,6 +200,10 @@ class App:
         self._sock: Optional[socket.socket] = None
         self._token = secrets.token_hex(16)
         self.ui = self._make_shell(shell or self.cfg.ui.shell)
+        self.talk = None                            # hold-to-talk, set up in run() when the voice extras are there
+        self.speaker = None
+        if speak.wanted(self.cfg.ui):
+            self.speaker = speak.Speaker()
         self.kill.on_trip(lambda reason: self.ui.post("state", {"state": "stopped", "text": f"Stopped. {reason}"}))
 
     # ------------------------------------------------------------------------------------------------ shells
@@ -228,6 +233,9 @@ class App:
         elif kind == "done":
             self.state = "idle"
             self._last_episode = data.get("episode")
+        sp = getattr(self, "speaker", None)
+        if sp is not None:
+            sp.event(kind, data)
         if kind == "step" and self._active_window is not None and self.tk_ui:
             self.ui.post("frame", {"rect": self._active_window.rect.to_list()})
         self.ui.post(kind, data)
@@ -258,6 +266,64 @@ class App:
         label = "  ·  ".join(bits)
         self.state = "listening"
         self.ui.post("bar", {"at": (x, y), "label": label, "suggestions": self._suggestions(win)})
+
+    # ------------------------------------------------------------------------------------------------ hold to talk
+    def _start_talk(self) -> bool:
+        """Registers the talk hotkey when the voice extras are installed. False (and a log line) otherwise."""
+        combo = (self.cfg.ui.talk_hotkey or "").strip()
+        if not combo:
+            return False
+        from .talk import Talk, key_down_probe, voice_installed
+        if not voice_installed():
+            log.info("hold-to-talk is off: install the voice extras (pip install -e \".[voice]\")")
+            return False
+        self.talk = Talk(on_state=self._talk_state, on_level=lambda lv: self.ui.post("level", {"level": lv}),
+                         on_text=self._talk_text, key_down=key_down_probe(combo))
+        try:
+            ok = self.p.register_hotkey(combo, lambda: threading.Thread(target=self._talk_pressed, daemon=True).start())
+        except Exception as e:  # noqa: BLE001
+            log.warning("talk hotkey registration failed: %s", e)
+            ok = False
+        if ok:
+            self.talk.warm()
+        else:
+            self.talk = None
+        return ok
+
+    def _talk_pressed(self) -> None:
+        if self.talk is None:
+            return
+        if self.state in ("acting", "thinking", "previewing", "asking", "confirm"):
+            self.stop()                               # like the summon hotkey: while working, it means Stop
+            return
+        if not self.talk.listening and not self.talk.busy.is_set():
+            self._context = self.observer.snapshot_context()   # what you were pointing at when you started talking
+        self.talk.pressed()
+
+    def _talk_state(self, state: str, text: str) -> None:
+        if state == "listening":
+            self.state = "listening"
+            self.ui.post("state", {"state": "listening", "text": text})
+        elif state == "transcribing":
+            self.ui.post("state", {"state": "thinking", "text": text})
+        else:
+            self.state = "idle"
+            self.ui.post("idle", {})
+            if text:
+                self.ui.post("toast", {"text": text, "ok": False})
+
+    def _talk_text(self, text: str) -> None:
+        """What was heard. By default it goes into the bar for you to check; Enter runs it."""
+        self.state = "idle"
+        if getattr(self, "speaker", None) is not None:
+            self.speaker.say(speak.tidy(f"Heard: {text}"))
+        if self.cfg.ui.talk_autorun:
+            self.ui.post("idle", {})
+            self.submit(text)
+            return
+        x, y = self._context.get("cursor") or (400, 300)
+        self.state = "listening"
+        self.ui.post("bar", {"at": (x, y), "label": "Heard you. Enter to go, or fix it first.", "text": text})
 
     def _suggestions(self, win) -> list[str]:
         """Recent successful tasks in this app, newest first. Re-running a habit is one keystroke."""
@@ -561,6 +627,8 @@ class App:
         caps = self.p.capabilities()
         hint = (f"Press {self.cfg.ui.hotkey.title()} anywhere to ask mickey." if hk else
                 "Bind a keyboard shortcut to `mickey toggle` (run `mickey doctor` to set it up).")
+        if self._start_talk():
+            hint += f" Hold {self.cfg.ui.talk_hotkey.title()} to talk."
         self.ui.post("toast", {"text": "mickey is ready", "meta": hint})
         try:
             from .agent.warm import warm_in_background
@@ -601,6 +669,8 @@ class App:
                 self._worker.join()
 
     def shutdown(self) -> None:
+        if getattr(self, "speaker", None) is not None:
+            self.speaker.close()
         w = getattr(self, "_warm", None)
         if w is not None:
             w[1].set()
