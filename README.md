@@ -21,17 +21,52 @@
   <a href="#contribute"><b>Contribute</b></a>
 </p>
 
-**Say what you want, in any app, and watch it happen.** Hold a key and say "export invoice INV-1003 as PDF". Mickey finds
-the right buttons, shows you its plan, and clicks through it, even in old business apps that no AI model has ever seen.
-The second time you do a task, it remembers how and usually needs no model at all.
+<h3 align="center">A free AI helper that uses your computer for you.</h3>
 
-- **Any app.** It works like a person: it looks, points, clicks and types, so an app does not need an API.
-- **Any model.** Hosted, or running on your own computer. You choose, and your key stays yours.
-- **You stay in charge.** It asks before it deletes, sends or pays. Move the mouse or press Esc and everything stops.
+<p align="center">
+  Hold a key and say "export invoice INV-1003 as PDF". Mickey finds the right buttons, shows you its plan, and clicks<br>
+  through it, even in old business apps that no AI model has ever seen. The second time you do a task, it remembers how.
+</p>
+
+<table align="center">
+  <tr>
+    <td align="center" width="33%"><h4>Any app</h4>It looks, points, clicks and types like a person, so an app does not need an API.</td>
+    <td align="center" width="33%"><h4>Any model</h4>Hosted, or running on your own computer. You choose, and your key stays yours.</td>
+    <td align="center" width="33%"><h4>You stay in charge</h4>It asks before it deletes, sends or pays. Move the mouse or press Esc and everything stops.</td>
+  </tr>
+</table>
 
 > **Where things stand, honestly.** Mickey is an early alpha. It has run on real desktops (Windows 11: Notepad, Paint, Chrome;
 > Linux X11: xcalc, LibreOffice Calc) and on a simulated desktop for its tests. It will meet apps it can't handle yet, and
-> there is no packaged release yet: you install from source for now.
+> there is no packaged release yet: you install from source for now. A macOS port from a contributor is in review.
+
+## Meet the pointer
+
+<table>
+  <tr>
+    <td align="center" width="42%">
+      <img src="assets/brand/wake.png" alt="The Mickey pick, black glass, waking up: light blooms from the middle of the lens, then a thin edge light runs from the tip round the pick." width="250">
+    </td>
+    <td>
+      <b>Off, it is black glass with a white M.</b> Awake, the lens lights up in one smooth move: light blooms from the middle,
+      then a thin edge light runs from the tip round the pick. It never flickers.
+      <br><br>
+      <b>The glow is the signal.</b> While Mickey is live, the lens and a thin edge glow share one colour, and the colour says what it
+      is doing: white for working, listening and thinking, orange for asking you, green for done, red for went wrong, blue for fast mode.
+      You can tell without reading anything, and without looking away from your work.
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/faces-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/faces-light.png">
+    <img src="assets/brand/faces-light.png" alt="The Mickey pick as black glass in ten states: off (a white M on a dark lens), awake (a dark M on a white lens), listening (four bars that follow your voice), thinking (a turning ring), asking you (an orange exclamation mark), done (a green tick), went wrong (a red cross), stopped (a square), mouse locked (an orange padlock) and fast mode (a white bolt on a blue lens)." width="900">
+  </picture>
+  <br>
+  <sub>Drawn from code (<code>python assets/build/make_readme_art.py</code>). This is the new pointer design; the app is still moving over to it, so the screenshots below, taken from the current build, still show the earlier pick.</sub>
+</p>
 
 ## Get started
 
@@ -52,18 +87,6 @@ python -m mickey setup        # pick a model, once
 
 Windows and Linux installers, checked with a SHA-256 file and a build attestation, arrive with the first release. Watch the
 [releases page](https://github.com/Shankaraa/mickey/releases). More install detail is in the [reference](#reference) at the end.
-
-## One disc, every state
-
-The gold disc on the pointer is Mickey's face, so you always see what it is doing without looking anywhere else.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/faces-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/faces-light.png">
-    <img src="assets/brand/faces-light.png" alt="The pick pointer with its nine faces: working (an M), listening (four bars that follow your voice), thinking (a turning ring), asking you (an exclamation mark), done (a tick), went wrong (a cross), stopped (a square) mouse locked (a padlock) and fast mode (a white bolt on a blue disc, for an experimental reflex)." width="900">
-  </picture>
-</p>
 
 ## The real interface
 
@@ -202,7 +225,7 @@ Not yet. The code is in review but nobody has run it on a real Mac, so there is 
 
 <details><summary><b>Why a guitar pick?</b></summary>
 
-It is a pointer. Its tip is where Mickey acts, so the shape makes that obvious, and the gold disc on it is Mickey's face. The
+It is a pointer. Its tip is where Mickey acts, so the shape makes that obvious, and the lens on it is Mickey's face. The
 colours, the faces and how to rebuild every image are in [docs/BRAND.md](docs/BRAND.md).
 </details>
 

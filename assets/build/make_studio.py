@@ -23,6 +23,7 @@ from PIL import Image, ImageDraw, ImageFilter
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import studio as st  # noqa: E402
+import glass_pick as gp  # noqa: E402
 import wordmark as wm  # noqa: E402
 
 ROOT = st.mb.ROOT
@@ -110,7 +111,7 @@ def words(brush_progress: float = 1.0) -> Image.Image:
     """The left column: the mark, the headline ("Meet" in type, "Mickey" in our lettering), the subhead and the details."""
     def static():
         img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        img.alpha_composite(st.pick_rich(112, shadow=TH["mark_shadow"]), (96, 70))
+        img.alpha_composite(gp.tight(112), (96, 70))
         d = ImageDraw.Draw(img)
         st.T(d, (100, BASE_Y), "Meet", HEAD, TH["ink"], "SemiBold", -0.02, anchor="ls")
         st.T(d, (104, 508), "Say it. Mickey does it.", 40, TH["ink"], "Regular", -0.005, anchor="ls")
@@ -179,7 +180,7 @@ def toast(a: float) -> Image.Image:
 
 
 def pick(px=250):
-    return cached(("pick", px), lambda: st.drop_shadow(st.pick_rich(px), 16, 20, 0.40 if TN == "light" else 0.6))
+    return cached(("pick", px), lambda: gp.studio_pick(px))      # the deep black glass pick, awake
 
 
 def put_pick(img, tip, px=250, a=1.0, scale=1.0):
@@ -273,7 +274,7 @@ def how_it_works() -> Image.Image:
 # ------------------------------------------------------------------------------------------ logos
 def lockup(dark_bg: bool) -> Image.Image:
     img = Image.new("RGBA", (1300, 340), (0, 0, 0, 0))
-    img.alpha_composite(st.pick_rich(280, shadow=0.5 if dark_bg else 0.30), (20, 28))
+    img.alpha_composite(gp.tight(280), (20, 28))
     img.alpha_composite(wm.word(310, (246, 240, 233) if dark_bg else (30, 22, 17)), (322, 10))
     return img
 
