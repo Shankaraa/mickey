@@ -2,8 +2,18 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/hero-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="assets/brand/hero-light.png">
-    <img src="assets/brand/hero-light.png" alt="Meet Mickey. Say it. Mickey does it. Open source, Windows and Linux, any model." width="100%">
+    <img src="assets/brand/hero-light.png" alt="Meet Mickey. A free AI helper that uses your computer for you. Say it, Mickey does it: a command bar reading 'Export invoice INV-1003 as PDF', with the Mickey pointer resting on it." width="100%">
   </picture>
+</p>
+
+<p align="center">
+  <a href="#get-started">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/brand/cta-dark.png">
+      <source media="(prefers-color-scheme: light)" srcset="assets/brand/cta-light.png">
+      <img src="assets/brand/cta-light.png" alt="Get started" width="240">
+    </picture>
+  </a>
 </p>
 
 <p align="center">
@@ -12,21 +22,6 @@
   <img alt="Windows and Linux" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20Linux-3a6edc?style=flat-square&labelColor=f2f4f8">
   <a href="https://github.com/Shankaraa/mickey/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Shankaraa/mickey?style=flat-square&labelColor=f2f4f8&color=3a6edc"></a>
 </p>
-
-<p align="center">
-  <a href="#how-mickey-works">How it works</a> &nbsp;·&nbsp;
-  <a href="#what-you-can-ask">What you can ask</a> &nbsp;·&nbsp;
-  <a href="#you-stay-in-charge">Safety</a> &nbsp;·&nbsp;
-  <a href="#limitations">Limitations</a> &nbsp;·&nbsp;
-  <a href="#get-started">Get started</a> &nbsp;·&nbsp;
-  <a href="#come-and-build-it">Contribute</a>
-</p>
-
-<br>
-
-Mickey is **a free, open-source AI helper that uses your computer for you.** Hold a key, say what you want, and watch it happen on your own screen: Mickey finds the right buttons, shows you its plan, and clicks through it.
-
-It works the way a person does, by **looking, pointing, clicking and typing**, so it works in apps that have no API, including old business apps that no AI model has ever seen. **The second time you do a task, it remembers how**, and usually needs no model at all.
 
 <br>
 
@@ -38,98 +33,87 @@ It works the way a person does, by **looking, pointing, clicking and typing**, s
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/cards-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/cards-light.png">
-    <img src="assets/brand/cards-light.png" alt="Any app: it looks, points, clicks and types like a person, so an app does not need an API. Any model: hosted, or running on your own computer; you choose, and your key stays yours. You stay in charge: it asks before it deletes, sends or pays; move the mouse or press Esc and everything stops." width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/statement-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/statement-light.png">
+    <img src="assets/brand/statement-light.png" alt="Say what you want, and watch it happen on your own screen." width="100%">
   </picture>
 </p>
 
 <br>
 
-<h3 id="how-mickey-works">How Mickey works</h3>
-
-Every request goes through the same five steps, and every action passes one safety gate before it touches your screen.
-
-<p align="center">
+<p align="center" id="how-mickey-works">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/how-it-works-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="assets/brand/how-it-works-light.png">
-    <img src="assets/brand/how-it-works-light.png" alt="Five steps: hear you, see the screen, decide, the safety gate, then click and type. Move the mouse or press Esc and everything stops. What it learns stays on your computer." width="100%">
+    <img src="assets/brand/how-it-works-light.png" alt="How Mickey works. Every request goes through the same steps, and every action passes one safety gate before it touches your screen. Hearing: hold a key and talk, or type; your voice becomes text on your computer. Seeing: it reads the app's controls through accessibility, OCR and a pixel detector. Deciding: memory of a run you approved first, then a quick local choice, then your model. Acting: the real mouse and keyboard, in any app, then it checks the result. Hear, see, decide, safety gate, act." width="100%">
   </picture>
 </p>
 
 <br>
-
-<h3 id="what-you-can-ask">What you can ask</h3>
-
-**Do a task.** "Export invoice INV-1003 as PDF." It plans, shows you the plan, and clicks through it.<br>
-**Repeat a task.** Ask for INV-1004 next time and it runs **from memory, with zero model calls**.<br>
-**Show you how.** `mickey guide "where is Export"` points at the control and says why, and never clicks.<br>
-**Try it safely first.** `mickey dry-run "click Save"` plans on your real screen and shows where it would click, without clicking.
-
-<br>
-
-<h3>The glow tells you what it is doing</h3>
-
-You never have to look away from your work. The lens on the pointer and a thin glow round its edge share one colour: white while it works, listens and thinks, **orange when it needs you**, green when it is done, red if something went wrong.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/faces-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/faces-light.png">
-    <img src="assets/brand/faces-light.png" alt="The Mickey pick in ten states: off (a white M on a dark lens), awake (a dark M on a white lens), listening (four bars that follow your voice), thinking (a turning ring), asking you (an orange exclamation mark), done (a green tick), went wrong (a red cross), stopped (a square), mouse locked (an orange padlock) and fast mode (a white bolt on a blue lens)." width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/ask-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/ask-light.png">
+    <img src="assets/brand/ask-light.png" alt="What you can ask. Do a task: 'Export invoice INV-1003 as PDF'; it plans, shows you the plan, and clicks through it. Repeat it: ask for INV-1004 next time and it runs from memory, with zero model calls. Show me how: 'Where is Export?'; it points at the control and says why, and never clicks. Try it first: a dry run plans on your real screen and shows where it would click, without clicking." width="100%">
   </picture>
 </p>
 
 <br>
 
-<h3>Faster with practice</h3>
-
-Controls it clicks again and again become reflexes, and the lens turns blue when one fires. On Windows Calculator, on one laptop, a click went from **about 2.9 s to about 0.67 s**. It is experimental and off by default (`MICKEY_REFLEX=1`), and it checks twice before it acts. [How we measured](docs/MUSCLE_MEMORY.md).
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/states-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/states-light.png">
+    <img src="assets/brand/states-light.png" alt="The glow tells you what it is doing. The Mickey pick in ten states: off (a white M on a dark lens), awake (a dark M on a white lens), listening (four bars), thinking (a turning ring), asking you (orange), done (a green tick), went wrong (a red cross), stopped (a square), mouse locked (an orange padlock) and fast mode (a white bolt on a blue lens)." width="100%">
+  </picture>
+</p>
 
 <br>
 
-<h3 id="you-stay-in-charge">You stay in charge</h3>
-
-Mickey moves a real mouse, so safety comes first. **Delete, send, pay, submit and overwrite always ask you first**, and name the exact button. Move the mouse or press Esc and everything stops.
-
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/practice-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/practice-light.png">
+    <img src="assets/brand/practice-light.png" alt="Faster with practice. Controls Mickey clicks again and again become reflexes, and the lens turns blue when one fires. About 2.9 seconds for a careful click, about 0.67 seconds once it is a reflex. Experimental, off by default. Measured on Windows Calculator, one laptop." width="100%">
+  </picture>
+  <br>
+  <sub><a href="docs/MUSCLE_MEMORY.md">How we measured</a> &nbsp;·&nbsp; turn it on with <code>MICKEY_REFLEX=1</code></sub>
+</p>
+
+<br>
+
+<p align="center" id="you-stay-in-charge">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/safety-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="assets/brand/safety-light.png">
-    <img src="assets/brand/safety-light.png" alt="Delete, send, pay, submit and overwrite always ask you first, and name the exact button. Esc stops it, or move the mouse. Your voice is turned into text on your computer. No screenshots unless you switch them on. With a model on your computer, nothing leaves it." width="100%">
+    <img src="assets/brand/safety-light.png" alt="You stay in charge. Delete, send, pay, submit and overwrite always ask you first, and name the exact button. Esc stops it, or move the mouse; any key unlocks a locked drawing. Your voice is turned into text on your computer. No screenshots unless you switch them on. With a model on your computer, nothing leaves it." width="100%">
   </picture>
+  <br>
+  <sub>Exactly what leaves your computer, and how to report a problem privately: <a href="SECURITY.md">SECURITY.md</a></sub>
 </p>
 
-Exactly what leaves your computer, and how to report a problem privately, is in [SECURITY.md](SECURITY.md).
-
 <br>
-
-<h3>Any model</h3>
-
-Use a hosted model with your own key, or **one running on your own computer, which needs no key at all**. Anything that speaks the OpenAI-compatible protocol works.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/models-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="assets/brand/models-light.png">
-    <img src="assets/brand/models-light.png" alt="Hosted: OpenAI, DeepSeek, OpenRouter. On your computer: Ollama, vLLM, llama.cpp, LM Studio." width="100%">
+    <img src="assets/brand/models-light.png" alt="Any model. A hosted model with your own key, or one running on your own computer, which needs no key at all. Hosted: OpenAI, DeepSeek, OpenRouter. On your computer: Ollama, vLLM, llama.cpp, LM Studio. None is marked tested until someone sends a report." width="100%">
   </picture>
+  <br>
+  <sub>Tried one? <a href="https://github.com/Shankaraa/mickey/issues/new/choose">Send a report</a></sub>
 </p>
 
-None of these is marked tested until someone [sends a report](https://github.com/Shankaraa/mickey/issues/new/choose).
-
 <br>
 
-<h3 id="limitations">Limitations</h3>
-
-Mickey is an early alpha. It has run on real Windows 11 and Linux desktops, and on a simulated desktop for its tests, but it will meet apps it can't handle yet. There is no packaged release, voice has not been tried with many real microphones, and painting is still rough. [What works today](docs/GUIDE.md#what-works-today) lists every feature as working or experimental.
-
-<br>
-
-<h3 id="get-started">Get started</h3>
-
-You need Python 3.10 or newer. The demo needs no key and touches nothing on your real screen.
+<p align="center" id="get-started">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/start-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/start-light.png">
+    <img src="assets/brand/start-light.png" alt="Try Mickey today. The demo needs no key and touches nothing on your real screen. Windows 10 and 11, Linux (X11), any OpenAI-compatible model, free and open source. Installers arrive with the first release." width="100%">
+  </picture>
+</p>
 
 ```bash
 git clone https://github.com/Shankaraa/mickey && cd mickey
@@ -138,25 +122,41 @@ python -m mickey demo     # a one-minute tour on a simulated desktop
 python -m mickey setup    # pick a model, once
 ```
 
-Windows and Linux installers arrive with the first release. Setup in detail, configuration and the reference are in [the guide](docs/GUIDE.md).
+<p align="center"><sub>Setup in detail, configuration and the reference: <a href="docs/GUIDE.md">the guide</a></sub></p>
 
 <br>
 
-<h3>Looking ahead</h3>
+<h3 align="center">Limitations</h3>
 
-A Mac port from a contributor is in review. Next come signed installers, more real apps tried and reported, and muscle memory on more of them. Every idea is marked works today, experimental or vision on the [roadmap](ROADMAP.md).
+<p align="center">
+  Mickey is an early alpha. It has run on real Windows 11 and Linux desktops, and on a simulated desktop for its tests,<br>
+  but it will meet apps it can't handle yet. There is no packaged release yet, and a Mac port from a contributor is in review.<br>
+  <a href="docs/GUIDE.md#what-works-today">What works today</a> marks every feature as working or experimental, and the <a href="ROADMAP.md">roadmap</a> shows what comes next.
+</p>
 
 <br>
 
-<h3 id="come-and-build-it">Come and build it</h3>
+<h3 align="center" id="come-and-build-it">Come and build it</h3>
 
 <p align="center">
   <img src="assets/brand/thanks.png" alt="The Mickey pick with a pink heart on its lens." width="110">
 </p>
 
-Mickey comes from India, and it is now an offering to the open-source world. Students, self-taught builders, designers and testers are all welcome, with any amount of experience: most of it is ordinary, readable Python. Start with the [contributing guide](CONTRIBUTING.md), pick a [starter issue](https://github.com/Shankaraa/mickey/issues?q=is%3Aopen+label%3A%22good+first+issue%22), or [say hello](https://github.com/Shankaraa/mickey/discussions).
+<p align="center">
+  Mickey comes from India, and it is now an offering to the open-source world.<br>
+  Students, self-taught builders, designers and testers are all welcome. Most of it is ordinary, readable Python.
+</p>
 
-Thank you to everyone who has sent code, tests, ideas or a bug report, including [Shankaraa](https://github.com/Shankaraa), [gardemia-desing](https://github.com/gardemia-desing) and [prashanthgit19](https://github.com/prashanthgit19).
+<p align="center">
+  <a href="CONTRIBUTING.md"><b>Contribute</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/Shankaraa/mickey/issues?q=is%3Aopen+label%3A%22good+first+issue%22"><b>Starter issues</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/Shankaraa/mickey/discussions"><b>Say hello</b></a>
+</p>
+
+<p align="center">
+  Thank you to everyone who has sent code, tests, ideas or a bug report, including<br>
+  <a href="https://github.com/Shankaraa">Shankaraa</a>, <a href="https://github.com/gardemia-desing">gardemia-desing</a> and <a href="https://github.com/prashanthgit19">prashanthgit19</a>.
+</p>
 
 <br>
 

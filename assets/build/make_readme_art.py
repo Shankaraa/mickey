@@ -1,234 +1,320 @@
-"""Every picture the README shows, from code: a soft white cloud sky, frosted glass and the deep black glass pick.
+"""Every picture the README shows, built from the design kit (kit.py) and the black glass pick (glass_pick.py).
 
-    python assets/build/make_readme_art.py
+    python assets/build/make_readme_art.py            # everything
+    python assets/build/make_readme_art.py hero ask   # just those
 
-Writes into assets/brand/ (a light and a dark look of each): hero, cards, faces, how-it-works, safety, models, plus wake (the pick
-waking up, one transparent animated PNG for both looks), thanks, social-preview and hero.png/banner.png. Nothing brown, no old pick.
-It does not touch the website (site/) or the app's own icons."""
+Writes into assets/brand/, a light and a dark look of each (their backgrounds match GitHub's own page colours, so they blend into
+the page): hero, cta, statement, how-it-works, ask, states, practice, safety, models, start; and wake (the pick waking up, one
+transparent animated PNG), thanks, social-preview, hero.png and banner.png. It does not touch the website or the app's icons."""
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import glass_pick as gp  # noqa: E402
-import glass_ui as gu  # noqa: E402
+import kit as k  # noqa: E402
 import make_faces  # noqa: E402
 import make_studio as ms  # noqa: E402
-import studio as st  # noqa: E402
 import wordmark as wm  # noqa: E402
 
-W = 1600
+W = k.W
 OUT = ms.OUT
+T = k.THEME
+
+# type scale: the README shows a 1600 px picture at about 880 px, so everything is drawn at about 1.8x
+H1, LEAD, COL_T, COL_B, BIG = 68, 32, 38, 28, 84
 
 
-def _glow(img: Image.Image, cx, cy, rx, ry, colour, strength, blur) -> None:
-    m = Image.new("L", img.size, 0)
-    ImageDraw.Draw(m).ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=255)
-    m = m.filter(ImageFilter.GaussianBlur(blur)).point(lambda v: int(v * strength))
-    layer = Image.new("RGBA", img.size, tuple(colour) + (255,))
-    layer.putalpha(m)
-    img.alpha_composite(layer)
+def crop_to(img: Image.Image, bottom: int) -> Image.Image:
+    return img.crop((0, 0, W, min(img.height, bottom)))
 
 
-def _text_w(s, size, weight):
-    return st.width(s, size, weight)
+def mic(img, cx, cy, s, colour):
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((cx - s * 0.18, cy - s * 0.42, cx + s * 0.18, cy + s * 0.12), s * 0.18, outline=colour, width=3)
+    d.arc((cx - s * 0.34, cy - s * 0.30, cx + s * 0.34, cy + s * 0.28), 20, 160, fill=colour, width=3)
+    d.line((cx, cy + s * 0.28, cx, cy + s * 0.44), fill=colour, width=3)
 
 
+# ---------------------------------------------------------------------------------------------------------------- hero
 def hero(theme: str) -> Image.Image:
-    """The pick, large and centred, floating in a cloud sky, with the lettering under it."""
-    h = 800
-    light = theme == "light"
-    img = gu.clouds(W, h, theme, seed=3)
-    _glow(img, W / 2, 250, 330, 230, (255, 255, 255) if light else (90, 110, 210), 0.95 if light else 0.35, 70)
-    _glow(img, W / 2, 384, 160, 16, (40, 56, 100) if light else (0, 0, 0), 0.22 if light else 0.6, 16)     # a soft floor shadow
-    pk = gp.tight(330, "idle")
-    img.alpha_composite(pk, (W // 2 - pk.width // 2, 64))
-    ink = gu.INK[theme]
-    d = ImageDraw.Draw(img)
-    meet_size = 96
-    word = wm.word(150, ink)
-    mw = _text_w("Meet", meet_size, "SemiBold")
-    gap = 26
-    total = mw + gap + word.width
+    t = T[theme]
+    img = k.canvas(800, theme)
+    meet = 100
+    mw = k.width("Meet", meet, "Semibold")
+    wh = 158
+    wmask = wm.word_mask(wh)
+    gap = 30
+    total = mw + gap + wmask.width
     x0 = (W - total) // 2
-    base_y = 548
-    st.T(d, (x0, base_y - 92), "Meet", meet_size, ink, "SemiBold", -0.02)
-    img.alpha_composite(word, (int(x0 + mw + gap), base_y - 122))
-    tag = "Say it. Mickey does it."
-    st.T(d, (W // 2, 640), tag, 40, ink, "Regular", anchor="mm")
-    st.T(d, (W // 2, 704), "Open source  ·  Windows and Linux  ·  Any model", 24, gu.FAINT[theme], "Regular", anchor="mm")
-    return img.convert("RGB")
-
-
-def icon(d, kind, cx, cy, s, col, w=5):
-    if kind == "window":
-        st.rr(d, (cx - s * 0.42, cy - s * 0.34, cx + s * 0.42, cy + s * 0.34), s * 0.10, outline=col, w=w)
-        d.line((cx - s * 0.42, cy - s * 0.14, cx + s * 0.42, cy - s * 0.14), fill=col, width=w)
-        d.ellipse((cx - s * 0.32, cy - s * 0.26, cx - s * 0.24, cy - s * 0.18), fill=col)
-    elif kind == "esc":
-        st.rr(d, (cx - s * 0.44, cy - s * 0.30, cx + s * 0.44, cy + s * 0.30), s * 0.12, outline=col, w=w)
-        st.T(d, (cx, cy + 1), "Esc", int(s * 0.30), col, "SemiBold", anchor="mm")
-    elif kind == "chip":
-        st.rr(d, (cx - s * 0.30, cy - s * 0.30, cx + s * 0.30, cy + s * 0.30), s * 0.08, outline=col, w=w)
-        for k in (-0.12, 0.12):
-            d.line((cx + k * s, cy - s * 0.44, cx + k * s, cy - s * 0.30), fill=col, width=w)
-            d.line((cx + k * s, cy + s * 0.30, cx + k * s, cy + s * 0.44), fill=col, width=w)
-            d.line((cx - s * 0.44, cy + k * s, cx - s * 0.30, cy + k * s), fill=col, width=w)
-            d.line((cx + s * 0.30, cy + k * s, cx + s * 0.44, cy + k * s), fill=col, width=w)
-    elif kind == "cloud":
-        d.arc((cx - s * 0.44, cy - s * 0.10, cx - s * 0.04, cy + s * 0.30), 90, 270, fill=col, width=w)
-        d.arc((cx - s * 0.26, cy - s * 0.36, cx + s * 0.20, cy + s * 0.10), 180, 340, fill=col, width=w)
-        d.arc((cx + s * 0.02, cy - s * 0.14, cx + s * 0.44, cy + s * 0.30), 270, 90, fill=col, width=w)
-        d.line((cx - s * 0.24, cy + s * 0.30, cx + s * 0.23, cy + s * 0.30), fill=col, width=w)
-    else:
-        ms.line_icon(d, kind, cx, cy, s, col, w)
-
-
-def _card(img, theme, box, kind, title, body, accent=None, title_size=36, body_size=23):
-    x0, y0, x1, y1 = box
-    gu.glass(img, box, 38, theme)
-    acc = accent or gu.ACCENT[theme]
-    gu.icon_tile(img, (x0 + 32, y0 + 32, x0 + 120, y0 + 120), 26, theme, accent=acc)
-    d = ImageDraw.Draw(img)
-    icon(d, kind, x0 + 76, y0 + 76, 64, acc, 5)
-    st.T(d, (x0 + 32, y0 + 150), title, title_size, gu.INK[theme], "SemiBold", -0.01)
-    yy = y0 + 150 + title_size + 20
-    for ln in ms._wrap(body, body_size, (x1 - x0) - 64, "Regular"):
-        st.T(d, (x0 + 32, yy), ln, body_size, gu.SUB[theme], "Regular"); yy += int(body_size * 1.42)
-
-
-def cards(theme: str) -> Image.Image:
-    h = 440
-    img = gu.clouds(W, h, theme, seed=21)
-    items = [("window", "Any app", "It looks, points, clicks and types like a person, so an app does not need an API."),
-             ("spark", "Any model", "Hosted, or running on your own computer. You choose, and your key stays yours."),
-             ("shield", "You stay in charge", "It asks before it deletes, sends or pays. Move the mouse or press Esc and everything stops.")]
-    m, gap = 56, 28
-    cw = (W - 2 * m - 2 * gap) // 3
-    for i, (kind, title, body) in enumerate(items):
-        x = m + i * (cw + gap)
-        _card(img, theme, (x, 46, x + cw, h - 46), kind, title, body)
-    return img.convert("RGB")
-
-
-def how(theme: str) -> Image.Image:
-    h = 900
-    img = gu.clouds(W, h, theme, seed=33)
-    d = ImageDraw.Draw(img)
-    steps = [("mic", "Hear you", "Speak or type. Speech is turned into text on your computer."),
-             ("eye", "See the screen", "Accessibility, OCR and a pixel detector. A vision model only if you allow it."),
-             ("spark", "Decide", "Memory first, then a quick decision, then your model. What worked once repeats free."),
-             ("shield", "Safety gate", "Every action is allowed, asked about or blocked. Delete, send, pay and submit always ask."),
-             ("cursor", "Click and type", "The real mouse and keyboard, in any app. Then it checks the result.")]
-    cw, gap, x0, y0 = 276, 22, 56, 110
-    for i, (kind, title, body) in enumerate(steps):
-        x = x0 + i * (cw + gap)
-        gate = kind == "shield"
-        acc = (222, 150, 30) if gate else gu.ACCENT[theme]
-        gu.glass(img, (x, y0, x + cw, y0 + 500), 36, theme)
-        gu.icon_tile(img, (x + 28, y0 + 30, x + 116, y0 + 118), 26, theme, accent=acc)
-        d = ImageDraw.Draw(img)
-        icon(d, kind, x + 72, y0 + 74, 64, acc, 4)
-        st.T(d, (x + 30, y0 + 152), f"0{i + 1}", 22, gu.FAINT[theme], "SemiBold")
-        st.T(d, (x + 30, y0 + 186), title, 32, gu.INK[theme], "SemiBold", -0.01)
-        yy = y0 + 246
-        for ln in ms._wrap(body, 22, cw - 60, "Regular"):
-            st.T(d, (x + 30, yy), ln, 22, gu.SUB[theme], "Regular"); yy += 32
-    gu.glass(img, (56, 670, W - 56, 758), 44, theme, tint=1.15)
-    d = ImageDraw.Draw(img)
-    st.T(d, (W // 2, 714), "Move the mouse or press Esc, and everything stops.  What it learns stays on your computer.", 25, gu.INK[theme], "SemiBold", anchor="mm")
-    return img.convert("RGB")
-
-
-def safety(theme: str) -> Image.Image:
-    h = 570
-    img = gu.clouds(W, h, theme, seed=41)
-    chips = ["Delete", "Send", "Pay", "Submit", "Overwrite"]
-    cw, chh, gap = 210, 76, 22
-    total = len(chips) * cw + (len(chips) - 1) * gap
-    x = (W - total) // 2
-    red = (226, 88, 88)
-    for c in chips:
-        gu.glass(img, (x, 60, x + cw, 60 + chh), chh // 2, theme, tint=1.2)
-        d = ImageDraw.Draw(img)
-        d.ellipse((x + 30, 60 + chh / 2 - 7, x + 44, 60 + chh / 2 + 7), fill=red)
-        st.T(d, (x + 60, 60 + chh / 2), c, 28, gu.INK[theme], "SemiBold", anchor="lm")
-        x += cw + gap
-    d = ImageDraw.Draw(img)
-    st.T(d, (W // 2, 172), "always ask you first, and name the exact button", 24, gu.FAINT[theme], "Regular", anchor="mm")
-    items = [("esc", "Esc stops it", "Or move the mouse. Any key unlocks a locked drawing."),
-             ("mic", "Your voice stays here", "Turned into text on your computer."),
-             ("eye", "No screenshots", "Unless you switch them on."),
-             ("chip", "Local model", "With a model on your computer, nothing leaves it.")]
-    m, g = 56, 24
-    cw = (W - 2 * m - 3 * g) // 4
-    for i, (kind, title, body) in enumerate(items):
-        x = m + i * (cw + g)
-        _card(img, theme, (x, 236, x + cw, h - 56), kind, title, body, title_size=30, body_size=22)
-    return img.convert("RGB")
-
-
-def models(theme: str) -> Image.Image:
-    h = 420
-    img = gu.clouds(W, h, theme, seed=55)
-    row1 = [("OpenAI", "cloud"), ("DeepSeek", "cloud"), ("OpenRouter", "cloud"), ("Ollama", "local")]
-    row2 = [("vLLM", "local"), ("llama.cpp", "local"), ("LM Studio", "local")]
-    cw, chh, gap = 330, 130, 24
-    for r_, row in enumerate((row1, row2)):
-        total = len(row) * cw + (len(row) - 1) * gap
-        x = (W - total) // 2
-        y = 50 + r_ * (chh + gap)
-        for name, kind in row:
-            gu.glass(img, (x, y, x + cw, y + chh), 34, theme)
-            acc = gu.ACCENT[theme] if kind == "cloud" else (40, 168, 120)
-            gu.icon_tile(img, (x + 24, y + 29, x + 96, y + 101), 22, theme, accent=acc)
-            d = ImageDraw.Draw(img)
-            icon(d, "cloud" if kind == "cloud" else "chip", x + 60, y + 65, 52, acc, 4)
-            st.T(d, (x + 118, y + 48), name, 30, gu.INK[theme], "SemiBold", anchor="lm")
-            st.T(d, (x + 118, y + 88), "Hosted" if kind == "cloud" else "On your computer", 20, gu.SUB[theme], "Regular", anchor="lm")
-            x += cw + gap
-    return img.convert("RGB")
-
-
-def rounded(img: Image.Image, r: int = 44) -> Image.Image:
-    """Soft rounded corners, so each picture floats on the page like a card instead of sitting in a hard box."""
-    img = img.convert("RGBA")
-    k = 4
-    m = Image.new("L", (img.width * k, img.height * k), 0)
-    ImageDraw.Draw(m).rounded_rectangle((0, 0, img.width * k - 1, img.height * k - 1), r * k, fill=255)
-    img.putalpha(m.resize(img.size, Image.LANCZOS))
+    base = 150
+    k.gradient_text(img, (x0, base), "Meet", meet, t["g1"], t["g2"], "Semibold", anchor="ls")
+    img.alpha_composite(k.gradient_fill(wmask, t["g2"], t["g3"] if theme == "light" else t["g1"]), (int(x0 + mw + gap), int(base - wh * 0.74)))
+    k.para(img, W // 2, 190, "A free AI helper that uses your computer for you.", theme, LEAD, 1400)
+    box = (60, 262, W - 60, 790)
+    k.glow_panel(img, box, theme, centre=(W / 2, 540), rx=560, ry=230)
+    k.text(img, (W / 2, 330), "Say it. Mickey does it.", 50, t["ink"], "Regular", anchor="mt")
+    card = (420, 420, 1180, 590)
+    k.card(img, card, 30, theme)
+    k.text(img, (462, 470), "Export invoice INV-1003 as PDF", 30, t["ink"], "Regular", anchor="lm")
+    k.text(img, (462, 548), "+", 36, t["faint"], "Light", anchor="lm")
+    k.pill(img, (500, 528, 744, 568), theme, "Hold Ctrl+Shift+M", 20)
+    k.text(img, (1080, 548), "Any model", 22, t["sub"], "Regular", anchor="rm")
+    mic(img, 1130, 548, 40, t["sub"])
+    for i, label in enumerate(("Show me how", "Try it first")):
+        bx = 420 + i * 388
+        k.card(img, (bx, 616, bx + 372, 672), 28, theme, shadow=0.4)
+        k.text(img, (bx + 186, 644), label, 22, t["sub"], "Regular", anchor="mm")
+    pk = gp.tight(118, "idle")
+    img.alpha_composite(pk, (842, 476))      # the pointer rests just after the request, its tip at the text
     return img
 
 
-def main() -> list[Path]:
+def cta(theme: str) -> Image.Image:
+    img = Image.new("RGBA", (560, 120), T[theme]["page"] + (255,))
+    k.pill(img, (80, 20, 480, 100), theme, "Get started", 30, fill="gradient")
+    return img
+
+
+# ----------------------------------------------------------------------------------------------- the statement panel
+def statement(theme: str) -> Image.Image:
+    t = T[theme]
+    img = k.canvas(600, theme)
+    k.panel(img, (60, 30, W - 60, 570), 48, t["panel"])
+    lines = [[("Say what you want,", False)], [("and ", False), ("watch", True), (" it happen", False)], [("on your own screen.", False)]]
+    y = 300 - int(BIG * 1.18 * 1.5)
+    for segs in lines:
+        total = sum(k.width(s, BIG, "Regular") for s, _ in segs)
+        x = (W - total) // 2
+        for s, g in segs:
+            if g:
+                k.gradient_text(img, (x, y), s, BIG, t["g1"], t["g3"] if theme == "light" else t["g2"], "Regular")
+            else:
+                k.text(img, (x, y), s, BIG, t["ink"], "Regular")
+            x += k.width(s, BIG, "Regular")
+        y += int(BIG * 1.18)
+    return img
+
+
+# ------------------------------------------------------------------------------------------------------ sections
+def section_head(img, theme, title, lead, y=40, maxw=1380):
+    y = k.headline(img, y, title, theme, H1)
+    return k.para(img, W // 2, y + 18, lead, theme, LEAD - 4, maxw)
+
+
+def how(theme: str) -> Image.Image:
+    t = T[theme]
+    img = k.canvas(900, theme)
+    y = section_head(img, theme, "How Mickey works",
+                     "Every request goes through the same steps, and every action passes one safety gate before it touches your screen.")
+    k.columns(img, y + 50, [("Hearing", "Hold a key and talk, or type. Your voice becomes text on your computer."),
+                            ("Seeing", "It reads the app's controls: accessibility, OCR and a pixel detector."),
+                            ("Deciding", "Memory of a run you approved first, then a quick local choice, then your model."),
+                            ("Acting", "The real mouse and keyboard, in any app. Then it checks the result.")],
+              theme, title_size=COL_T, body_size=COL_B)
+    box = (60, 640, W - 60, 880)
+    k.glow_panel(img, box, theme, rx=520, ry=100)
+    steps = ["Hear", "See", "Decide", "Safety gate", "Act"]
+    cw, ch, gap = 236, 84, 56
+    x = (W - (len(steps) * cw + (len(steps) - 1) * gap)) // 2
+    cy = 760
+    for i, s in enumerate(steps):
+        k.card(img, (x, cy - ch // 2, x + cw, cy + ch // 2), ch // 2, theme, shadow=0.6)
+        if s == "Safety gate":
+            ImageDraw.Draw(img).ellipse((x + 28, cy - 7, x + 42, cy + 7), fill=(240, 170, 40))
+            k.text(img, (x + cw / 2 + 12, cy), s, 28, t["ink"], "Semibold", anchor="mm")
+        else:
+            k.text(img, (x + cw / 2, cy), s, 28, t["ink"], "Semibold", anchor="mm")
+        if i < len(steps) - 1:
+            ax = x + cw + 12
+            d = ImageDraw.Draw(img)
+            d.line((ax, cy, ax + gap - 24, cy), fill=t["faint"], width=3)
+            d.polygon([(ax + gap - 30, cy - 7), (ax + gap - 20, cy), (ax + gap - 30, cy + 7)], fill=t["faint"])
+        x += cw + gap
+    return img
+
+
+def ask(theme: str) -> Image.Image:
+    img = k.canvas(900, theme)
+    y = section_head(img, theme, "What you can ask", "Talk to it the way you would ask a colleague sitting next to you.")
+    b = k.columns(img, y + 50, [("Do a task", "\u201cExport invoice INV-1003 as PDF.\u201d It plans, shows you the plan, and clicks through it."),
+                                ("Repeat it", "Ask for INV-1004 next time and it runs from memory, with zero model calls."),
+                                ("Show me how", "\u201cWhere is Export?\u201d It points at the control and says why, and never clicks."),
+                                ("Try it first", "A dry run plans on your real screen and shows where it would click, without clicking.")],
+                  theme, title_size=COL_T, body_size=COL_B)
+    return crop_to(img, b + 40)
+
+
+def states(theme: str) -> Image.Image:
+    t = T[theme]
+    img = k.canvas(1100, theme)
+    y = section_head(img, theme, "The glow tells you what it is doing",
+                     "White while it works, listens and thinks. Orange when it needs you. Green when it is done. Red if something went wrong. Blue when muscle memory makes it fast.")
+    top = y + 40
+    box = (60, top, W - 60, top + 640)
+    k.glow_panel(img, box, theme, rx=600, ry=260)
+    cw = (W - 120) // 5
+    for i, (face, label) in enumerate(make_faces.FACES):
+        cx = 60 + (i % 5) * cw + cw // 2
+        ry = top + 40 + (i // 5) * 300
+        pk = gp.tight(190, face)
+        img.alpha_composite(pk, (cx - 95, ry))
+        k.text(img, (cx, ry + 214), label, 26, t["ink"], "Semibold", anchor="mt")
+    return crop_to(img, box[3] + 30)
+
+
+def _two_col(theme, title, lead, extra_fn, panel_fn, h=640):
+    t = T[theme]
+    img = k.canvas(h, theme)
+    lx, lw = 90, 620
+    k.text(img, (lx, 120), title, 56, t["ink"], "Semibold")
+    y = k.para(img, lx, 210, lead, theme, COL_B + 2, lw, centre=False, lh=1.5)
+    extra_fn(img, lx, y + 24)
+    box = (780, 30, W - 60, h - 30)
+    k.glow_panel(img, box, theme)
+    panel_fn(img, box)
+    return img
+
+
+def practice(theme: str) -> Image.Image:
+    t = T[theme]
+
+    def extra(img, x, y):
+        y = k.bullets(img, x, y, ["About 2.9 s for a careful click", "About 0.67 s once it is a reflex", "Experimental, off by default"], theme, 28)
+        k.text(img, (x, y + 10), "Windows Calculator, one laptop. See docs/MUSCLE_MEMORY.md", 20, t["faint"])
+
+    def right(img, box):
+        x0, y0, x1, y1 = box
+        cx = (x0 + x1) // 2
+        pk = gp.tight(170, "fast")
+        img.alpha_composite(pk, (cx - 85, y0 + 40))
+        c = (x0 + 80, y0 + 260, x1 - 80, y1 - 50)
+        k.card(img, c, 28, theme)
+        bx0, bx1 = c[0] + 160, c[2] - 130
+        for i, (label, frac, val, hot) in enumerate((("Careful", 1.0, "2.9 s", False), ("Reflex", 0.23, "0.67 s", True))):
+            yy = c[1] + 80 + i * 90
+            k.text(img, (c[0] + 40, yy), label, 26, t["ink"], "Semibold", anchor="lm")
+            k.panel(img, (bx0, yy - 12, bx1, yy + 12), 12, t["chip"])
+            if hot:
+                g = k.gradient_fill(Image.new("L", (int((bx1 - bx0) * frac), 24), 255), t["g1"], t["g2"])
+                g.putalpha(k._aa_round(g.size, (0, 0, g.width - 1, 23), 12))
+                img.alpha_composite(g, (bx0, yy - 12))
+            else:
+                k.panel(img, (bx0, yy - 12, bx0 + (bx1 - bx0) * frac, yy + 12), 12, t["faint"])
+            k.text(img, (c[2] - 40, yy), val, 26, t["ink"], "Semibold", anchor="rm")
+
+    return _two_col(theme, "Faster with practice",
+                    "Controls Mickey clicks again and again become reflexes, and the lens turns blue when one fires.", extra, right)
+
+
+def safety(theme: str) -> Image.Image:
+    t = T[theme]
+    img = k.canvas(1000, theme)
+    y = section_head(img, theme, "You stay in charge",
+                     "Mickey moves a real mouse, so safety comes first. These always ask you first, and name the exact button.")
+    chips = ["Delete", "Send", "Pay", "Submit", "Overwrite"]
+    cw, ch, gap = 236, 80, 24
+    x = (W - (len(chips) * cw + (len(chips) - 1) * gap)) // 2
+    cy = y + 80
+    for c in chips:
+        k.card(img, (x, cy - ch // 2, x + cw, cy + ch // 2), ch // 2, theme, shadow=0.6)
+        ImageDraw.Draw(img).ellipse((x + 40, cy - 8, x + 56, cy + 8), fill=t["red"])
+        k.text(img, (x + 74, cy), c, 30, t["ink"], "Semibold", anchor="lm")
+        x += cw + gap
+    b = k.columns(img, cy + 110, [("Esc stops it", "Or move the mouse. Any key unlocks a locked drawing."),
+                                  ("Your voice stays here", "It is turned into text on your computer."),
+                                  ("No screenshots", "Unless you switch them on yourself."),
+                                  ("Local model", "With a model on your computer, nothing leaves it.")],
+                  theme, title_size=COL_T - 2, body_size=COL_B)
+    return crop_to(img, b + 40)
+
+
+def models(theme: str) -> Image.Image:
+    t = T[theme]
+
+    def extra(img, x, y):
+        k.para(img, x, y, "None is marked tested until someone sends a report.", theme, 22, 620, centre=False, colour=t["faint"])
+
+    def right(img, box):
+        x0, y0, x1, y1 = box
+        c = (x0 + 110, y0 + 50, x1 - 110, y1 - 50)
+        k.card(img, c, 28, theme)
+        rows = [("OpenAI", "Hosted"), ("DeepSeek", "Hosted"), ("OpenRouter", "Hosted"), ("Ollama", "On your computer"),
+                ("vLLM", "On your computer"), ("llama.cpp", "On your computer"), ("LM Studio", "On your computer")]
+        step = (c[3] - c[1] - 40) / len(rows)
+        for i, (name, kind) in enumerate(rows):
+            yy = c[1] + 20 + step * (i + 0.5)
+            col = t["g2"] if kind == "Hosted" else t["green"]
+            ImageDraw.Draw(img).ellipse((c[0] + 40, yy - 7, c[0] + 54, yy + 7), fill=col)
+            k.text(img, (c[0] + 76, yy), name, 28, t["ink"], "Regular", anchor="lm")
+            k.text(img, (c[2] - 40, yy), kind, 22, t["faint"], "Regular", anchor="rm")
+
+    return _two_col(theme, "Any model",
+                    "A hosted model with your own key, or one running on your own computer, which needs no key at all. Anything that speaks the OpenAI-compatible protocol works.",
+                    extra, right)
+
+
+def start(theme: str) -> Image.Image:
+    t = T[theme]
+
+    def extra(img, x, y):
+        y = k.bullets(img, x, y, ["Windows 10 and 11", "Linux (X11)", "Any OpenAI-compatible model", "Free and open source"], theme, 28)
+        k.text(img, (x, y + 10), "Installers arrive with the first release.", 22, t["faint"])
+
+    def right(img, box):
+        x0, y0, x1, y1 = box
+        c = (x0 + 70, y0 + 110, x1 - 70, y1 - 110)
+        k.card(img, c, 24, theme)
+        d = ImageDraw.Draw(img)
+        for i, col in enumerate(((255, 95, 87), (254, 188, 46), (40, 200, 64))):
+            d.ellipse((c[0] + 28 + i * 26, c[1] + 24, c[0] + 44 + i * 26, c[1] + 40), fill=col)
+        lines = ["git clone https://github.com/Shankaraa/mickey", "cd mickey && pip install -e .", "python -m mickey demo", "python -m mickey setup"]
+        f = k.mono(20)
+        for i, ln in enumerate(lines):
+            yy = c[1] + 90 + i * 52
+            d.text((c[0] + 36, yy), "$", font=f, fill=t["faint"])
+            d.text((c[0] + 62, yy), ln, font=f, fill=t["ink"])
+
+    return _two_col(theme, "Try Mickey today", "The demo needs no key and touches nothing on your real screen.", extra, right)
+
+
+# ---------------------------------------------------------------------------------------------------------- build
+BUILD = {"hero": hero, "cta": cta, "statement": statement, "how-it-works": how, "ask": ask, "states": states,
+         "practice": practice, "safety": safety, "models": models, "start": start}
+
+
+def main(only=None) -> list[Path]:
     out: list[Path] = []
     OUT.mkdir(parents=True, exist_ok=True)
     for name in ("light", "dark"):
-        for stem, fn in (("hero", hero), ("cards", cards), ("how-it-works", how), ("safety", safety), ("models", models),
-                         ("faces", make_faces.sheet)):
+        for stem, fn in BUILD.items():
+            if only and stem not in only:
+                continue
             p = OUT / f"{stem}-{name}.png"
-            rounded(fn(name)).save(p, optimize=True)
+            fn(name).convert("RGB").save(p, optimize=True)
             out.append(p)
-    hero_l = gu.clouds(W, 800, "light", seed=3)          # the copies are full bleed: redraw the hero without its rounded corners
-    hero_l.alpha_composite(Image.open(OUT / "hero-light.png").convert("RGBA"))
-    hero_l = hero_l.convert("RGB")
+    if only:
+        return out
+    hero_l = Image.open(OUT / "hero-light.png").convert("RGB")
     for n in ("hero.png", "banner.png"):
         p = OUT / n
-        hero_l.save(p, optimize=True); out.append(p)
+        hero_l.save(p, optimize=True)
+        out.append(p)
     p = OUT / "social-preview.png"
     hero_l.resize((1280, 640), Image.LANCZOS).save(p, optimize=True)
     (ms.ROOT / "assets" / "social-preview.png").write_bytes(p.read_bytes())
     out.append(p)
     p = OUT / "thanks.png"
-    gp.tight(240, "heart").save(p, optimize=True); out.append(p)
+    gp.tight(240, "heart").save(p, optimize=True)
+    out.append(p)
     out.append(make_faces.wake())
     return out
 
 
 if __name__ == "__main__":
-    for p in main():
+    only = sys.argv[1:] or None
+    for p in main(only):
         print("wrote", p.relative_to(ms.ROOT), f"{p.stat().st_size / 1e6:.2f} MB")
