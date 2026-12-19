@@ -7,8 +7,10 @@ transitions by task. Only episodes the user marked successful, and human demonst
 
 from __future__ import annotations
 
+import functools
 import json
 import queue
+import re
 import sqlite3
 import threading
 import time
@@ -72,6 +74,47 @@ def _arr(b: Optional[bytes]) -> Optional[np.ndarray]:
     return None if b is None else np.frombuffer(b, dtype=np.float32).copy()
 
 
+_TRIGGER = re.compile(r"\d{4}|[A-Za-z0-9+/=_\-]{24,}|BEGIN|sk-|gh[pousr]_|pass|pwd|pin|otp|secret", re.I)
+
+
+@functools.lru_cache(maxsize=8192)
+def _redacted(text: str) -> str:
+    """redact(), but only the strings that could hold a secret pay for it, and a repeated label is paid for once.
+    Element names repeat on every step, so this keeps saving a step cheap."""
+    if not _TRIGGER.search(text):
+        return text
+    from ..agent.safety import redact
+    return redact(text)
+
+
+def _clean_strs(d):
+    """Redacts every plain string in a flat dict (names, titles, values)."""
+    return {k: (_redacted(v) if isinstance(v, str) and v else v) for k, v in d.items()} if isinstance(d, dict) else d
+
+
+def _without_secrets(action: dict, elements: list, next_elements: Optional[list], locator=None, title: str = "",
+                     next_title: str = ""):
+    """What is typed, what a field holds and what labels say can be a card number or a password the user chose to
+    type. The agent may do that step, but memory must not keep it: it is replaced before it is stored."""
+    from ..agent.safety import is_secret_field, redact
+
+    def clean_els(els):
+        if not isinstance(els, list):
+            return els
+        return [_clean_strs(e) for e in els]
+    action = dict(action) if isinstance(action, dict) else action
+    if isinstance(action, dict):
+        text = action.get("text")
+        if isinstance(text, str) and text:
+            target = next((e for e in (elements or []) if isinstance(e, dict) and e.get("id") == action.get("target")), None)
+            into_secret_field = bool(target and is_secret_field(str(target.get("name") or ""), target.get("extra")))
+            action["text"] = "[REDACTED]" if into_secret_field and action.get("type") == "type" else redact(text)
+        if isinstance(action.get("reason"), str):
+            action["reason"] = redact(action["reason"])
+    return (action, clean_els(elements), clean_els(next_elements) if next_elements is not None else None,
+            _clean_strs(locator) if locator else locator, _redacted(title or ""), _redacted(next_title or ""))
+
+
 class Store:
     def __init__(self, path: Optional[Path] = None):
         self.path = Path(path) if path else data_dir() / "memory.sqlite3"
@@ -79,6 +122,7 @@ class Store:
         self.db = sqlite3.connect(str(self.path), check_same_thread=False)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA foreign_keys=ON")
+        self.db.execute("PRAGMA secure_delete=ON")   # deleted rows are overwritten, so `forget` really forgets
         self.db.executescript(SCHEMA)
         self._migrate()
         self._q: queue.Queue = queue.Queue()
@@ -140,8 +184,9 @@ class Store:
 
     def begin_episode(self, app: str, task: str, source: str = "agent", name: Optional[str] = None) -> int:
         with self._lock:
+            from ..agent.safety import redact
             cur = self.db.execute("INSERT INTO episodes(app, task, source, name, started) VALUES (?,?,?,?,?)",
-                                  (app, task, source, name, time.time()))
+                                  (app, redact(task or ""), source, name, time.time()))
             self.db.commit()
             return int(cur.lastrowid)
 
@@ -190,6 +235,8 @@ class Store:
     def add(self, ep: int, step: int, app: str, title: str, state, next_state, action_vec, action: dict,
             locator: Optional[dict], elements: list, fingerprint: str = "", next_fingerprint: str = "",
             verified: bool = True, next_elements: Optional[list] = None, next_title: str = "") -> int:
+        action, elements, next_elements, locator, title, next_title = _without_secrets(
+            action, elements, next_elements, locator, title, next_title)
         with self._lock:
             cur = self.db.execute(
                 "INSERT INTO transitions(episode, step, app, title, state, next_state, action_vec, action, locator, "
@@ -206,10 +253,13 @@ class Store:
         with self._lock:
             rows = self.db.execute(sql, args).fetchall()
         for r in rows:
-            yield Transition(r[0], r[1], r[2], r[3], r[4] or "", _arr(r[5]), _arr(r[6]), _arr(r[7]),
-                             json.loads(r[8]), json.loads(r[9]) if r[9] else None,
-                             json.loads(r[10]) if r[10] else [], r[11] or "", r[12] or "",
-                             json.loads(r[13]) if r[13] else None, r[14] or "", r[15] or 0.0, bool(r[16]))
+            try:
+                yield Transition(r[0], r[1], r[2], r[3], r[4] or "", _arr(r[5]), _arr(r[6]), _arr(r[7]),
+                                 json.loads(r[8]), json.loads(r[9]) if r[9] else None,
+                                 json.loads(r[10]) if r[10] else [], r[11] or "", r[12] or "",
+                                 json.loads(r[13]) if r[13] else None, r[14] or "", r[15] or 0.0, bool(r[16]))
+            except (ValueError, TypeError):
+                log.warning("skipped one damaged step (id %s) in memory", r[0])   # one bad row must not hide the rest
 
     _COLS = ("t.id, t.episode, t.step, t.app, t.title, t.state, t.next_state, t.action_vec, t.action, t.locator, "
              "t.elements, t.fingerprint, t.next_fingerprint, t.next_elements, t.next_title, t.ts, t.verified")
@@ -344,7 +394,13 @@ class Store:
                 n_cards = self.db.execute("DELETE FROM cards WHERE app=?", (app,)).rowcount
             if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='reflexes'").fetchone():
                 self.db.execute("DELETE FROM reflexes WHERE app=?", (app,))
+            if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='habits'").fetchone():
+                self.db.execute("DELETE FROM habits WHERE app=?", (app,))
             self.db.commit()
+            try:
+                self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")   # the write-ahead log keeps old pages until this
+            except sqlite3.Error:
+                pass
         log.info("forgot %s: %d runs, %d steps, %d cards", app, len(ids), n_steps, n_cards)
         return {"episodes": len(ids), "steps": n_steps, "cards": n_cards}
 

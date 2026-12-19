@@ -244,6 +244,9 @@ class Variant:
         return Variant(Effect.from_dict(d["effect"]), float(d.get("w", 1.0)), int(d.get("n", 1)), float(d.get("last", 0.0)))
 
 
+MAX_IMPORT_CARDS = 5000   # a hostile file cannot make import unbounded
+
+
 @dataclass
 class Card:
     app: str
@@ -541,15 +544,20 @@ class CardBook:
             raise ValueError("not a mickey card export")
         now = now or time.time()
         parsed: list[Card] = []
-        for d in data.get("cards", []):
+        raw = data.get("cards", [])
+        for d in (raw[:MAX_IMPORT_CARDS] if isinstance(raw, list) else []):
             try:
                 d = dict(d)
                 d["local_n"] = 0                # nothing from a file counts as seen on this machine
                 c = Card.from_dict(d)
             except (KeyError, TypeError, ValueError, AttributeError):
                 continue
-            if find_secrets(c.label) or find_secrets(c.ctrl) or find_secrets(c.ctx) or _value_key(c.ctrl):
-                continue
+            try:
+                if (max(len(c.label), len(c.ctrl), len(c.ctx)) > 500 or c.n < 0 or find_secrets(c.label)
+                        or find_secrets(c.ctrl) or find_secrets(c.ctx) or _value_key(c.ctrl)):
+                    continue
+            except (TypeError, ValueError, AttributeError):
+                continue                        # a card with a non-text field is skipped, the rest still import
             c.nexts = {k: v for k, v in c.nexts.items() if not find_secrets(k) and not _value_key(k)}
             parsed.append(c)
         for app in {c.app for c in parsed}:

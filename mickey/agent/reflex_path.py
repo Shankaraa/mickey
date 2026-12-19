@@ -29,7 +29,7 @@ from ..memory.cards import title_key
 from ..memory.reflex import FIRE_BITS, FIRE_ROLES, Reflex, fingerprint, look_gap, rect_from_anchor
 from ..perception import fingerprint as fp
 from .killswitch import Stopped
-from .safety import ALLOW, GateContext
+from .safety import ALLOW, DIALOG_ANSWERS, GateContext, answer_word
 from .settle import wait_settled
 
 log = get_logger("reflex")
@@ -41,6 +41,31 @@ MARGIN = 24                 # the verify patch includes this much around the con
 def enabled() -> bool:
     import os
     return (os.environ.get("MICKEY_REFLEX") or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def label_mode() -> bool:
+    """MICKEY_REFLEX_LABEL=1: when a control's pixels no longer match (a new theme, a new scale), fire anyway if the
+    text read from the patch is exactly the control's name. Everything else (place, gate, result check) is unchanged."""
+    import os
+    return (os.environ.get("MICKEY_REFLEX_LABEL") or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+LABEL_MIN_CHARS = 4          # short labels ("Edit", "OK") are too easy to misread as each other: pixels only
+LABEL_MIN_CONF = 0.85
+
+
+def _label_matches(agent, before, inner, r) -> bool:
+    from ..memory.reflex import _name_words
+    want = _name_words(r.label.split())
+    if len("".join(sorted(want))) < LABEL_MIN_CHARS:
+        return False
+    try:
+        crop = before.crop((int(inner[0]), int(inner[1]), int(inner[2]), int(inner[3])))
+        text, conf = agent.observer.ocr.read_line(crop, fit=True)
+    except Exception as e:  # noqa: BLE001 -- no label read means no label match
+        log.debug("label read failed: %s", e)
+        return False
+    return conf >= LABEL_MIN_CONF and _name_words(text.split()) == want
 
 
 def _patch(agent, rect: Rect, win_rect: Rect):
@@ -86,11 +111,17 @@ def try_reflex(agent, task, win, t_start: float) -> Optional[dict]:
     shot_rel = Rect(*[int(v) for v in inner])
     look = fingerprint(before, shot_rel, Rect(0, 0, before.width, before.height))
     gap = look_gap(look, r.fp)
-    if gap > FIRE_BITS:
+    by_label = False
+    if gap > FIRE_BITS and label_mode() and _label_matches(agent, before, inner, r):
+        by_label = True                                   # looks different, but it says the same thing
+    if gap > FIRE_BITS and not by_label:
         stats["mismatch"] += 1
         log.debug("reflex for %s not fired: look differs by %d bits", r.label, gap)
         return None
 
+    if answer_word(r.label) in DIALOG_ANSWERS:
+        stats["gate"] += 1                                # could be answering a dialog this patch can't show: ask the careful path
+        return None
     el = Element(id="reflex1", role=r.role, name=r.label, rect=rect, source="reflex", confidence=0.9)
     obs = Observation(window=win, elements=[el], cursor=agent.p.cursor_pos())
     a = Action("click", target="reflex1", reason=f"Click “{r.label}” (muscle memory)", source="reflex", confidence=0.9)
@@ -120,10 +151,12 @@ def try_reflex(agent, task, win, t_start: float) -> Optional[dict]:
         ok, how = _verify(agent, win, before, after, inner)
         agent.audit.write("result", step=0, ok=ok, how=how, path="reflex")
         agent.emit("result", {"ok": ok, "desc": a.reason, "how": how})
-        agent.reflexes.record_fire(r, ok, look if ok else "")
+        agent.reflexes.record_fire(r, ok, look if (ok and not by_label) else "")
         ms = round((time.perf_counter() - t0) * 1000)
         if ok:
             stats["fired"] += 1
+            if by_label:
+                stats["label_fired"] += 1
             return agent._finish(episode, True, f"Done: {r.label}. (muscle memory, {ms} ms)", 1, t_start)
         stats["unconfirmed"] += 1
         return agent._finish(episode, False, f"I clicked “{r.label}” from muscle memory but couldn't confirm that it "
