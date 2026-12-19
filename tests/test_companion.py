@@ -71,10 +71,27 @@ class DrawTest(unittest.TestCase):
             self.assertEqual(alpha.getpixel((c.SIZE - 1, 0)), 0, "the corner away from the arrow is see-through")
             self.assertEqual(alpha.getpixel((10, 18)), 255, "the body is solid")
 
-    def test_body_takes_the_state_colour(self):
-        r, g, b, _ = c.render("#4cc38a", "happy").getpixel((10, 28))
-        self.assertGreater(g, r)
-        self.assertGreater(g, b)
+    def test_mickey_keeps_his_own_fur_in_every_state(self):
+        fur = c._hex(c.PALETTE["F"])
+        x, y = c.MARGIN + 6 * c.PX, c.MARGIN + 9 * c.PX         # an art pixel inside the body
+        for colour, mood in (("#7c9cff", "busy"), ("#f5b14c", "ask"), ("#4cc38a", "happy")):
+            self.assertEqual(c.render(colour, mood).getpixel((x, y)), fur, mood)
+
+    def test_the_badge_carries_the_state_colour_and_busy_has_none(self):
+        def has(img, colour):
+            return c._hex(colour) in set(img.getdata())
+        self.assertTrue(has(c.render("#f5b14c", "ask"), "#f5b14c"))
+        self.assertTrue(has(c.render("#4cc38a", "happy"), "#4cc38a"))
+        self.assertFalse(has(c.render("#7c9cff", "busy"), "#7c9cff"))
+
+    def test_art_uses_only_mickeys_palette_and_fits_the_window(self):
+        for mood in ("busy", "ask", "happy"):
+            grid = c.art(mood)
+            self.assertTrue(set("".join(grid)) <= set(c.PALETTE) | {"."}, mood)
+            self.assertLessEqual(c.MARGIN + (max(map(len, grid)) + 1) * c.PX, c.SIZE)
+            self.assertLessEqual(c.MARGIN + (len(grid) + 1) * c.PX, c.SIZE)
+        self.assertEqual(c.art()[0][0], "O", "the tip is the top-left art pixel, which TIP points at")
+        self.assertEqual(c.TIP, (c.MARGIN, c.MARGIN))
 
     def test_every_state_maps_to_a_theme_colour_and_a_mood(self):
         from mickey.ui import theme

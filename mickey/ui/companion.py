@@ -11,6 +11,8 @@ Rules it keeps:
   * It is masked out of Mickey's own screenshots, like every other overlay surface (the overlay registers it).
   * `reduce_motion` makes it jump instead of fly. `MICKEY_COMPANION=0` turns it off.
   * It parks a little below-right of the target, so it points at the control without covering its label.
+  * It is Mickey: the same pixel-art mouse and palette as the app's icons, shaped as a pointer. He keeps his colours in
+    every state; a small badge ("!" for "needs your OK", a sparkle for "done") and his face say what is going on.
 
 The geometry and the drawing are plain functions with no display, so they are unit tested; the Tk part is thin.
 """
@@ -22,12 +24,11 @@ import os
 import sys
 from typing import Optional
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 SIZE = 44              # the window, in pixels (art plus room for the shadow)
-TIP = (7, 5)           # where the arrow's tip is inside the window
+TIP = (2, 2)           # where the arrow's tip is inside the window (MARGIN, MARGIN)
 PARK_OFFSET = 6        # how far below-right of the target's centre the tip rests
-SCALE = 4              # supersampling for smooth edges
 
 TRAVEL_MIN_MS, TRAVEL_MAX_MS = 140, 340
 
@@ -99,65 +100,115 @@ def flight_path(start: tuple[int, int], end: tuple[int, int], ms: int, frame_ms:
 
 
 # ------------------------------------------------------------------------------------------------ drawing
+# Mickey's own palette (docs/ICONS.md): cocoa fur, dark outline, cream belly, pink ears and blush, teal cable tail.
+PALETTE = {
+    "O": "#3c221e",   # outline
+    "F": "#b07e60",   # fur
+    "S": "#92624a",   # fur shade
+    "C": "#f4e2ce",   # cream belly
+    "P": "#fa8c96",   # pink: inner ear, nose
+    "L": "#ffbec4",   # light pink: blush
+    "W": "#ffffff",   # eye shine
+    "E": "#28223a",   # eyes
+    "T": "#3cd2be",   # teal cable
+    "D": "#1e968c",   # teal shade (the plug)
+}
+
+# The pointer, drawn as Mickey: an arrow-shaped little mouse with a round ear on its back, a face, a cream belly and
+# his teal cable tail. One character per pixel; "." is see-through. Drawn at PX screen pixels per art pixel, with no
+# smoothing, so it matches the pixel-art icons. The face rows are filled in per mood by `_face`.
+_ART = [
+    "O...............",
+    "OO..............",
+    "OFO....OOO......",
+    "OFFO..OPPPO.....",
+    "OFFFO.OPPPO.....",
+    "OFFFFOOPPO......",
+    "OFFFFFFOO.......",
+    "OFFFFFFFO.......",
+    "OFFFFFFFFO......",
+    "OFFFFFFFFFO.....",
+    "OSFCCCFFFFFO....",
+    "OSFCCCFFOOOOO...",
+    "OSFFCFFFO.......",
+    "OSSOOSFFFO......",
+    "OSO..OSFFO......",
+    "OO....OSFFO.....",
+    "OTT...OSFFO.....",
+    ".TT....OSSO.....",
+    "..TDD...OO......",
+    "...DD...........",
+]
+PX = 2                 # screen pixels per art pixel
+MARGIN = 2             # room for the 1-pixel drop shadow
+
+
+def _face(rows: list[str], mood: str) -> list[str]:
+    g = [list(r) for r in rows]
+
+    def put(x, y, c):
+        g[y][x] = c
+    if mood == "happy":                    # closed, smiling eyes: ^ ^
+        for x in (2, 5):
+            put(x, 7, "E"), put(x + 1, 6, "E")
+    elif mood == "ask":                    # wide eyes, with shine
+        for x in (2, 5):
+            put(x, 6, "W"), put(x, 7, "E"), put(x + 1, 7, "E"), put(x + 1, 6, "E")
+    else:                                  # busy: tall bean eyes, focused
+        for x in (2, 5):
+            put(x, 6, "E"), put(x, 7, "E")
+    put(4, 8, "P")                         # nose
+    put(1, 8, "L"), put(7, 8, "L")         # blush
+    return ["".join(r) for r in g]
+
+
+def art(mood: str = "busy") -> list[str]:
+    """The pixel grid for a mood (for tests and previews)."""
+    return _face(_ART, mood)
+
+
 def _hex(c: str, a: int = 255) -> tuple[int, int, int, int]:
     c = c.lstrip("#")
     return int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16), a
 
 
-# The arrow, in window pixels before supersampling: tip, left edge, notch, tail, notch, right wing.
-_ARROW = [(7, 5), (7, 33), (14, 26.5), (19.5, 37.5), (25, 35), (19.5, 24.5), (29, 24)]
-
-
 def render(colour: str = "#7c9cff", mood: str = "busy") -> Image.Image:
-    """The companion as an RGBA image of SIZE x SIZE: a rounded pointer with a soft shadow and a small face.
-    `mood` is "busy" (open eyes, looking at the target), "ask" (wide eyes) or "happy" (smiling, closed eyes)."""
-    s = SCALE
-    big = Image.new("RGBA", (SIZE * s, SIZE * s), (0, 0, 0, 0))
-    pts = [(x * s, y * s) for x, y in _ARROW]
-    # soft shadow, nudged down-right
-    sh = Image.new("RGBA", big.size, (0, 0, 0, 0))
-    ImageDraw.Draw(sh).polygon([(x + 2 * s, y + 3 * s) for x, y in pts], fill=(0, 0, 0, 110))
-    big = Image.alpha_composite(big, sh.filter(ImageFilter.GaussianBlur(2.2 * s)))
-    d = ImageDraw.Draw(big)
-    # white rim, then the body in the state's colour
-    d.polygon(pts, fill=(255, 255, 255, 255))
-    d.line(pts + [pts[0]], fill=(255, 255, 255, 255), width=int(3.2 * s), joint="curve")
-    inner = _shrink(pts, 1.6 * s)
-    d.polygon(inner, fill=_hex(colour))
-    # a highlight along the left edge, so it reads as a little solid thing, not a flat icon
-    d.line([(8.6 * s, 10 * s), (8.6 * s, 27 * s)], fill=(255, 255, 255, 90), width=int(1.4 * s))
-    # the face
-    ink = (21, 23, 26, 255)
-    ey, lx, rx = 20.5, 11.2, 16.0
-    if mood == "happy":
-        for ex in (lx, rx):
-            d.arc([(ex - 1.7) * s, (ey - 1.2) * s, (ex + 1.7) * s, (ey + 1.8) * s], 200, 340, fill=ink,
-                  width=int(1.3 * s))
-    else:
-        r = 2.0 if mood == "ask" else 1.65
-        for ex in (lx, rx):
-            d.ellipse([(ex - r) * s, (ey - r) * s, (ex + r) * s, (ey + r) * s], fill=(255, 255, 255, 255))
-            # pupils look up-left, toward the tip: "that one"
-            d.ellipse([(ex - 0.9 - 0.35) * s, (ey - 0.9 - 0.4) * s, (ex + 0.9 - 0.35) * s, (ey + 0.9 - 0.4) * s],
-                      fill=ink)
-    if mood == "happy":
-        d.arc([12.2 * s, 22.2 * s, 15.2 * s, 24.8 * s], 20, 160, fill=ink, width=int(1.0 * s))
-    # blush
-    for bx in (9.6, 17.6):
-        d.ellipse([(bx - 1.1) * s, 23.2 * s, (bx + 1.1) * s, 24.4 * s], fill=(255, 140, 170, 120))
-    return big.resize((SIZE, SIZE), Image.LANCZOS)
+    """The companion as an RGBA image of SIZE x SIZE: pixel-art Mickey as a pointer, with a hard 1-pixel shadow.
+    Mickey keeps his own colours in every state; `colour` (the state's theme colour) only paints the small badge:
+    "!" when he needs your OK (mood "ask") and a sparkle when he is done (mood "happy")."""
+    img = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    grid = art(mood)
+    for y, row in enumerate(grid):                     # shadow first, one art pixel down-right
+        for x, ch in enumerate(row):
+            if ch != ".":
+                x0, y0 = MARGIN + (x + 1) * PX, MARGIN + (y + 1) * PX
+                d.rectangle([x0, y0, x0 + PX - 1, y0 + PX - 1], fill=(0, 0, 0, 70))
+    for y, row in enumerate(grid):
+        for x, ch in enumerate(row):
+            if ch != ".":
+                x0, y0 = MARGIN + x * PX, MARGIN + y * PX
+                d.rectangle([x0, y0, x0 + PX - 1, y0 + PX - 1], fill=_hex(PALETTE[ch]))
+    if mood in ("ask", "happy"):
+        _badge(d, colour, mood)
+    return img
 
 
-def _shrink(pts: list[tuple[float, float]], by: float) -> list[tuple[float, float]]:
-    """Moves each point toward the polygon's centroid by `by` pixels (a cheap inset for a convex-ish shape)."""
-    cx = sum(p[0] for p in pts) / len(pts)
-    cy = sum(p[1] for p in pts) / len(pts)
-    out = []
-    for x, y in pts:
-        dx, dy = cx - x, cy - y
-        n = math.hypot(dx, dy) or 1.0
-        out.append((x + dx / n * by, y + dy / n * by))
-    return out
+# The badge sits top-right, clear of the art, so the target under the tip stays visible.
+_BANG = ["OOOO", "OXXO", "OXXO", "OXXO", "OOOO", "OXXO", "OOOO"]
+_SPARK = ["..O..", ".OXO.", "OXXXO", ".OXO.", "..O.."]
+
+
+def _badge(d: ImageDraw.ImageDraw, colour: str, mood: str) -> None:
+    shape = _BANG if mood == "ask" else _SPARK
+    bx, by = SIZE - MARGIN - len(shape[0]) * PX - 2, MARGIN
+    for y, row in enumerate(shape):
+        for x, ch in enumerate(row):
+            if ch == ".":
+                continue
+            fill = _hex(PALETTE["O"]) if ch == "O" else _hex(colour)
+            x0, y0 = bx + x * PX, by + y * PX
+            d.rectangle([x0, y0, x0 + PX - 1, y0 + PX - 1], fill=fill)
 
 
 MOOD_FOR_STATE = {"acting": "busy", "step": "busy", "guide": "busy", "confirm": "ask", "asking": "ask",
