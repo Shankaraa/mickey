@@ -99,7 +99,8 @@ class UIConfig:
     shell: str = "auto"                  # auto | tk | terminal
     theme: str = "auto"                  # auto | dark | light
     reduce_motion: bool = False
-    narrate_voice: bool = False
+    narrate_voice: bool = False          # speak short replies out loud (opt-in; see mickey/speak.py)
+    companion: bool = True               # the small pointer that flies to each target before Mickey acts
 
 
 @dataclass

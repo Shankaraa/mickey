@@ -31,6 +31,7 @@ from typing import Callable, Optional
 
 from ..core.log import get_logger
 from ..core.types import Rect
+from . import companion as companion_mod
 from . import iconset
 from . import theme as th
 
@@ -223,6 +224,14 @@ class Overlay:
         self._build_toast()
         self._build_lockbox()
         self._build_plan()
+        self.companion = None
+        if companion_mod.enabled(cfg_ui):
+            try:
+                self.companion = companion_mod.Companion(self.root, self.t, self.reduce_motion,
+                                                         make_window=lambda: _make_overlay(self.root),
+                                                         pointer=self._pointer)
+            except Exception as e:  # noqa: BLE001 -- the ring still marks each target without it
+                log.warning("companion unavailable: %s", e)
         self.root.after(16, self._drain)
 
     # ===================================================================================================== icons
@@ -482,12 +491,26 @@ class Overlay:
         win.geometry(f"+{int(px)}+{int(py)}")
         return Rect(int(px), int(py), int(px + w), int(py + h))
 
+    def _pointer(self) -> tuple[int, int]:
+        if self.p is not None:
+            try:
+                return self.p.cursor_pos()
+            except Exception:  # noqa: BLE001
+                pass
+        return self.root.winfo_pointerxy()
+
+    def _own_windows(self) -> list:
+        own = [self.bar, self.pill, self.ring, self.card, self.toast, self.plan, self.lockbox] + self.edges + self._badges
+        if getattr(self, "companion", None) is not None:
+            own.append(self.companion.win)
+        return own
+
     def _register_own(self):
         """Tells the platform where our windows are, so they're masked out of screenshots."""
         if self.p is None:
             return
         rects = []
-        for w in [self.bar, self.pill, self.ring, self.card, self.toast, self.plan, self.lockbox] + self.edges + self._badges:
+        for w in self._own_windows():
             try:
                 if w.winfo_viewable():
                     rects.append(Rect(w.winfo_rootx(), w.winfo_rooty(), w.winfo_rootx() + w.winfo_width(),
@@ -499,7 +522,7 @@ class Overlay:
             setter(rects)
         excl = getattr(self.p, "exclude_window", None)
         if callable(excl):   # Windows: hide our windows from capture and from targeting, once per window
-            for w in [self.bar, self.pill, self.ring, self.card, self.toast, self.plan, self.lockbox] + self.edges + self._badges:
+            for w in self._own_windows():
                 try:
                     h = int(w.wm_frame(), 16)
                 except Exception:  # noqa: BLE001
@@ -874,6 +897,7 @@ class Overlay:
                 self.pill_show(d.get("text", ""), "asking")
                 self.ask(d.get("text", ""))
             elif st == "stopped":
+                self._companion("hide")
                 self.pill_show(d.get("text", "Stopped."), "stopped")
                 self.root.after(1600, self.pill_hide)
                 self.frame_hide()
@@ -888,20 +912,25 @@ class Overlay:
             src = th.SOURCE_LABEL.get(d.get("source", ""), "")
             self.pill_show(d.get("desc", "") + (f"  ·  {src}" if src else ""), "acting")
             if d.get("target_rect"):
+                self._companion("fly", d["target_rect"], "acting")
                 self.ring_at(d["target_rect"])
         elif kind == "result":
             if not d.get("ok"):
                 self.pill_show(f"Hmm, {d.get('how', 'that did not work')}. Trying another way.", "asking")
         elif kind == "confirm":
+            if d.get("target_rect"):
+                self._companion("fly", d["target_rect"], "confirm")
             self.confirm(d.get("desc", ""), d.get("reason", ""), d.get("target_rect"))
         elif kind == "choices":
             self.show_choices(d.get("question", "Which one?"), d.get("options", []))
         elif kind == "guide":
             if d.get("target_rect"):
+                self._companion("fly", d["target_rect"], "guide", 4000)
                 self.ring_at(d["target_rect"])
             self.pill_show(d.get("desc", ""), "done")
             self.root.after(4000, self.pill_hide)
         elif kind == "done":
+            self._companion("done" if d.get("ok") else "hide")
             self.pill_hide()
             self.frame_hide()
             self.clear_badges()
@@ -911,6 +940,7 @@ class Overlay:
             self.toast_show(d.get("summary", "Done."), meta, ok=bool(d.get("ok")),
                             feedback=bool(d.get("ok")) and d.get("steps", 0) > 0)
         elif kind == "error":
+            self._companion("hide")
             self.pill_hide()
             self.frame_hide()
             self.toast_show(d.get("text", "Something went wrong."), "", ok=False, feedback=False, ms=7000)
@@ -918,6 +948,23 @@ class Overlay:
             self.toast_show(d.get("text", ""), d.get("meta", ""), ok=d.get("ok", True), feedback=False)
         elif kind == "quit":
             self.root.quit()
+
+    def _companion(self, what: str, rect=None, state: str = "acting", linger_ms: int = 0) -> None:
+        """Drives the companion; a failure here must never break the event that triggered it."""
+        c = getattr(self, "companion", None)
+        if c is None:
+            return
+        try:
+            if what == "fly":
+                c.fly_to(rect, state, linger_ms)
+                self.root.after(20, self._register_own)
+            elif what == "done":
+                c.mood("done")
+                c.hide(after_ms=1200)
+            else:
+                c.hide()
+        except Exception as e:  # noqa: BLE001
+            log.warning("companion %s failed: %s", what, e)
 
     def run(self):
         self.root.mainloop()
