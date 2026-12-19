@@ -1,4 +1,5 @@
-"""The states sheet for the README: the pick as deep black glass, and what its lens shows in each state, in the soft white and soft black looks.
+"""The states sheet for the README: the pick as deep black glass, and what its lens shows in each state, on frosted glass cards over a
+soft cloud, in the light and dark looks.
 
     python assets/build/make_faces.py
 
@@ -9,11 +10,12 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import glass_pick as gp  # noqa: E402
+import glass_ui as gu  # noqa: E402
 import make_studio as ms  # noqa: E402
 import studio as st  # noqa: E402
 
@@ -22,20 +24,19 @@ FACES = [("off", "Off"), ("idle", "Awake"), ("listening", "Listening"), ("thinki
 
 
 def sheet(theme: str) -> Image.Image:
-    ms.use(theme)
-    T = ms.TH
-    cols, rows, cw, ch, pad = 5, 2, 300, 330, 24
+    cols, rows, cw, ch, pad = 5, 2, 300, 340, 28
     W, H = cols * cw + (cols + 1) * pad, rows * ch + (rows + 1) * pad
-    img = Image.new("RGB", (W, H), T["page"])
-    d = ImageDraw.Draw(img)
+    img = gu.clouds(W, H, theme, seed=9)
+    from PIL import ImageDraw
     for i, (face, label) in enumerate(FACES):
         x = pad + (i % cols) * (cw + pad)
         y = pad + (i // cols) * (ch + pad)
-        st.rr(d, (x, y, x + cw, y + ch), 34, fill=T["card"], outline=T["card_line"], w=2)
-        pk = gp.tight(230, face)
-        img.paste(pk, (x + (cw - 230) // 2, y + 26), pk)
-        st.T(d, (x + cw // 2, y + ch - 44), label, 30, T["row_ink"], "SemiBold", anchor="mm")
-    return img
+        gu.glass(img, (x, y, x + cw, y + ch), 36, theme)
+        pk = gp.tight(236, face)
+        img.alpha_composite(pk, (x + (cw - 236) // 2, y + 24))
+        d = ImageDraw.Draw(img)
+        st.T(d, (x + cw // 2, y + ch - 46), label, 30, gu.INK[theme], "SemiBold", anchor="mm")
+    return img.convert("RGB")
 
 
 def wake(px: int = 360, hold: int = 1400) -> Path:

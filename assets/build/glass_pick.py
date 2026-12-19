@@ -27,6 +27,7 @@ DISC = (232.1, 305.5968, 87.319)          # centre x, centre y, radius of the le
 M_RATIO = 1.1809
 WHITE = (255, 255, 255)
 STATE_COLOUR = dict(pickface.TINT)        # asking, done, error, locked, fast keep their colours; the rest are white light
+STATE_COLOUR["heart"] = (239, 91, 122)   # the thank-you pick for contributors
 NEUTRAL = ("off", "idle", "acting", "listening", "thinking", "stopped")
 LETTER = ("off", "idle", "acting")
 
@@ -77,6 +78,16 @@ def _symbol(face: str) -> Image.Image:
         return m
     k = 4
     lay = Image.new("RGBA", (N * k, N * k), (0, 0, 0, 0))
+    if face == "heart":
+        import math
+        pts = []
+        for i in range(361):
+            t = math.radians(i)
+            x = 16 * math.sin(t) ** 3
+            y = -(13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))
+            pts.append(((cx + x / 17 * r * 0.55) * k, (cy + (y + 1.5) / 17 * r * 0.55) * k))
+        ImageDraw.Draw(lay).polygon(pts, fill=(255, 255, 255, 255))
+        return lay.getchannel("A").resize((N, N), Image.LANCZOS)
     pickface._glyph(face, ImageDraw.Draw(lay), cx * k, cy * k, r * k, 0.3, 0.8)
     return lay.getchannel("A").resize((N, N), Image.LANCZOS)
 

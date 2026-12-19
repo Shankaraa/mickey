@@ -28,24 +28,32 @@
   through it, even in old business apps that no AI model has ever seen. The second time you do a task, it remembers how.
 </p>
 
-<table align="center">
-  <tr>
-    <td align="center" width="33%"><h4>Any app</h4>It looks, points, clicks and types like a person, so an app does not need an API.</td>
-    <td align="center" width="33%"><h4>Any model</h4>Hosted, or running on your own computer. You choose, and your key stays yours.</td>
-    <td align="center" width="33%"><h4>You stay in charge</h4>It asks before it deletes, sends or pays. Move the mouse or press Esc and everything stops.</td>
-  </tr>
-</table>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/cards-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/cards-light.png">
+    <img src="assets/brand/cards-light.png" alt="Any app: it looks, points, clicks and types like a person, so an app does not need an API. Any model: hosted, or running on your own computer; you choose, and your key stays yours. You stay in charge: it asks before it deletes, sends or pays; move the mouse or press Esc and everything stops." width="100%">
+  </picture>
+</p>
 
 > **Where things stand, honestly.** Mickey is an early alpha. It has run on real desktops (Windows 11: Notepad, Paint, Chrome;
 > Linux X11: xcalc, LibreOffice Calc) and on a simulated desktop for its tests. It will meet apps it can't handle yet, and
 > there is no packaged release yet: you install from source for now. A macOS port from a contributor is in review.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/band-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/band-light.png">
+    <img src="assets/brand/band-light.png" alt="" width="100%">
+  </picture>
+</p>
+
 ## Meet the pointer
 
 <table>
   <tr>
-    <td align="center" width="42%">
-      <img src="assets/brand/wake.png" alt="The Mickey pick, black glass, waking up: light blooms from the middle of the lens, then a thin edge light runs from the tip round the pick." width="250">
+    <td align="center" valign="middle" width="38%">
+      <img src="assets/brand/wake.png" alt="The Mickey pick, black glass, waking up: light blooms from the middle of the lens, then a thin edge light runs from the tip round the pick." width="210">
     </td>
     <td>
       <b>Off, it is black glass with a white M.</b> Awake, the lens lights up in one smooth move: light blooms from the middle,
@@ -68,6 +76,14 @@
   <sub>Drawn from code (<code>python assets/build/make_readme_art.py</code>). This is the new pointer design; the app is still moving over to it, so the screenshots below, taken from the current build, still show the earlier pick.</sub>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/band-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/band-light.png">
+    <img src="assets/brand/band-light.png" alt="" width="100%">
+  </picture>
+</p>
+
 ## Get started
 
 You need Python 3.10 or newer. The demo needs no key and touches nothing on your real screen.
@@ -88,6 +104,14 @@ python -m mickey setup        # pick a model, once
 Windows and Linux installers, checked with a SHA-256 file and a build attestation, arrive with the first release. Watch the
 [releases page](https://github.com/Shankaraa/mickey/releases). More install detail is in the [reference](#reference) at the end.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/band-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/band-light.png">
+    <img src="assets/brand/band-light.png" alt="" width="100%">
+  </picture>
+</p>
+
 ## The real interface
 
 Screenshots of the real app on Windows 11, captured from the screen by `python assets/build/make_gallery.py`. The only thing added
@@ -99,6 +123,14 @@ confirmation before a risky click, the result, and the lock box.
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/ui-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="assets/brand/ui-light.png">
     <img src="assets/brand/ui-light.png" alt="Six real screenshots of Mickey on Windows: the command bar, the listening pointer, the plan, an ask-first card for a Delete button, the result with thumbs up and down, and the mouse-locked box." width="100%">
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/band-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/band-light.png">
+    <img src="assets/brand/band-light.png" alt="" width="100%">
   </picture>
 </p>
 
@@ -119,6 +151,14 @@ confirmation before a risky click, the result, and the lock box.
 | **Speaks to you** *(experimental)* | Hold `Ctrl+Shift+M` and talk: a level meter shows it hears you, it is transcribed on your machine, and the words wait in the bar for your Enter. Not yet tried with a real microphone ([hardware tests](docs/HARDWARE_TESTS.md)) |
 | **Your language** *(experimental)* | Hindi, Tamil and 12 more: `mickey languages`. Accuracy with real speakers is not measured yet ([details](docs/LANGUAGES.md)) |
 | **Gets faster with practice** *(experimental)* | Muscle memory: controls it clicks again and again become reflexes. Opt-in with `MICKEY_REFLEX=1` |
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/band-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/band-light.png">
+    <img src="assets/brand/band-light.png" alt="" width="100%">
+  </picture>
+</p>
 
 ## Five steps and a gate
 
@@ -145,6 +185,14 @@ Inside step 3, deciding, Mickey tries the cheapest answer it trusts first, so mo
 Every action from every step passes the safety gate first. The technical details are in the
 [deep dive](#deep-dive-how-it-works).
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/band-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/band-light.png">
+    <img src="assets/brand/band-light.png" alt="" width="100%">
+  </picture>
+</p>
+
 ## Safety, and what leaves your computer
 
 Mickey controls a real mouse and keyboard, so safety comes first. Every action from every source passes one gate that allows,
@@ -160,6 +208,14 @@ stops a normal task, and any key stops a locked drawing.
 | Update checks | Off unless you switch them on: one request to GitHub, nothing about you | Same |
 
 Details, and how to report a problem privately, are in [SECURITY.md](SECURITY.md).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/band-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/band-light.png">
+    <img src="assets/brand/band-light.png" alt="" width="100%">
+  </picture>
+</p>
 
 ## Models
 
@@ -179,6 +235,14 @@ function calling, Mickey uses it and quietly falls back to plain JSON replies wh
 **None of these has been tested by a report yet**: they are supported because they speak the same protocol. A model counts as
 tested after someone sends a report of a real run, with its name and what happened ([docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md)).
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/band-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/band-light.png">
+    <img src="assets/brand/band-light.png" alt="" width="100%">
+  </picture>
+</p>
+
 ## How Mickey is different, and where it isn't
 
 Computer-using agents are a busy field, and Mickey is not the first: older open-source ones exist, such as Open Interpreter and UI-TARS-desktop. What it aims to be is a friendly, local-first, voice-first
@@ -197,6 +261,14 @@ one that you can read and help build.
 
 If an app has an API, use that: it's better. Mickey is for the apps that don't. Read the longer story in
 [docs/STORY.md](docs/STORY.md).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/band-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/band-light.png">
+    <img src="assets/brand/band-light.png" alt="" width="100%">
+  </picture>
+</p>
 
 ## Questions
 
@@ -241,6 +313,14 @@ Windows first, then Linux, and, only if that goes well, Android, Smart TVs and i
 [roadmap](ROADMAP.md) marks every idea as works today, experimental or vision, so you always know which is which.
 </details>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/band-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/band-light.png">
+    <img src="assets/brand/band-light.png" alt="" width="100%">
+  </picture>
+</p>
+
 ## Honest limits
 
 - It has run on a handful of real apps, not hundreds. The simulated numbers say the logic works, not that every real
@@ -254,6 +334,14 @@ Windows first, then Linux, and, only if that goes well, Android, Smart TVs and i
 - The world model needs roughly 40+ transitions per app before it can be trusted.
 - The `logits` backend is tested against a simulated server only. Real latency and accuracy depend on your model.
 - Quick decisions only choose clicks. Typing, keys, drags and "done" stay with memory, the world model and the LLM.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/band-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/band-light.png">
+    <img src="assets/brand/band-light.png" alt="" width="100%">
+  </picture>
+</p>
 
 ## Contribute
 
@@ -547,6 +635,14 @@ Try the isolated simulation: `python -m mickey program-demo`. It uses two fake w
 tests the plumbing; it does **not** demonstrate photo understanding or realistic watercolor.
 
 </details>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/band-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/band-light.png">
+    <img src="assets/brand/band-light.png" alt="" width="100%">
+  </picture>
+</p>
 
 ## Thank you, contributors
 
