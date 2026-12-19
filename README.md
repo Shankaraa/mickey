@@ -120,7 +120,11 @@ Mickey works with any OpenAI-compatible server, hosted or local. Switch with one
 | **Runs long jobs** | Checked programs trace outlines and fill colour in Paint without one model call per stroke |
 | **Uses native tool calls** | Function calling with an automatic JSON fallback; no step cap unless you set one |
 | **Gets faster with practice** *(experimental)* | Muscle memory: controls it clicks again and again become reflexes. Opt-in with `MICKEY_REFLEX=1` |
-| **Speaks to you** *(experimental)* | `mickey listen`: a spoken request, transcribed on your machine, run after you confirm |
+| **Speaks to you** *(experimental)* | `mickey listen`, or hold `Ctrl+Shift+M` and talk: a level meter shows it hears you, it is transcribed on your machine, and the words wait in the bar for your Enter. Not yet tried with a real microphone ([hardware tests](docs/HARDWARE_TESTS.md)) |
+| **Tries things safely first** | `mickey dry-run "..."` plans on your real screen and shows where it would click. It clicks nothing |
+| **Shows where it is going** | A small pixel-art Mickey flies to each target a moment before the click. Off with `MICKEY_COMPANION=0`. Seen on real Windows; not yet on Linux |
+| **Your language** *(experimental)* | Hindi, Tamil and 12 more: `mickey languages`. Accuracy with real speakers is not measured yet ([details](docs/LANGUAGES.md)) |
+| **Talks back** *(opt-in)* | `mickey config ui.narrate_voice=true`: a short spoken line when it is done, needs your OK, or stops |
 
 ## You stay in control
 
@@ -324,6 +328,17 @@ tests the plumbing; it does **not** demonstrate photo understanding or realistic
 
 ## Install
 
+Once the first release is published, one line installs it, checks its SHA-256 before anything runs, and needs no admin
+rights (Python 3.10+):
+
+```bash
+curl -fsSL https://github.com/Shankaraa/mickey/releases/latest/download/install.sh | sh        # Linux
+irm https://github.com/Shankaraa/mickey/releases/latest/download/install.ps1 | iex            # Windows PowerShell
+```
+
+Then run `mickey setup`: it asks which model to use, says plainly what leaves your computer, and offers a dry run. Until
+the first release exists, install from source:
+
 ```bash
 git clone https://github.com/Shankaraa/mickey && cd mickey
 pip install -e .                 # core: numpy, Pillow, scipy
@@ -345,7 +360,10 @@ uinput (`MICKEY_UINPUT=1`, user in the `input` group) or run under XWayland (`MI
 mickey                         # start in the background, then press Ctrl+Shift+Space
 mickey use vllm --model <name> # switch model server (also: ollama, llamacpp, lmstudio, deepseek, openai, openrouter)
 mickey models                  # list the models your server offers
+mickey setup                   # first run: pick a model, see what leaves your computer, try a dry run
+mickey dry-run "click Save"    # plan on your real screen and show the first action; clicks nothing
 mickey do "click Save"         # run one task in the foreground window
+mickey languages               # the languages you can speak in (ui.language)
 mickey listen                  # (experimental) say it out loud; needs: pip install -e ".[voice]"
 mickey guide "where is Export" # only point, never click
 mickey record invoice-export   # demonstrate a task; Ctrl+Shift+Space again to finish
