@@ -149,8 +149,9 @@ class Talk:
     def __init__(self, on_state: Callable[[str, str], None], on_level: Callable[[float], None],
                  on_text: Callable[[str], None], transcriber_factory: Optional[Callable[[], object]] = None,
                  stream_factory=None, key_down: Optional[Callable[[], bool]] = None, max_s: float = 30.0,
-                 poll_s: float = 0.025):
+                 poll_s: float = 0.025, language: str = "en"):
         self.on_state, self.on_level, self.on_text = on_state, on_level, on_text
+        self.language = language
         self._factory = transcriber_factory or _default_transcriber
         self._stream_factory = stream_factory
         self.key_down = key_down
@@ -226,9 +227,9 @@ class Talk:
         threading.Thread(target=self._transcribe, args=(audio,), daemon=True, name="talk-stt").start()
 
     def _transcribe(self, audio) -> None:
-        from .voice import clean_command
+        from .languages import clean_for
         try:
-            text = clean_command(self._transcriber().transcribe(audio))
+            text = clean_for(self._transcriber().transcribe(audio), self.language)
         except Exception as e:  # noqa: BLE001
             log.warning("transcription failed: %s", e)
             self.busy.clear()

@@ -194,6 +194,12 @@ def cmd_dry_run(a) -> int:
     return 0 if rep.ok else 2
 
 
+def cmd_languages(a) -> int:
+    from .languages import describe
+    print("\n".join(describe()))
+    return 0
+
+
 def cmd_setup(a) -> int:
     from .firstrun import setup
 
@@ -840,6 +846,7 @@ def build_parser() -> argparse.ArgumentParser:
     task_cmd("guide", "point at something without clicking")
     sp = task_cmd("dry-run", "plan on the real screen and show the first action; clicks nothing")
     sp.add_argument("--no-show", action="store_true", help="don't point at the target on screen")
+    sub.add_parser("languages", help="the languages you can speak to Mickey in, and what each needs")
     sub.add_parser("setup", help="first run: pick a model, see what leaves this computer, try a dry run")
     for n in ("toggle", "stop", "status", "release", "recordings", "mcp", "mcp-resume"):
         sub.add_parser(n)
@@ -917,7 +924,7 @@ def main(argv=None) -> int:
         return cmd_run(a)
     if cmd in ("toggle", "stop", "status"):
         return _forward(cmd)
-    table = {"do": cmd_do, "guide": lambda x: cmd_do(x, "guide"), "dry-run": cmd_dry_run, "setup": cmd_setup, "listen": cmd_listen, "use": cmd_use, "models": cmd_models, "feedback": cmd_feedback, "record": cmd_record,
+    table = {"do": cmd_do, "guide": lambda x: cmd_do(x, "guide"), "dry-run": cmd_dry_run, "setup": cmd_setup, "languages": cmd_languages, "listen": cmd_listen, "use": cmd_use, "models": cmd_models, "feedback": cmd_feedback, "record": cmd_record,
              "replay": cmd_replay, "recordings": cmd_recordings, "train": cmd_train, "map": cmd_map, "reflex": cmd_reflex, "cards": cmd_cards, "bench": cmd_bench,
              "demo": cmd_demo, "program-demo": cmd_program_demo, "mcp": cmd_mcp,
              "doctor": cmd_doctor, "release": cmd_release, "config": cmd_config,

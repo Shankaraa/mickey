@@ -102,6 +102,7 @@ class UIConfig:
     narrate_voice: bool = False          # speak short replies out loud (opt-in; see mickey/speak.py)
     companion: bool = True               # the small pointer that flies to each target before Mickey acts
     talk_hotkey: str = "ctrl+shift+m"    # hold to talk (needs the voice extras); "" turns it off
+    language: str = "en"                 # the language you speak to Mickey: en, hi, ta, ... or auto (mickey languages)
     talk_autorun: bool = False           # run what was heard at once instead of putting it in the bar first
 
 

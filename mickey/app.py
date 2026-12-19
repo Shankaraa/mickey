@@ -277,7 +277,14 @@ class App:
         if not voice_installed():
             log.info("hold-to-talk is off: install the voice extras (pip install -e \".[voice]\")")
             return False
-        self.talk = Talk(on_state=self._talk_state, on_level=lambda lv: self.ui.post("level", {"level": lv}),
+        from .languages import check, make_transcriber
+        try:
+            lang = check(self.cfg.ui.language)
+        except ValueError as e:
+            log.warning("%s; using English", e)
+            lang = "en"
+        self.talk = Talk(on_state=self._talk_state, transcriber_factory=lambda: make_transcriber(lang),
+                         language=lang, on_level=lambda lv: self.ui.post("level", {"level": lv}),
                          on_text=self._talk_text, key_down=key_down_probe(combo))
         try:
             ok = self.p.register_hotkey(combo, lambda: threading.Thread(target=self._talk_pressed, daemon=True).start())
