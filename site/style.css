@@ -396,3 +396,15 @@ h3 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.005em; font-weight: 600
 :root[data-theme="dark"] .top nav .pill.gh:hover { color: #15110e; }
 :root[data-theme="dark"] .pill.gh .stars { color: #15110e; border-left-color: rgba(21, 17, 14, .25); }
 :root[data-theme="dark"] .pill.gh .stars::before { background: #e59a00; }
+
+/* phones: a header people can use, and the nine faces in a grid instead of a hidden sideways scroll */
+@media (max-width: 860px) {
+  .top nav { overflow: visible; -webkit-mask-image: none; mask-image: none; padding-right: 0; gap: 10px; margin-left: auto; }
+  .top nav a:not(.pill) { display: none; }
+}
+@media (max-width: 560px) {
+  .faces { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; margin-inline: 0; padding: 0; gap: 10px; }
+  .faces figure { flex: none; padding: 14px 6px 12px; }
+  .faces .pk { width: min(84px, 78%); }
+  .faces figcaption { font-size: 14px; }
+}
