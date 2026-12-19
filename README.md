@@ -7,35 +7,31 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Shankaraa/mickey/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Shankaraa/mickey/ci.yml?branch=main&style=flat-square&label=tests&labelColor=f2f4f8&color=3a6edc"></a>
+  <a href="https://github.com/Shankaraa/mickey/actions/workflows/ci.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/Shankaraa/mickey/ci.yml?branch=main&style=flat-square&label=tests&labelColor=f2f4f8&color=3a6edc"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a6edc?style=flat-square&labelColor=f2f4f8"></a>
   <img alt="Windows and Linux" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20Linux-3a6edc?style=flat-square&labelColor=f2f4f8">
   <a href="https://github.com/Shankaraa/mickey/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Shankaraa/mickey?style=flat-square&labelColor=f2f4f8&color=3a6edc"></a>
 </p>
 
-<h3 align="center">A free AI helper that uses your computer for you.</h3>
-
 <p align="center">
-  Hold a key and say what you want. Mickey finds the right buttons, shows you its plan,<br>
-  and clicks through it, in any app, even old ones no AI model has ever seen.
+  <a href="#how-mickey-works">How it works</a> &nbsp;·&nbsp;
+  <a href="#what-you-can-ask">What you can ask</a> &nbsp;·&nbsp;
+  <a href="#you-stay-in-charge">Safety</a> &nbsp;·&nbsp;
+  <a href="#limitations">Limitations</a> &nbsp;·&nbsp;
+  <a href="#get-started">Get started</a> &nbsp;·&nbsp;
+  <a href="#come-and-build-it">Contribute</a>
 </p>
 
-<p align="center">
-  <a href="#get-started"><b>Get started</b></a> &nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="docs/GUIDE.md"><b>The guide</b></a> &nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="ROADMAP.md"><b>Roadmap</b></a> &nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="#come-and-build-it"><b>Contribute</b></a>
-</p>
+<br>
+
+Mickey is **a free, open-source AI helper that uses your computer for you.** Hold a key, say what you want, and watch it happen on your own screen: Mickey finds the right buttons, shows you its plan, and clicks through it.
+
+It works the way a person does, by **looking, pointing, clicking and typing**, so it works in apps that have no API, including old business apps that no AI model has ever seen. **The second time you do a task, it remembers how**, and usually needs no model at all.
 
 <br>
 
 <p align="center">
   <img src="assets/brand/wake.png" alt="The Mickey pick, a piece of black glass, waking up: light blooms from the middle of the lens, then a thin edge light runs from the tip round the pick." width="230">
-</p>
-
-<p align="center">
-  <b>Off, it is black glass with a white M.</b><br>
-  When Mickey wakes, the light blooms from the middle and runs round the edge.
 </p>
 
 <br>
@@ -50,12 +46,32 @@
 
 <br>
 
-<h3 align="center">The glow tells you what it is doing</h3>
+<h3 id="how-mickey-works">How Mickey works</h3>
+
+Every request goes through the same five steps, and every action passes one safety gate before it touches your screen.
 
 <p align="center">
-  White while it works, listens and thinks. Orange when it needs you. Green when it is done.<br>
-  Red if something went wrong. Blue when muscle memory makes it fast.
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/how-it-works-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/how-it-works-light.png">
+    <img src="assets/brand/how-it-works-light.png" alt="Five steps: hear you, see the screen, decide, the safety gate, then click and type. Move the mouse or press Esc and everything stops. What it learns stays on your computer." width="100%">
+  </picture>
 </p>
+
+<br>
+
+<h3 id="what-you-can-ask">What you can ask</h3>
+
+**Do a task.** "Export invoice INV-1003 as PDF." It plans, shows you the plan, and clicks through it.<br>
+**Repeat a task.** Ask for INV-1004 next time and it runs **from memory, with zero model calls**.<br>
+**Show you how.** `mickey guide "where is Export"` points at the control and says why, and never clicks.<br>
+**Try it safely first.** `mickey dry-run "click Save"` plans on your real screen and shows where it would click, without clicking.
+
+<br>
+
+<h3>The glow tells you what it is doing</h3>
+
+You never have to look away from your work. The lens on the pointer and a thin glow round its edge share one colour: white while it works, listens and thinks, **orange when it needs you**, green when it is done, red if something went wrong.
 
 <p align="center">
   <picture>
@@ -67,23 +83,15 @@
 
 <br>
 
-<h3 align="center">How it works</h3>
+<h3>Faster with practice</h3>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/how-it-works-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/how-it-works-light.png">
-    <img src="assets/brand/how-it-works-light.png" alt="Five steps: hear you, see the screen, decide, the safety gate, then click and type. Move the mouse or press Esc and everything stops. What it learns stays on your computer." width="100%">
-  </picture>
-</p>
-
-<p align="center">
-  The second time you do a task, Mickey remembers how, and usually needs no model at all.
-</p>
+Controls it clicks again and again become reflexes, and the lens turns blue when one fires. On Windows Calculator, on one laptop, a click went from **about 2.9 s to about 0.67 s**. It is experimental and off by default (`MICKEY_REFLEX=1`), and it checks twice before it acts. [How we measured](docs/MUSCLE_MEMORY.md).
 
 <br>
 
-<h3 align="center">You stay in charge</h3>
+<h3 id="you-stay-in-charge">You stay in charge</h3>
+
+Mickey moves a real mouse, so safety comes first. **Delete, send, pay, submit and overwrite always ask you first**, and name the exact button. Move the mouse or press Esc and everything stops.
 
 <p align="center">
   <picture>
@@ -93,31 +101,35 @@
   </picture>
 </p>
 
-<p align="center">
-  Exactly what leaves your computer, and how to report a problem privately: <a href="SECURITY.md">SECURITY.md</a>
-</p>
+Exactly what leaves your computer, and how to report a problem privately, is in [SECURITY.md](SECURITY.md).
 
 <br>
 
-<h3 align="center">Any model</h3>
+<h3>Any model</h3>
+
+Use a hosted model with your own key, or **one running on your own computer, which needs no key at all**. Anything that speaks the OpenAI-compatible protocol works.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/models-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="assets/brand/models-light.png">
-    <img src="assets/brand/models-light.png" alt="Works with any OpenAI-compatible model. Hosted: OpenAI, DeepSeek, OpenRouter. On your computer: Ollama, vLLM, llama.cpp, LM Studio." width="100%">
+    <img src="assets/brand/models-light.png" alt="Hosted: OpenAI, DeepSeek, OpenRouter. On your computer: Ollama, vLLM, llama.cpp, LM Studio." width="100%">
   </picture>
 </p>
 
-<p align="center">
-  <sub>They all speak the same protocol. None is marked tested until someone <a href="https://github.com/Shankaraa/mickey/issues/new/choose">sends a report</a>.</sub>
-</p>
+None of these is marked tested until someone [sends a report](https://github.com/Shankaraa/mickey/issues/new/choose).
 
 <br>
 
-<h3 align="center" id="get-started">Get started</h3>
+<h3 id="limitations">Limitations</h3>
 
-<p align="center">You need Python 3.10 or newer. The demo needs no key and touches nothing on your real screen.</p>
+Mickey is an early alpha. It has run on real Windows 11 and Linux desktops, and on a simulated desktop for its tests, but it will meet apps it can't handle yet. There is no packaged release, voice has not been tried with many real microphones, and painting is still rough. [What works today](docs/GUIDE.md#what-works-today) lists every feature as working or experimental.
+
+<br>
+
+<h3 id="get-started">Get started</h3>
+
+You need Python 3.10 or newer. The demo needs no key and touches nothing on your real screen.
 
 ```bash
 git clone https://github.com/Shankaraa/mickey && cd mickey
@@ -126,47 +138,29 @@ python -m mickey demo     # a one-minute tour on a simulated desktop
 python -m mickey setup    # pick a model, once
 ```
 
-<p align="center">
-  <sub>Windows and Linux installers arrive with the first release. More setup detail is in <a href="docs/GUIDE.md">the guide</a>.</sub>
-</p>
+Windows and Linux installers arrive with the first release. Setup in detail, configuration and the reference are in [the guide](docs/GUIDE.md).
 
 <br>
 
-<h3 align="center">Where things stand</h3>
+<h3>Looking ahead</h3>
 
-<p align="center">
-  Mickey is an early alpha. It has run on real Windows 11 and Linux desktops and on a simulated one for its tests.<br>
-  It will meet apps it can't handle yet, and there is no packaged release yet. A Mac port from a contributor is in review.<br>
-  What works, what is experimental and what is only an idea: <a href="docs/GUIDE.md#what-works-today">what works today</a> and the <a href="ROADMAP.md">roadmap</a>.
-</p>
+A Mac port from a contributor is in review. Next come signed installers, more real apps tried and reported, and muscle memory on more of them. Every idea is marked works today, experimental or vision on the [roadmap](ROADMAP.md).
 
 <br>
 
-<h3 align="center" id="come-and-build-it">Come and build it</h3>
+<h3 id="come-and-build-it">Come and build it</h3>
 
 <p align="center">
-  <img src="assets/brand/thanks.png" alt="The Mickey pick with a pink heart on its lens." width="120">
+  <img src="assets/brand/thanks.png" alt="The Mickey pick with a pink heart on its lens." width="110">
 </p>
 
-<p align="center">
-  Mickey comes from India, and it is now an offering to the open-source world. Students, self-taught builders,<br>
-  designers and testers are all welcome, with any amount of experience. Most of it is ordinary, readable Python.
-</p>
+Mickey comes from India, and it is now an offering to the open-source world. Students, self-taught builders, designers and testers are all welcome, with any amount of experience: most of it is ordinary, readable Python. Start with the [contributing guide](CONTRIBUTING.md), pick a [starter issue](https://github.com/Shankaraa/mickey/issues?q=is%3Aopen+label%3A%22good+first+issue%22), or [say hello](https://github.com/Shankaraa/mickey/discussions).
 
-<p align="center">
-  <a href="CONTRIBUTING.md"><b>Contribute</b></a> &nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="https://github.com/Shankaraa/mickey/issues?q=is%3Aopen+label%3A%22good+first+issue%22"><b>Starter issues</b></a> &nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="https://github.com/Shankaraa/mickey/discussions"><b>Say hello</b></a>
-</p>
-
-<p align="center">
-  Thank you to everyone who has sent code, tests, ideas or a bug report, including<br>
-  <a href="https://github.com/Shankaraa">Shankaraa</a>, <a href="https://github.com/gardemia-desing">gardemia-desing</a> and <a href="https://github.com/prashanthgit19">prashanthgit19</a>.
-</p>
+Thank you to everyone who has sent code, tests, ideas or a bug report, including [Shankaraa](https://github.com/Shankaraa), [gardemia-desing](https://github.com/gardemia-desing) and [prashanthgit19](https://github.com/prashanthgit19).
 
 <br>
 
 <p align="center">
-  <sub>Apache-2.0 &nbsp;·&nbsp; <a href="docs/GUIDE.md">The full guide</a> &nbsp;·&nbsp; <a href="SECURITY.md">Security</a> &nbsp;·&nbsp; <a href="ROADMAP.md">Roadmap</a></sub><br>
+  <sub>Apache-2.0 &nbsp;·&nbsp; <a href="docs/GUIDE.md">The guide</a> &nbsp;·&nbsp; <a href="SECURITY.md">Security</a> &nbsp;·&nbsp; <a href="ROADMAP.md">Roadmap</a></sub><br>
   <sub>The pictures on this page are illustrations drawn from code (<code>python assets/build/make_readme_art.py</code>), not a screen recording.</sub>
 </p>
