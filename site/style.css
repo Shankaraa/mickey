@@ -369,3 +369,9 @@ h3 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.005em; font-weight: 600
 @media (max-width: 560px) { .bar { grid-template-columns: 64px 1fr 52px; gap: 10px; font-size: 15px; } }
 .ib.big { margin-bottom: 0; }
 .matrix td small { display: block; color: var(--faint); font-size: 12px; margin-top: 3px; }
+
+/* Fast mode: the flash lives in the disc, which turns blue */
+.f-fast { background: #3a86ff; color: #fff; } .f-fast svg { width: 66%; height: 66%; fill: #fff; stroke: none; }
+.faces { grid-template-columns: repeat(9, 1fr); gap: 6px; }
+.faces figcaption { font-size: 12.5px; }
+.pk.big { width: 120px; height: 120px; flex: none; } .pk.big .disc.always { font-size: 1.6em; box-shadow: 0 0 22px rgba(58, 134, 255, .55); }

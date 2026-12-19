@@ -108,7 +108,7 @@ _STATIC: dict = {}
 FACE_SCALE = 0.9                                         # a margin round the pick, for its shadow
 ANIMATED = ("listening", "thinking")
 FACE_FOR_STATE = {"acting": "idle", "step": "idle", "guide": "idle", "idle": "idle", "confirm": "asking", "asking": "asking",
-                  "done": "done", "error": "error", "stopped": "stopped", "listening": "listening", "thinking": "thinking"}
+                  "done": "done", "error": "error", "stopped": "stopped", "listening": "listening", "thinking": "thinking", "fast": "fast"}
 
 
 def _fallback() -> Image.Image:

@@ -4,6 +4,7 @@
     listening       four bars that rise and fall with your voice (the M is a wave, so the disc becomes one)
     thinking        a black ring that turns
     done            a tick on a green disc            error    a cross on a red disc
+    fast            a white flash (bolt) on a blue disc: muscle memory fired a reflex
     asking          an exclamation mark on orange     stopped  a square          locked   a padlock
 
 One drawing path serves both the files that ship (the state icons, the app icon: built by assets/build/make_brand.py) and the live
@@ -22,12 +23,13 @@ from typing import Optional
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 DIR = Path(__file__).resolve().parent / "icons"
-FACES = ("idle", "listening", "thinking", "acting", "asking", "done", "stopped", "error", "locked")
+FACES = ("idle", "listening", "thinking", "acting", "asking", "done", "stopped", "error", "locked", "fast")
 SS = 4                                                   # supersampling for smooth edges
 SLATE = (67, 74, 84)                                     # the M's ink
 GLYPH = (30, 26, 28)                                     # bars, ring and square: near black, like the ring in the brief
 WHITE = (255, 255, 255)
-TINT = {"asking": (255, 138, 76), "done": (76, 195, 138), "error": (232, 90, 90), "locked": (255, 138, 76)}   # the disc changes colour too
+TINT = {"asking": (255, 138, 76), "done": (76, 195, 138), "error": (232, 90, 90), "locked": (255, 138, 76),
+        "fast": (58, 134, 255)}   # the disc changes colour too
 ON_TINT = set(TINT)                                      # these faces draw their glyph in white
 _PHASE = (0.0, 1.7, 3.4, 5.1)
 
@@ -94,6 +96,9 @@ def _glyph(face: str, d: ImageDraw.ImageDraw, cx: float, cy: float, r: float, t:
     elif face == "asking":
         d.rounded_rectangle((cx - w * 0.6, cy - 0.50 * r, cx + w * 0.6, cy + 0.10 * r), radius=w * 0.6, fill=ink)
         d.ellipse((cx - w * 0.68, cy + 0.30 * r, cx + w * 0.68, cy + 0.30 * r + w * 1.36), fill=ink)
+    elif face == "fast":                                 # the flash: muscle memory, no full read of the screen
+        pts = [(0.12, -0.62), (-0.36, 0.08), (-0.02, 0.08), (-0.12, 0.62), (0.36, -0.12), (0.02, -0.12)]
+        d.polygon([(cx + x * r, cy + y * r) for x, y in pts], fill=ink)
     elif face == "stopped":
         s = 0.30 * r
         d.rounded_rectangle((cx - s, cy - s, cx + s, cy + s), radius=s * 0.28, fill=ink)

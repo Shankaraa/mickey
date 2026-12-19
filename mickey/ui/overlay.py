@@ -951,7 +951,7 @@ class Overlay:
             src = th.SOURCE_LABEL.get(d.get("source", ""), "")
             self.pill_show(d.get("desc", "") + (f"  ·  {src}" if src else ""), "acting")
             if d.get("target_rect"):
-                self._companion("fly", d["target_rect"], "acting")
+                self._companion("fly", d["target_rect"], "fast" if d.get("source") == "reflex" else "acting")   # the blue flash: a reflex
                 self.ring_at(d["target_rect"])
         elif kind == "result":
             if not d.get("ok"):
