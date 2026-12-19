@@ -107,7 +107,9 @@ class _Reply:
 
     def __exit__(self, *exc):
         # older Pythons leave a fully read reply open (length 0) instead of closed
-        done = self._resp.isclosed() or self._resp.length == 0
+        if self._resp.length == 0 and not self._resp.isclosed():
+            self._resp.close()      # the connection can't send again until its reply is closed
+        done = self._resp.isclosed()
         if exc[0] is None and done and not self._resp.will_close:
             self._client._give_back(self._conn)
         else:
