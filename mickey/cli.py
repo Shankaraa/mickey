@@ -3,6 +3,8 @@
     mickey                     start the app (hotkey, overlay, tray-less; the hotkey is the whole UI)
     mickey do "export INV-1003 as pdf"     run one task in the foreground window (terminal UI)
     mickey guide "where is Save As?"       point at it; never clicks
+    mickey dry-run "save this as a pdf"    plan on the real screen and show the first action; clicks nothing
+    mickey setup                           first run: pick a model, see what leaves this computer, try a dry run
     mickey toggle | stop | status          talk to the running app (bind `mickey toggle` to a desktop shortcut)
     mickey feedback <episode> up|down      teach from a finished run (only 👍 runs are learned from)
     mickey record <name>  / replay <name>  teach a task by doing it once, and run it again
@@ -87,6 +89,7 @@ WELCOME = """Welcome to mickey, an AI mouse for any app.
   3. mickey shows its plan, you approve it, and it clicks. Move the mouse or press Esc to stop at any time.
   4. Reply 👍 when a run went right; that is how it learns your apps. Risky steps always ask first.
 
+  `mickey setup` walks you through the first run. `mickey dry-run "..."` plans on your screen and clicks nothing.
   `mickey doctor` checks what works on this machine. `mickey demo` shows the whole loop safely.
   Everything stays on this computer unless you turn on a cloud model.
 """
@@ -168,6 +171,41 @@ def cmd_listen(a) -> int:
             return 0
     a.task, a.delay = text.split(), a.delay
     return cmd_do(a)
+
+
+def cmd_dry_run(a) -> int:
+    """Plans on the real screen and shows where the first action would land. Nothing is clicked or typed."""
+    from .firstrun import DryRunPlatform, dry_run, point_on_screen
+    from .platform import get_platform
+    from .core.config import load_config
+    text = " ".join(a.task)
+    plat = DryRunPlatform(get_platform(load_config().platform))
+    agent, store, _, _ = _shell_agent(platform=plat)
+    try:
+        if a.delay:
+            print(f"Click into the app you want… planning in {a.delay:g}s (nothing will be clicked)")
+            time.sleep(a.delay)
+        rep = dry_run(agent, plat, text, agent.observer.snapshot_context())
+    finally:
+        _close_agent(agent, store, plat)
+    print("\n".join(rep.lines()))
+    if rep.ok and not a.no_show:
+        point_on_screen(rep)
+    return 0 if rep.ok else 2
+
+
+def cmd_setup(a) -> int:
+    from .firstrun import setup
+
+    def dry() -> int:
+        text = input("What should Mickey plan? (for example: open the File menu) ").strip() or "open the File menu"
+        a.task, a.delay, a.no_show = text.split(), 5.0, False
+        return cmd_dry_run(a)
+
+    def demo() -> int:
+        a.yes, a.slow = True, False
+        return cmd_demo(a)
+    return setup(run_dry=dry, run_demo=demo)
 
 
 def cmd_feedback(a) -> int:
@@ -800,6 +838,9 @@ def build_parser() -> argparse.ArgumentParser:
         return sp
     task_cmd("do", "run one task in the foreground window")
     task_cmd("guide", "point at something without clicking")
+    sp = task_cmd("dry-run", "plan on the real screen and show the first action; clicks nothing")
+    sp.add_argument("--no-show", action="store_true", help="don't point at the target on screen")
+    sub.add_parser("setup", help="first run: pick a model, see what leaves this computer, try a dry run")
     for n in ("toggle", "stop", "status", "release", "recordings", "mcp", "mcp-resume"):
         sub.add_parser(n)
     sp = sub.add_parser("use", help="switch model server: deepseek, openai, openrouter, vllm, ollama, llamacpp, lmstudio")
@@ -876,7 +917,7 @@ def main(argv=None) -> int:
         return cmd_run(a)
     if cmd in ("toggle", "stop", "status"):
         return _forward(cmd)
-    table = {"do": cmd_do, "guide": lambda x: cmd_do(x, "guide"), "listen": cmd_listen, "use": cmd_use, "models": cmd_models, "feedback": cmd_feedback, "record": cmd_record,
+    table = {"do": cmd_do, "guide": lambda x: cmd_do(x, "guide"), "dry-run": cmd_dry_run, "setup": cmd_setup, "listen": cmd_listen, "use": cmd_use, "models": cmd_models, "feedback": cmd_feedback, "record": cmd_record,
              "replay": cmd_replay, "recordings": cmd_recordings, "train": cmd_train, "map": cmd_map, "reflex": cmd_reflex, "cards": cmd_cards, "bench": cmd_bench,
              "demo": cmd_demo, "program-demo": cmd_program_demo, "mcp": cmd_mcp,
              "doctor": cmd_doctor, "release": cmd_release, "config": cmd_config,
