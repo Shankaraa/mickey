@@ -6,7 +6,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from mickey.core.config import Config
-from mickey.core.llm import LLMClient, ToolsUnsupported, parse_tool_calls
+from mickey.core.llm import LLMClient, ToolsUnsupported, build_clients, parse_tool_calls
 from mickey.core.providers import PROVIDERS, apply_provider
 
 
@@ -72,6 +72,20 @@ class TestModelsAndTools(unittest.TestCase):
 
     def test_local_servers_need_no_key(self):
         self.assertTrue(LLMClient("http://127.0.0.1:8000/v1", "m", "").available)
+
+    def test_build_clients_uses_long_timeout_for_local_models(self):
+        cfg = Config()
+        cfg.llm.base_url = "http://127.0.0.1:11434/v1"
+        main, _, _ = build_clients(cfg)
+        self.assertEqual(main.timeout_s, 120.0)
+
+    def test_build_clients_preserves_cloud_timeout(self):
+        cfg = Config()
+        main, _, _ = build_clients(cfg)
+        self.assertEqual(main.timeout_s, 20.0)
+        cfg.llm.timeout_s = 25.0
+        main, _, _ = build_clients(cfg)
+        self.assertEqual(main.timeout_s, 25.0)
 
     def test_list_models(self):
         self.assertEqual(LLMClient(self.url, "model-a", "").list_models(), ["model-a", "model-b"])

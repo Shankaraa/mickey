@@ -27,7 +27,7 @@ class LLMConfig:
     fast_api_key_env: str = ""
     vision_model: str = ""               # e.g. "deepseek-v4-flash-vision-exp"; empty means no cloud vision
     timeout_s: float = 20.0
-    max_retries: int = 2
+    max_retries: int = 1
     tool_calling: str = "auto"           # auto | on | off. Use the model's native function calling for actions (falls back to JSON)
 
 

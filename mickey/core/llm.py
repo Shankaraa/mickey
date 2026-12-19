@@ -419,14 +419,16 @@ def image_part(image, max_side: int = 1280) -> dict:
 
 def build_clients(cfg) -> tuple[LLMClient, Optional[LLMClient], Optional[LLMClient]]:
     """Returns the (main, fast, vision) clients. fast and vision are None when not configured."""
-    main = LLMClient(cfg.llm.base_url, cfg.llm.model, cfg.api_key(), cfg.llm.timeout_s, cfg.llm.max_retries)
+    is_local = any(h in cfg.llm.base_url for h in ("localhost", "127.0.0.1", "0.0.0.0"))
+    actual_timeout = max(cfg.llm.timeout_s, 120.0) if is_local else cfg.llm.timeout_s
+    main = LLMClient(cfg.llm.base_url, cfg.llm.model, cfg.api_key(), actual_timeout, cfg.llm.max_retries)
     fast = None
     if cfg.llm.fast_model:
         fast = LLMClient(cfg.llm.fast_base_url or cfg.llm.base_url, cfg.llm.fast_model,
                          cfg.api_key(cfg.llm.fast_api_key_env) if cfg.llm.fast_api_key_env else cfg.api_key(),
-                         min(cfg.llm.timeout_s, 8.0), 1)
+                         min(actual_timeout, 8.0), 1)
     vision = None
     if cfg.llm.vision_model and cfg.safety.send_screenshots_to_cloud:
-        vision = LLMClient(cfg.llm.base_url, cfg.llm.vision_model, cfg.api_key(), cfg.llm.timeout_s + 10,
+        vision = LLMClient(cfg.llm.base_url, cfg.llm.vision_model, cfg.api_key(), actual_timeout + 10,
                            cfg.llm.max_retries)
     return main, fast, vision
