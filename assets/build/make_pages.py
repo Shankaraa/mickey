@@ -241,7 +241,7 @@ def page(p):
   <meta property="og:url" content="{url}">
   <meta property="og:image" content="{BASE}assets/social-preview.png">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="{base}style.css?v=20261220d">
+  <link rel="stylesheet" href="{base}style.css?v=20261220e">
   <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
 </head>
 <body>
@@ -274,7 +274,7 @@ def page(p):
   </div>
 </main>
 {foot(base)}
-<script src="{base}app.js?v=20261220d"></script>
+<script src="{base}app.js?v=20261220e"></script>
 </body>
 </html>
 '''

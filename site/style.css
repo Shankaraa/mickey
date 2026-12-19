@@ -368,3 +368,4 @@ h3 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.005em; font-weight: 600
 .bar.fast .track i { background: linear-gradient(90deg, #f3b73f, #ffd35a); box-shadow: 0 0 18px rgba(255, 200, 70, .55); }
 @media (max-width: 560px) { .bar { grid-template-columns: 64px 1fr 52px; gap: 10px; font-size: 15px; } }
 .ib.big { margin-bottom: 0; }
+.matrix td small { display: block; color: var(--faint); font-size: 12px; margin-top: 3px; }
