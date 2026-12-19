@@ -169,7 +169,7 @@ PAGES = [
         "wins": ["Screenshots are off by default.", "Risky actions always ask first.", "The code is open, so every claim here can be checked."],
         "loses": ["We have not had an independent security review. Treat it as an early alpha."],
         "faq": [
-            ("Does this website track me?", "No. It sets no cookies and loads no scripts, fonts or trackers from other sites. It asks GitHub for the latest release and star count from your own browser, and nothing else."),
+            ("Does this website track me?", "No. It sets no cookies and loads no scripts, fonts or trackers from other sites. It asks GitHub for the latest release, star count and contributor names from your own browser, and nothing else."),
         ],
     },
 ]
@@ -241,7 +241,7 @@ def page(p):
   <meta property="og:url" content="{url}">
   <meta property="og:image" content="{BASE}assets/social-preview.png">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="{base}style.css?v=20261220g">
+  <link rel="stylesheet" href="{base}style.css?v=20261220h">
   <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
 </head>
 <body>
@@ -274,7 +274,7 @@ def page(p):
   </div>
 </main>
 {foot(base)}
-<script src="{base}app.js?v=20261220g"></script>
+<script src="{base}app.js?v=20261220h"></script>
 </body>
 </html>
 '''

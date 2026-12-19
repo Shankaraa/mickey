@@ -107,3 +107,20 @@
     })
     .catch(function () {});
 })();
+
+/* Contributors: names only (no avatars, so nothing else is loaded), straight from GitHub; bots left out. */
+(function () {
+  var ul = document.getElementById("people");
+  if (!ul) return;
+  fetch("https://api.github.com/repos/Shankaraa/mickey/contributors?per_page=60", { headers: { Accept: "application/vnd.github+json" }, referrerPolicy: "no-referrer", credentials: "omit" })
+    .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+    .then(function (list) {
+      list.forEach(function (c) {
+        if (!c || c.type !== "User" || !/^[A-Za-z0-9-]+$/.test(c.login || "")) return;
+        var li = document.createElement("li"), a = document.createElement("a");
+        a.href = "https://github.com/" + c.login; a.textContent = c.login; a.rel = "noopener";
+        li.appendChild(a); ul.appendChild(li);
+      });
+    })
+    .catch(function () {});
+})();
