@@ -9,8 +9,6 @@ __pycache__/
 venv/
 
 # runtime telemetry -- personal, not for the public repo
-phase0/logs/
-phase1/logs/
 
 # session narratives -- internal workflow notes, not project docs
 convo.md

@@ -335,7 +335,6 @@ mickey/
   bench/       simulated scenarios and benchmarks
 tests/         unit tests: MICKEY_PLATFORM=fake python -m unittest discover -s tests -t .
 packaging/     build scripts for a wheel or a Windows bundle
-phase0/, phase1/  the earlier measurement study and Windows prototype (kept as history)
 ```
 
 **Good first reads:** `mickey/platform/fake.py` (a tiny scripted desktop used by the tests) and `tests/test_program.py`

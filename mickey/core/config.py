@@ -1,6 +1,6 @@
 """Configuration. Defaults come from code, then a JSON file (~/.config/mickey/config.json or %APPDATA%\\mickey\\config.json),
 then environment variables. It deliberately uses JSON so it needs no extra dependencies.
-A `.env` file in the repo root or in phase1/ is read too, so the existing DEEPSEEK_API_KEY setup keeps working.
+A `.env` file in the repo root is read too.
 """
 
 from __future__ import annotations
@@ -288,7 +288,7 @@ def set_value(cfg: Config, key: str, raw: str) -> object:
 
 def load_config(path: Path | None = None) -> Config:
     repo = Path(__file__).resolve().parents[2]
-    for p in (repo / ".env", repo / "phase1" / ".env", config_path().parent / ".env"):
+    for p in (repo / ".env", config_path().parent / ".env"):
         _load_dotenv(p)
     cfg = file_config(path)
     env_map = {

@@ -24,17 +24,17 @@ microphone path was available to this test run. No cloud model was used in any t
 | Voice stops when you stop talking (real voices, quiet and noisy rooms) | ⬜ | Same. Tested on synthetic audio only. |
 | Other languages (accuracy with real speakers) | ⬜ | Same. The language layer is tested with a fake model. |
 
-### Finding for Workstream 1 (perception): Tk buttons have no name
+### Finding for perception: Tk buttons have no name
 
 Reading a plain Tkinter window on Windows 11, Mickey sees the title-bar buttons by name (Minimise, Maximise, Close) but
 the window's own **"Save" button comes back with an empty name** from UI Automation (`button` at 434,272 with `''`), and
 the OCR tier did not add "Save" to the list. So "click Save" can't be matched by name in a Tk app. Worth checking whether
 OCR is meant to fill this in (it was installed and working per `doctor`) and why it didn't here. Not touched by the
-product workstream.
+product side.
 
 ## Ubuntu on X11
 
-⬜ Not tried by this workstream yet. A GNOME/X11 report is in the repository history (pull request #22, the overlay keyboard
+⬜ Not tried by us yet. A GNOME/X11 report is in the repository history (pull request #22, the overlay keyboard
 focus fix) but it is not a run of the checks above. Needed: `doctor`, dry run, companion, hold-to-talk toggle mode,
 `install.sh` end to end.
 

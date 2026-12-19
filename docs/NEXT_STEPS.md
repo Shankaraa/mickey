@@ -1,19 +1,17 @@
-# Next steps, split in two
+# Next steps
 
-Two people can work at the same time without stepping on each other if each owns a set of files. The line between them:
+What is still open, in two areas. Anyone can pick an item up: open an issue or a pull request first so we do not double up.
 
-- **Workstream 1, the brain:** how fast and how smart Mickey is. It owns the agent loop, the model client, memory and
-  muscle memory, and the benchmarks.
-- **Workstream 2, the product:** how it feels to use. It owns voice, the on-screen UI, install and first run, and the
-  project's checks.
+- **The brain:** how fast and how smart Mickey is. The agent loop, the model client, memory and muscle memory, and the benchmarks.
+- **The product:** how it feels to use. Voice, the on-screen UI, install and first run, the website and the project's checks.
 
 They meet in one place: **voice produces a text request and hands it to the agent as a `Task`** (`mickey/agent/loop.py`,
 `Task`), and the agent reports what it is doing through its events (`Agent.emit`, kinds like `state`, `step`, `result`,
-`done`). Neither side changes that contract without telling the other.
+`done`).
 
-Everything below is honest about its status: ✅ done (not yet pushed if it says so), 🧪 prototype, 🌠 to do.
+Everything below is honest about its status: ✅ done, 🧪 prototype, 🌠 to do.
 
-## Workstream 1: the brain (owner: Claude, with the maintainer)
+## The brain
 Files: `mickey/agent/*`, `mickey/core/llm.py`, `mickey/core/providers.py`, `mickey/memory/*`, `mickey/perception/ocr.py`,
 `mickey/bench/*`, `mickey/platform/*`, `tests/` for those.
 
@@ -92,35 +90,35 @@ Files: `mickey/agent/*`, `mickey/core/llm.py`, `mickey/core/providers.py`, `mick
    - Smaller: pack-text injection phrases are easy to dodge; the destructive-word matcher matches substrings ("yes", "post");
      an MCP call with no id still executes; a habit key remapped by an app update can reinforce itself.
 
-## Workstream 2: the product (owner: the person the maintainer is bringing in)
+## The product
 Files: `mickey/voice.py`, `mickey/ui/*`, `mickey/app.py`, the `listen` command in `mickey/cli.py`, packaging, `.github/`,
 `README.md` and `docs/` for these, `tests/` for these.
 
 1. ✅ **Voice stops when you stop talking** (see `docs/VOICE.md`: trigger word, spoken task queue, steering a long task, learned wake word; measurements on synthetic speech only)(older note: 2026-12-17 measurements on synthetic speech, the always-listening `listen --loop`, wake word and spoken Stop) (`voice.py`: `Endpointer`, `record_until_silence`), tested on synthetic audio only.
-   **Status (ws2/product, local, 2026-12-20):** Endpointer is in the maintainer's work. **Still to do: a real-microphone pass.** `mickey voice-check` (branch `ws2/product`) is ready for the person with a microphone.
+   **Status:** The endpointer is in. **Still to do: a real-microphone pass.** `mickey voice-check` is ready for the person with a microphone.
    First job: try it with a real microphone, in a quiet room and a noisy one, with different voices and accents, and tune it.
 2. 🧪 **Hold-to-talk hotkey**, a level meter and "listening" state in the overlay, and spoken replies (opt-in).
-   **Status (ws2/product, local, 2026-12-20):** Built and tested with a fake microphone: hold `ui.talk_hotkey`, level meter, text lands in the bar, opt-in spoken replies. Real microphone not tried.
+   **Status:** Built and tested with a fake microphone: hold `ui.talk_hotkey`, level meter, text lands in the bar, opt-in spoken replies. Real microphone not tried.
 3. 🧪 **Live mode.** One always-on voice session that starts working while you are still talking, with Stop always one
-   **Status (ws2/product, local, 2026-12-20):** Design note written (`docs/LIVE_MODE.md`). Building waits for the two brain-side hooks it names.
+   **Status:** Design note written (`docs/LIVE_MODE.md`). Building waits for the two brain-side hooks it names.
    keypress away. Needs a design note first: what is streamed, what stays on the machine, how it ends.
 4. 🧪 **Talk in your own language** (Hindi, Tamil and more). Pick the speech model, test accents, keep commands clear.
-   **Status (ws2/product, local, 2026-12-20):** 14 languages (`ui.language`, `mickey languages`), tested with a fake speech model only; accuracy with real speakers is not measured.
+   **Status:** 14 languages (`ui.language`, `mickey languages`), tested with a fake speech model only; accuracy with real speakers is not measured.
 5. ✅ **A companion on screen.** A small cute cursor that flies to where Mickey is about to act. Uses the `step` event's `target_rect`.
-   **Status (ws2/product, local, 2026-12-20):** The pointer is the Mickey pick, with ask/done badges. Seen flying on a real Windows screen.
+   **Status:** The pointer is the Mickey pick, with ask/done badges. Seen flying on a real Windows screen.
 6. 🧪 **First run and install.** A one-line installer, a signed Windows installer, a Linux AppImage, and a first-run flow:
-   **Status (ws2/product, local, 2026-12-20):** Done and tested: `mickey dry-run`, `mickey setup`, `install.ps1` (run for real, refuses a tampered file), `install.sh`. Written but **never run**: the Windows installer and the AppImage. Signing needs a certificate.
+   **Status:** Done and tested: `mickey dry-run`, `mickey setup`, `install.ps1` (run for real, refuses a tampered file), `install.sh`. Written but **never run**: the Windows installer and the AppImage. Signing needs a certificate.
    pick a model, a dry run on the real screen that clicks nothing, and a demo that needs no key.
 7. ✅ **Checks on every change.** Code scanning, dependency review, a public security scorecard, signed releases with checksums.
-   **Status (ws2/product, local, 2026-12-20):** CI, CodeQL, Scorecard, dependency review, signed provenance. Validated with actionlint; they only run after the first push.
+   **Status:** CI, CodeQL, Scorecard, dependency review, signed provenance. Validated with actionlint; they only run after the first push.
 8. 🧪 **Tests on real hardware** (Windows, Ubuntu on X11, Wayland), with results written down in the repo.
-   **Status (ws2/product, local, 2026-12-20):** `docs/HARDWARE_TESTS.md` has real Windows 11 results. Ubuntu X11, Wayland and macOS: not tried.
+   **Status:** `docs/HARDWARE_TESTS.md` has real Windows 11 results. Ubuntu X11, Wayland and macOS: not tried.
 9. 🌠 **macOS (issue #15).** Kept on the list. A contributor has three stacked pull requests open (screen, mouse, keyboard and
-   **Status (ws2/product, local, 2026-12-20):** Untouched. Needs a real Mac.
+   **Status:** Untouched. Needs a real Mac.
    windows; the Accessibility tree; the physical-input stop, hotkey and mouse lock). They pass CI on macOS runners, but nobody
    on the team has run them on a real Mac yet, so macOS stays "in progress" until someone does and writes the result down.
 10. 🧪 **A website with direct downloads.** One page, in the style of the product pages of Skydive and Freefall, where anyone can:
-   **Status (ws2/product, local, 2026-12-20):** `site/` written and checked in a real browser (light and dark): download buttons read the latest release, honest model table, safety, no tracking. Deploys via `pages.yml` once Pages is switched on. **No real-hardware demo recording yet.**
+   **Status:** `site/` written and checked in a real browser (light and dark): download buttons read the latest release, honest model table, safety, no tracking. Deploys via `pages.yml` once Pages is switched on. **No real-hardware demo recording yet.**
    - download Mickey for **Windows, Linux and Mac** (an installer or package for each, from GitHub Releases, with checksums;
      a Mac download is listed only after it has been run on a real Mac);
    - watch a short demo video recorded on real hardware (no fake-desktop footage passed off as real);
@@ -131,7 +129,7 @@ Files: `mickey/voice.py`, `mickey/ui/*`, `mickey/app.py`, the `listen` command i
    rule as the README: say what works today and label the rest as vision. Depends on item 6 (installers) and item 8 (real-hardware tests).
 
 11. 🧪 **A release pipeline, from a git tag to the website download.** So a launch is one step and every download is the same
-   **Status (ws2/product, local, 2026-12-20):** `release.yml` (tests, builds, `SHA256SUMS` over everything, provenance, draft release, a manual dry run), `mickey update` (links only, off by default), `docs/LAUNCH_CHECKLIST.md` with the rollback. The Windows installer and AppImage jobs are untested on GitHub.
+   **Status:** `release.yml` (tests, builds, `SHA256SUMS` over everything, provenance, draft release, a manual dry run), `mickey update` (links only, off by default), `docs/LAUNCH_CHECKLIST.md` with the rollback. The Windows installer and AppImage jobs are untested on GitHub.
    thing that CI tested:
    - Push a version tag and GitHub Actions builds the Windows installer, the Linux package (AppImage) and, once it has been run on a
      real Mac, the Mac one; runs the full tests on each; writes checksums; and publishes them as a GitHub Release with notes.
@@ -146,7 +144,7 @@ Files: `mickey/voice.py`, `mickey/ui/*`, `mickey/app.py`, the `listen` command i
 
 ## Reach: Mickey inside the AI apps people already use
 The idea: people should not have to switch tools. Any AI assistant that can call tools should be able to say "Mickey, do this on
-my screen" and get the real mouse and keyboard, through the same safety gate. Shared between both workstreams: the tool side
+my screen" and get the real mouse and keyboard, through the same safety gate. Shared between both areas: the tool side
 (`mickey/mcp/`) is the brain's, the listings, packaging and website pages are the product's.
 1. ✅ **Today:** `mickey mcp` is an MCP server over stdio with four tools (`observe`, `find`, `act`, and opt-in `do`). It has only
    been tried by hand with a generic client, not listed anywhere, and the old review (`docs/REVIEW_2026-10-31.md`) lists
@@ -158,35 +156,19 @@ my screen" and get the real mouse and keyboard, through the same safety gate. Sh
    it actually supports today, write a copy-paste config and a short guide, and mark it *tested* or *not tested*. Do not list
    one we have not run.
 4. 🌠 **Better tools than raw clicks**, so the assistant needs fewer steps: `open_app`, `fill_form`, `read_screen_text`, and
-   per-app tool packs built from the app maps and memory packs (item 2 of Workstream 1). The goal is a tool for the big
+   per-app tool packs built from the app maps and memory packs (item 2 of the brain). The goal is a tool for the big
    desktop applications, **especially ones with no API** (old ERP and bank desktop clients, Windows-only tools), which is
    where Mickey helps and an API integration cannot. Start with five apps people really use and measure each; "almost all
    apps" is the direction, not a claim.
 5. 🌠 **Mickey as an MCP client too** (issue #16): it can call other tools (files, calendar, a company's own API) while it works
    the screen, each behind the safety gate. Both directions together make Mickey the bridge between assistants and screens.
 6. 🌠 **Directories and the website:** once 3 is tested, list Mickey where each assistant lists tools, and add an
-   "Works with" section to the website (item 10 of Workstream 2) that shows only the tested ones.
+   "Works with" section to the website (item 10 of the product) that shows only the tested ones.
 7. 🌠 **Safety stays the point.** An assistant driving a real screen is powerful. Keep the gate, the kill switch, no-secrets,
    and an obvious on-screen sign whenever an outside assistant is in control.
 
-## Before the weekend push (Saturday and Sunday)
-The maintainer commits and pushes on weekends only. Do these in order, then push.
-1. **Review the open pull requests** and say what is wanted. None has had a review yet, and CI is green on all of them.
-   - macOS #29, #30, #31: merge in that order, after a line-by-line review (they are large). Not yet run on a real Mac.
-   - #28 (any provider's key in `MICKEY_LLM_API_KEY`), #25 (overlay bar), #24 (Linux mouse lock, tested on real X11): useful and small.
-   - #23 (openai bump): fine if CI stays green.
-   - #20 (local-model timeout): waiting on the contributor to limit the 120 s timeout to local models.
-2. **Rebase the maintainer's uncommitted Workstream 1 work on top of whatever merged.** The pull requests and that work both
-   touch `core/llm.py`, `core/config.py` and `cli.py`; keep both sides.
-3. **Run the whole test suite and wait for CI** on every platform, then commit with the usual trailers and push.
-4. **Real-app timing.** Retry `mickey bench record` on an empty Notepad window (the first try failed 6 of 6 runs, so there is
-   no real number yet). Only copy the file into `bench/real/` if the runs worked.
-5. **Then** hand Workstream 2 to the new person, who starts from `main` after this push.
-
 ## Working together
-- **Branches and weekends.** Open a pull request for everything. The maintainer pushes on weekends only, so expect merges then.
-- **Start from `main` after the next weekend push.** Workstream 1's current changes touch `voice.py` and the `listen` part of
-  `cli.py` only for the voice-stopping change. Pull `main` first so you start from it.
+- **Pull requests.** Open one for everything; CI must be green before it is merged.
 - **Shared files** (`README.md`, `ROADMAP.md`, `mickey/cli.py`): small, separate edits, and rebase before you push.
 - **One thing that needs both:** live mode (2.3) needs the agent to start from a partial request. Write the design note first,
   and the brain side will add the hook.

@@ -1,6 +1,6 @@
 """One client for any OpenAI-compatible chat endpoint, written with only the standard library.
 
-It replaces the three copied DeepSeek clients in phase1/. It handles timeouts, retries with backoff, JSON-mode
+It handles timeouts, retries with backoff, JSON-mode
 replies (with a fallback that pulls out a {...} block when a model ignores JSON mode), streaming, and images.
 """
 
