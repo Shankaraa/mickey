@@ -61,7 +61,7 @@ The gold disc on the pointer is Mickey's face, so you always see what it is doin
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/faces-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="assets/brand/faces-light.png">
-    <img src="assets/brand/faces-light.png" alt="The pick pointer with its eight faces: working (an M), listening (four bars that follow your voice), thinking (a turning ring), asking you (an exclamation mark), done (a tick), went wrong (a cross), stopped (a square) and mouse locked (a padlock)." width="900">
+    <img src="assets/brand/faces-light.png" alt="The pick pointer with its nine faces: working (an M), listening (four bars that follow your voice), thinking (a turning ring), asking you (an exclamation mark), done (a tick), went wrong (a cross), stopped (a square) mouse locked (a padlock) and fast mode (a white bolt on a blue disc, for an experimental reflex)." width="900">
   </picture>
 </p>
 
@@ -158,17 +158,19 @@ tested after someone sends a report of a real run, with its name and what happen
 
 ## How Mickey is different, and where it isn't
 
-Computer-using agents are a busy field, and Mickey is not the first. What it aims to be is a friendly, local-first, voice-first
+Computer-using agents are a busy field, and Mickey is not the first: older open-source ones exist, such as Open Interpreter and UI-TARS-desktop. What it aims to be is a friendly, local-first, voice-first
 one that you can read and help build.
 
 | Area | Mickey today |
 |---|---|
-| Platforms | Windows and Linux first. **macOS: not yet**, because nobody has run it on a real Mac |
+| Platforms | Windows and Linux first. **macOS: in review.** A contributor's Mac port is open as pull requests, and there is no Mac download until it is merged and run on a real Mac |
 | Models | Any OpenAI-compatible server, including one on your own computer |
 | Safety | One gate for every action, an always-on stop, and a lock box. Risky steps ask first |
 | Learning | Remembers an approved run and replays it with no model call |
 | Licence | Apache-2.0, plain readable Python |
 | **Not there yet** | No packaged release, only a handful of real apps tried, voice not tried with a real microphone, and a few experimental features |
+
+**Dates, from GitHub and the press.** Mickey's repository was created on 5 Dec 2026 and is open source (Apache-2.0). OpenAI Skydive launched on 14 Dec 2026, per press coverage. Freefall's repository was created on 15 Dec 2026. We have not run either of them, and there are no benchmarks yet.
 
 If an app has an API, use that: it's better. Mickey is for the apps that don't. Read the longer story in
 [docs/STORY.md](docs/STORY.md).
@@ -522,6 +524,17 @@ Try the isolated simulation: `python -m mickey program-demo`. It uses two fake w
 tests the plumbing; it does **not** demonstrate photo understanding or realistic watercolor.
 
 </details>
+
+## Thank you, contributors
+
+<p align="center">
+  <img src="assets/brand/thanks.png" alt="The Mickey pick with a pink heart on its disc." width="140">
+</p>
+
+Thank you to everyone who has sent code, tests, ideas or a bug report, including
+[Shankaraa](https://github.com/Shankaraa), [gardemia-desing](https://github.com/gardemia-desing) and
+[prashanthgit19](https://github.com/prashanthgit19). The full list is on the
+[contributors graph](https://github.com/Shankaraa/mickey/graphs/contributors).
 
 ## License
 

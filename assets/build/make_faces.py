@@ -18,13 +18,13 @@ import studio as st  # noqa: E402
 from mickey.ui import pickface  # noqa: E402
 
 FACES = [("idle", "Working"), ("listening", "Listening"), ("thinking", "Thinking"), ("asking", "Asking you"),
-         ("done", "Done"), ("error", "Went wrong"), ("stopped", "Stopped"), ("locked", "Mouse locked")]
+         ("done", "Done"), ("error", "Went wrong"), ("stopped", "Stopped"), ("locked", "Mouse locked"), ("fast", "Fast mode")]
 
 
 def sheet(theme: str) -> Image.Image:
     ms.use(theme)
     T = ms.TH
-    cols, rows, cw, ch, pad = 4, 2, 360, 330, 28
+    cols, rows, cw, ch, pad = 3, 3, 360, 330, 28
     W, H = cols * cw + (cols + 1) * pad, rows * ch + (rows + 1) * pad
     img = Image.new("RGB", (W, H), T["page"])
     d = ImageDraw.Draw(img)
