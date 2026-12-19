@@ -1,0 +1,71 @@
+# On a v* tag: build the wheel and sdist, write SHA256SUMS, sign build provenance for every file (anyone can check it
+# with `gh attestation verify <file> --repo Shankaraa/mickey`), and open a DRAFT release with all of it plus the
+# one-line installers. It never publishes: a maintainer reads the draft and publishes it.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write         # sign the provenance
+      attestations: write     # store it with the repository
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: The tag matches the version in the code
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          v=$(python -c "import re,pathlib;print(re.search(r'__version__ = \"([^\"]+)\"', pathlib.Path('mickey/__init__.py').read_text()).group(1))")
+          if [ "v$v" != "$TAG" ]; then echo "::error::tag $TAG but mickey/__init__.py says $v"; exit 1; fi
+      - name: Build
+        run: |
+          python -m pip install "build==1.6.1" "twine==7.0.0"
+          bash packaging/linux/build.sh
+          python -m twine check --strict dist/*
+          cp packaging/install.sh packaging/install.ps1 dist/
+          (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: "dist/*"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  draft:
+    name: draft
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write         # create the draft release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5  # v3.0.6
+        with:
+          draft: true
+          files: dist/*
+          generate_release_notes: true

@@ -1,21 +1,41 @@
+# The merge gate: every pull request and every push to main. One job per kind of check, so each job name is a short,
+# stable required check: lint, test (per OS and Python), package.
+# Read-only token, no secrets, no pull_request_target, every action pinned to a commit (the tag is in the comment;
+# Dependabot keeps both up to date).
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
-# least privilege: CI only reads the code
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: ruff (syntax errors and undefined names only, so it never nags about style)
+        run: |
+          python -m pip install "ruff==0.15.1"
+          ruff check --select E9,F63,F7,F82 --output-format github mickey tests demo packaging
+
   test:
-    name: Python ${{ matrix.python }} on ${{ matrix.os }}
+    name: test (Python ${{ matrix.python }} on ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -26,10 +46,10 @@ jobs:
     env:
       MICKEY_PLATFORM: fake        # no real mouse or screen needed; the tests use the simulated desktop
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: ${{ matrix.python }}
           cache: pip
@@ -37,3 +57,44 @@ jobs:
         run: python -m pip install -e .
       - name: Test
         run: python -m unittest discover -s tests -v
+
+  package:
+    name: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Build the wheel and sdist the way a release does, and check their metadata
+        run: |
+          python -m pip install "build==1.6.1" "twine==7.0.0"
+          bash packaging/linux/build.sh
+          python -m twine check --strict dist/*
+      - name: The wheel installs into a clean venv and the command runs
+        run: |
+          python -m venv /tmp/v
+          /tmp/v/bin/pip install dist/*.whl
+          /tmp/v/bin/mickey --version
+          /tmp/v/bin/mickey --help > /dev/null
+      - name: The one-line installer installs a local release and checks its SHA-256
+        run: |
+          cp packaging/install.sh dist/
+          (cd dist && sha256sum * > SHA256SUMS)
+          MICKEY_RELEASE_URL="file://$PWD/dist" MICKEY_INSTALL_DIR=/tmp/mickey-install sh packaging/install.sh
+          /tmp/mickey-install/venv/bin/mickey --version
+      - name: The installer refuses a file whose checksum doesn't match
+        run: |
+          echo "tampered" >> dist/*.whl
+          if MICKEY_RELEASE_URL="file://$PWD/dist" MICKEY_INSTALL_DIR=/tmp/mickey-bad sh packaging/install.sh; then
+            echo "::error::the installer accepted a tampered wheel"; exit 1
+          fi
+      - name: The PowerShell installer parses
+        shell: pwsh
+        run: |
+          $errs = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile("$PWD/packaging/install.ps1", [ref]$null, [ref]$errs)
+          if ($errs) { $errs; exit 1 }
