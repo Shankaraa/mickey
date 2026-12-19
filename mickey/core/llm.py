@@ -7,12 +7,17 @@ replies (with a fallback that pulls out a {...} block when a model ignores JSON 
 from __future__ import annotations
 
 import base64
+import http.client
+import select
 import io
 import json
+import os
 import re
 import socket
+import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Iterator, Optional
 
@@ -46,6 +51,68 @@ def parse_tool_calls(body: dict) -> list[dict]:
     return out
 
 
+def _needs_proxy(url: str) -> bool:
+    """True when the system says to reach this address through a proxy (the plain urllib path handles those)."""
+    try:
+        parts = urllib.parse.urlsplit(url)
+        if urllib.request.getproxies().get(parts.scheme) and not urllib.request.proxy_bypass(parts.hostname or ""):
+            return True
+    except Exception:  # noqa: BLE001
+        return True
+    return False
+
+
+def _has_unread(conn: http.client.HTTPConnection) -> bool:
+    """True when an idle connection has bytes waiting (or has been closed): it must not be reused."""
+    sock = getattr(conn, "sock", None)
+    if sock is None:
+        return False
+    try:
+        return bool(select.select([sock], [], [], 0)[0])
+    except (OSError, ValueError):
+        return True
+
+
+class _Reply:
+    """What `_request` returns on the kept-open path: reads like urlopen's reply (context manager, .read(), lines).
+    The connection goes back to the pool only when the whole reply was read; otherwise it is dropped."""
+
+    def __init__(self, client: "LLMClient", conn: http.client.HTTPConnection, resp: http.client.HTTPResponse):
+        self._client, self._conn, self._resp = client, conn, resp
+        self._deadline = time.monotonic() + max(2 * client.timeout_s, 5.0)   # the socket timeout is per read; this is overall
+
+    def read(self, *a):
+        try:
+            if a:
+                return self._resp.read(*a)
+            # in chunks, so a server that trickles one byte at a time can't keep the call alive past the deadline
+            parts = []
+            while True:
+                chunk = self._resp.read1(8192)   # one socket read at a time, so the deadline is checked between them
+                if not chunk:
+                    if self._resp.length:      # the server closed before sending all it promised
+                        raise http.client.IncompleteRead(b"".join(parts), self._resp.length)
+                    return b"".join(parts)
+                parts.append(chunk)
+                if time.monotonic() > self._deadline:
+                    raise socket.timeout("the reply took too long to arrive")
+        except http.client.HTTPException as e:   # IncompleteRead and friends: same family as a dropped connection
+            raise urllib.error.URLError(e) from e
+
+    def __iter__(self):
+        return iter(self._resp)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        if exc[0] is None and self._resp.isclosed() and not self._resp.will_close:
+            self._client._give_back(self._conn)
+        else:
+            self._conn.close()
+        return False
+
+
 class LLMClient:
     def __init__(self, base_url: str, model: str, api_key: str, timeout_s: float = 20.0, max_retries: int = 2):
         self.base_url = base_url.rstrip("/")
@@ -53,11 +120,18 @@ class LLMClient:
         self.api_key = api_key
         self.timeout_s = timeout_s
         self.max_retries = max_retries
+        self.reuse_connection = os.environ.get("MICKEY_LLM_REUSE", "1") != "0"
+        self._idle: list[http.client.HTTPConnection] = []   # open connections waiting for the next call
+        self._idle_lock = threading.Lock()
 
     @property
     def available(self) -> bool:
         local = any(h in self.base_url for h in ("localhost", "127.0.0.1", "0.0.0.0"))
         return bool(self.model) and (bool(self.api_key) or local)
+
+    def _scrub(self, text: str) -> str:
+        """Error bodies can echo the request back; never let the key travel into a message or a log."""
+        return text.replace(self.api_key, "***") if self.api_key and len(self.api_key) > 6 else text
 
     def _url(self) -> str:
         if self.base_url.endswith("/chat/completions"):
@@ -71,8 +145,88 @@ class LLMClient:
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
-        req = urllib.request.Request(self._url(), data=data, headers=headers, method="POST")
-        return urllib.request.urlopen(req, timeout=self.timeout_s)
+        url = self._url()
+        if not self.reuse_connection or _needs_proxy(url):
+            req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+            return urllib.request.urlopen(req, timeout=self.timeout_s)
+        return self._send_kept(url, data, headers)
+
+    # -- one connection kept open between calls (saves the TCP + TLS handshake on every step) --
+
+    def _connect(self, url: str) -> http.client.HTTPConnection:
+        parts = urllib.parse.urlsplit(url)
+        cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
+        return cls(parts.hostname, parts.port, timeout=self.timeout_s)
+
+    def warm(self) -> None:
+        """Open a connection now (in the background), so the first real call doesn't pay for the handshake.
+        Never raises: if it can't connect, the first real call will report why."""
+        def go() -> None:
+            try:
+                url = self._url()
+                if not self.available or not self.reuse_connection or _needs_proxy(url):
+                    return
+                with self._idle_lock:
+                    if self._idle:
+                        return
+                conn = self._connect(url)
+                conn.connect()
+                self._give_back(conn)
+            except Exception:  # noqa: BLE001 - warming is best-effort
+                pass
+        threading.Thread(target=go, daemon=True, name="mickey-llm-warm").start()
+
+    def _give_back(self, conn: http.client.HTTPConnection) -> None:
+        with self._idle_lock:
+            if len(self._idle) < 4:
+                self._idle.append(conn)
+                return
+        conn.close()
+
+    def close(self) -> None:
+        with self._idle_lock:
+            idle, self._idle = self._idle, []
+        for conn in idle:
+            conn.close()
+
+    def _send_kept(self, url: str, data: bytes, headers: dict):
+        parts = urllib.parse.urlsplit(url)
+        target = (parts.path or "/") + (("?" + parts.query) if parts.query else "")
+        for attempt in (0, 1):
+            with self._idle_lock:
+                conn = self._idle.pop() if self._idle else None
+            if conn is not None and _has_unread(conn):   # the server closed it, or sent bytes nobody asked for
+                conn.close()
+                conn = None
+            reused = conn is not None
+            if conn is None:
+                conn = self._connect(url)
+            try:
+                conn.request("POST", target, body=data, headers=headers)
+                resp = conn.getresponse()
+            except (http.client.RemoteDisconnected, BrokenPipeError, ConnectionResetError,
+                    ConnectionAbortedError, http.client.CannotSendRequest, http.client.BadStatusLine) as e:
+                conn.close()
+                if reused and attempt == 0:
+                    continue      # the server closed an idle connection: open a new one and send again
+                raise urllib.error.URLError(e) from e
+            except (socket.timeout, TimeoutError):
+                conn.close()
+                raise
+            except (OSError, http.client.HTTPException) as e:
+                conn.close()
+                if isinstance(e, ConnectionError):
+                    raise
+                raise urllib.error.URLError(e) from e
+            if resp.status >= 300:
+                body = resp.read()
+                if resp.will_close:
+                    conn.close()
+                else:
+                    self._give_back(conn)
+                raise urllib.error.HTTPError(url, resp.status, resp.reason, resp.headers, io.BytesIO(body))
+            return _Reply(self, conn, resp)
+        raise urllib.error.URLError("could not reach the model server")
 
     def chat(self, messages: list[dict], *, json_mode: bool = False, max_tokens: int = 800,
              temperature: float = 0.0, model: Optional[str] = None) -> str:
@@ -93,7 +247,7 @@ class LLMClient:
                 last = LLMError(f"empty reply (finish_reason={(body.get('choices') or [{}])[0].get('finish_reason')})")
                 payload["max_tokens"] = min(int(payload["max_tokens"] * 2), 4000)  # reasoning models can use up the token budget
             except urllib.error.HTTPError as e:
-                detail = e.read().decode("utf-8", "replace")[:300]
+                detail = self._scrub(e.read().decode("utf-8", "replace"))[:300]
                 last = LLMError(f"HTTP {e.code}: {detail}")
                 if e.code == 400 and json_mode and "response_format" in payload:
                     payload.pop("response_format")  # some local servers reject JSON mode
@@ -126,7 +280,7 @@ class LLMClient:
                     body = json.loads(resp.read().decode("utf-8"))
                 return parse_tool_calls(body)
             except urllib.error.HTTPError as e:
-                detail = e.read().decode("utf-8", "replace")[:300]
+                detail = self._scrub(e.read().decode("utf-8", "replace"))[:300]
                 if e.code in (400, 404, 422) and re.search(r"tool|function", detail, re.I):
                     raise ToolsUnsupported(f"HTTP {e.code}: {detail}") from e
                 last = LLMError(f"HTTP {e.code}: {detail}")
@@ -168,7 +322,7 @@ class LLMClient:
                 body = json.loads(resp.read().decode("utf-8"))
             return parse_top_logprobs(body)
         except urllib.error.HTTPError as e:
-            raise LLMError(f"HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:200]}") from e
+            raise LLMError(f"HTTP {e.code}: {self._scrub(e.read().decode('utf-8', 'replace'))[:200]}") from e
         except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError) as e:
             raise LLMError(f"network: {e}") from e
         except (ValueError, KeyError, IndexError, TypeError) as e:

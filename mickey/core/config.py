@@ -6,6 +6,7 @@ A `.env` file in the repo root or in phase1/ is read too, so the existing DEEPSE
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 from dataclasses import asdict, dataclass, field
@@ -103,6 +104,15 @@ class UIConfig:
 
 
 @dataclass
+class VoiceConfig:
+    listen_while_working: bool = False   # open the microphone while a task runs, so "Mickey, ..." can steer it. Off until you turn it on.
+    stt: str = "local"                   # local | openai | groq | a server address. Only "local" keeps your voice on this computer.
+    stt_model: str = "tiny.en"           # faster-whisper model for stt=local
+    speak: bool = False                  # say replies out loud
+    require_wake_word: bool = True       # act only when you say "Mickey" (stop and pause always work)
+
+
+@dataclass
 class Config:
     llm: LLMConfig = field(default_factory=LLMConfig)
     safety: SafetyConfig = field(default_factory=SafetyConfig)
@@ -111,6 +121,7 @@ class Config:
     decide: DecideConfig = field(default_factory=DecideConfig)
     speed: SpeedConfig = field(default_factory=SpeedConfig)
     ui: UIConfig = field(default_factory=UIConfig)
+    voice: VoiceConfig = field(default_factory=VoiceConfig)
     platform: str = "auto"               # auto | windows | linux | fake
     log_level: str = "INFO"
 
@@ -149,6 +160,12 @@ _TRUE = ("1", "true", "yes", "on")
 _FALSE = ("0", "false", "no", "off", "")
 
 
+def _non_negative(key: str, n: int) -> int:
+    if n < 0 and key.endswith(("max_steps_per_task", "countdown_ms", "kill_on_mouse_move_px")):
+        raise ValueError(f"{key}: must not be negative, got {n}")
+    return n
+
+
 def coerce(default, v, key: str = ""):
     """`v` converted to the type of `default` (a config file or a `key=value` string may hold "false", "3", "a,b").
     Raises ValueError when it can't be converted, so a wrong value is never stored as a different type."""
@@ -164,22 +181,30 @@ def coerce(default, v, key: str = ""):
         if isinstance(v, bool):
             raise ValueError(f"{key}: expected a whole number, got {v!r}")
         if isinstance(v, float) and v.is_integer():
-            return int(v)
+            return _non_negative(key, int(v))
         if isinstance(v, (int, str)):
             try:
-                return int(str(v).strip())
-            except ValueError:
-                pass
+                return _non_negative(key, int(str(v).strip()))
+            except ValueError as e:
+                if "must not be negative" in str(e):
+                    raise
         raise ValueError(f"{key}: expected a whole number, got {v!r}")
     if isinstance(default, float):
         if isinstance(v, bool):
             raise ValueError(f"{key}: expected a number, got {v!r}")
         try:
-            return float(v)
+            f = float(v)
         except (TypeError, ValueError):
             raise ValueError(f"{key}: expected a number, got {v!r}") from None
+        if not math.isfinite(f):
+            raise ValueError(f"{key}: expected a normal number, got {v!r}")
+        if key.endswith("timeout_s") and f <= 0:
+            raise ValueError(f"{key}: must be more than 0 seconds, got {v!r}")
+        return f
     if isinstance(default, list):
         if isinstance(v, list):
+            if "apps" in key or "keys" in key:
+                return [str(x) for x in v if x is not None and not isinstance(x, (dict, list))]
             return [str(x) if not isinstance(x, (int, float, bool)) else x for x in v]
         if isinstance(v, str):
             return [x.strip() for x in v.split(",") if x.strip()]
@@ -187,7 +212,10 @@ def coerce(default, v, key: str = ""):
     if isinstance(default, str):
         if isinstance(v, (dict, list)):
             raise ValueError(f"{key}: expected text, got {v!r}")
-        return v if isinstance(v, str) else str(v)
+        text = v if isinstance(v, str) else str(v)
+        if key.endswith("base_url") and text.strip() and not text.strip().lower().startswith(("http://", "https://")):
+            raise ValueError(f"{key}: must start with http:// or https://, got {text[:40]!r}")
+        return text
     return v
 
 
@@ -221,7 +249,7 @@ def file_config(path: Path | None = None) -> Config:
     if p.is_file():
         try:
             _merge(cfg, json.loads(p.read_text(encoding="utf-8")))
-        except (OSError, ValueError, TypeError, AttributeError) as e:
+        except (OSError, ValueError, TypeError, AttributeError, RecursionError) as e:
             log.error("config file %s is invalid, so the defaults are used: %s", p, e)
             cfg = Config()
     return cfg

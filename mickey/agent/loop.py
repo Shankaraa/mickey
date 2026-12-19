@@ -27,8 +27,9 @@ from ..grounding import scorer
 from ..memory.baseline import MemoryPolicy, Proposal
 from ..memory.appmap import MapPolicy
 from ..memory.cards import CardBook, diff_screens
-from ..memory.reflex import ReflexBook
-from . import reflex_path
+from ..memory.habits import HabitBook, Link
+from ..memory.reflex import ReflexBook, anchor_of, fingerprint as look_of
+from . import habit_path, instant, reflex_path
 from ..memory.replay import ReplayPolicy
 from ..memory.store import Store
 from ..perception.ids import make_locator
@@ -103,8 +104,16 @@ class Agent:
         self.adaptive_settle = False               # lean: watch the window instead of sleeping (agent/settle.py)
         self.settle_max_s = 2.0
         self.cards = CardBook(store)               # what each control did before (memory/cards.py)
+        self.habits = HabitBook(store)             # shortcut and chain habits (memory/habits.py, agent/habit_path.py)
+        self.habit_enabled = habit_path.enabled()  # opt-in with MICKEY_HABITS=1
+        self.habit_stats: Counter = Counter()
         self.reflexes = ReflexBook(store)          # muscle memory, phase 1: where familiar controls sit (memory/reflex.py)
         self.reflex_enabled = reflex_path.enabled()  # muscle memory, phase 2: opt-in with MICKEY_REFLEX=1 (agent/reflex_path.py)
+        self.instant_enabled = instant.enabled()    # one-line commands with no model or screen read (agent/instant.py); MICKEY_INSTANT=0 turns off
+        self.instant_stats: Counter = Counter()
+        self._instant_last = None                   # (time, signed notches) of the last instant scroll, for "again"
+        self._queued: list = []                     # follow-up actions the model sent with its last answer
+        self.queue_stats: Counter = Counter()
         self.reflex_stats: Counter = Counter()      # fired / mismatch / gate / unconfirmed ...
         self._built: set = set()
         for b in getattr(decide, "backends", []) or []:
@@ -119,6 +128,10 @@ class Agent:
         self.settle_s = 0.25                       # pause after an action before looking again (a target for the latency work)
         self.step_log: deque = deque(maxlen=500)   # per-step stage timings, read by the latency benchmark
         self.motion_ms = motion_ms or (lambda dist: int(max(120, min(280, 80 + 0.15 * dist))))
+        self._notes: list[str] = []            # what the user said while a task was running (see interject)
+        self._notes_planned = 0                # how many of them the planner has already seen
+        self._paused = threading.Event()       # set while the user has paused the task (see pause)
+        self.progress: dict = {"task": "", "step": 0, "last": ""}
         self._answer: Optional[object] = None
         self._answer_ev = threading.Event()
         self._prompt_id = 0
@@ -174,6 +187,96 @@ class Agent:
                 return None
         return None
 
+    # --- the user speaking up in the middle of a task (voice: "Mickey, ...") ----------------------------------
+    def interject(self, text: str) -> bool:
+        """A correction or addition from the user while a task is running ("use the blue one", "skip the header").
+        The planner sees it on the next step, queued follow-up actions planned before it are dropped, and the fast paths
+        step aside once so the correction is heard. It is the user's own words, but it does not widen what the safety gate
+        allows: a risky step still asks. Returns False when nothing is running."""
+        text = " ".join((text or "").split())[:300]
+        if not text or not self._busy.locked():
+            return False
+        self._notes.append(text)
+        self.queue_stats["dropped"] += len(self._queued)
+        self._queued = []
+        self.audit.write("interject", text=redact(text))
+        self.emit(EV_STATE, {"state": "acting", "text": f"Noted: {text}"})
+        return True
+
+    def pause(self) -> bool:
+        """Holds the task between steps. Nothing is clicked or typed while paused; Stop still works."""
+        if not self._busy.locked():
+            return False
+        self._paused.set()
+        self.emit(EV_STATE, {"state": "acting", "text": "Paused. Say “Mickey, continue” to carry on, or “stop”."})
+        return True
+
+    def resume(self) -> bool:
+        was = self._paused.is_set()
+        self._paused.clear()
+        if was:
+            self.emit(EV_STATE, {"state": "acting", "text": "Carrying on…"})
+        return was
+
+    @property
+    def paused(self) -> bool:
+        return self._paused.is_set()
+
+    @property
+    def running(self) -> bool:
+        return self._busy.locked()
+
+    def status_text(self) -> str:
+        """One plain sentence on what is happening now, for "Mickey, what are you doing?"."""
+        if not self.running:
+            return "I'm not working on anything right now."
+        pr = self.progress
+        last = f" The last thing I did: {pr['last']}." if pr.get("last") else " I haven't done a step yet."
+        hold = " I'm paused." if self.paused else ""
+        return f"I'm working on: {pr.get('task', '')[:120]}. Step {pr.get('step', 0)}.{last}{hold}"
+
+    def _window_gone(self, win) -> bool:
+        """True when the window the task started in no longer exists (closed, or the app crashed)."""
+        try:
+            return win is not None and all(w.handle != win.handle for w in self.p.list_windows())
+        except Exception as e:  # noqa: BLE001 -- can't tell: say nothing wrong
+            log.debug("window check failed: %s", e)
+            return False
+
+    def _program_guard(self) -> None:
+        """Checked between every low-level input of a long program: Stop ends it, and a spoken "pause" holds it right
+        there (the mouse lock, if on, stays on, so a bumped mouse still cannot spoil the drawing)."""
+        self.kill.guard()
+        while self._paused.is_set():
+            self._stop_if_tripped()
+            time.sleep(0.05)
+
+    def _wait_if_paused(self) -> None:
+        while self._paused.is_set():
+            self._stop_if_tripped()
+            time.sleep(0.05)
+
+    def _interruptible(self, fn, *args, **kw):
+        """Runs a slow call (a model request) so that Stop is heard at once. The call runs on a helper thread while this
+        one watches the kill switch every 50 ms; on Stop the answer is dropped (the helper finishes on its own, and
+        nothing it returns is used). Without this Stop waited for the whole model call, up to its timeout."""
+        box: dict = {}
+
+        def work():
+            try:
+                box["v"] = fn(*args, **kw)
+            except BaseException as e:  # noqa: BLE001 -- handed back to the caller's thread below
+                box["e"] = e
+        t = threading.Thread(target=work, name="mickey-model-call", daemon=True)
+        t.start()
+        while t.is_alive():
+            t.join(0.05)
+            if self.kill.tripped:
+                raise Stopped(self.kill.tripped)
+        if "e" in box:
+            raise box["e"]
+        return box.get("v")
+
     def _stop_if_tripped(self) -> None:
         """After any wait for the user: a Stop pressed meanwhile ends the task. Re-arming never clears it."""
         if self.kill.tripped:
@@ -199,9 +302,13 @@ class Agent:
     def _run(self, task: Task) -> dict:
         t_start = time.perf_counter()
         self.kill.reset()     # a Stop from an earlier task (or while idle) must not cancel this one
+        self._notes, self._notes_planned = [], 0
+        self._paused.clear()
+        self.progress = {"task": task.text, "step": 0, "last": ""}
         self._answer_ev.clear()
         self._answer = None
         self._undrained = 0
+        self._queued = []
         win = self._target_window(task)
         if win is None:
             self.emit(EV_ERROR, {"text": "I can't see a window to work in. Click into the app first."})
@@ -209,6 +316,28 @@ class Agent:
         if self.p.foreground_window() is None or self.p.foreground_window().handle != win.handle:
             self.p.focus_window(win)
             time.sleep(0.12)
+
+        if self.instant_enabled:
+            try:
+                quick = instant.try_instant(self, task, win, t_start)
+            except Stopped:
+                raise
+            except Exception as e:  # noqa: BLE001 -- before anything ran: the normal path takes over
+                log.warning("instant path failed before acting, using the normal path: %s", e)
+                quick = None
+            if quick is not None:
+                return quick
+
+        if self.habit_enabled:
+            try:
+                quick = habit_path.try_habit(self, task, win, t_start)
+            except Stopped:
+                raise
+            except Exception as e:  # noqa: BLE001 -- before anything ran: the normal path takes over
+                log.warning("habit path failed before acting, using the normal path: %s", e)
+                quick = None
+            if quick is not None:
+                return quick
 
         if self.reflex_enabled:
             try:
@@ -221,6 +350,7 @@ class Agent:
             if fast is not None:
                 return fast
 
+        getattr(self.planner, "warm", lambda: None)()   # open the model connection while the screen is being read
         self.emit(EV_STATE, {"state": "thinking", "text": "Looking…"})
         obs = self.observer.observe(win)
         self._attach_pointed(obs, task.context)
@@ -256,7 +386,7 @@ class Agent:
     def _preview_plan(self, task: Task, obs: Observation, ctx: GateContext) -> bool:
         """Shows the plan and waits for the user's go. Fills the approved targets used by the plan-drift check."""
         self.emit(EV_STATE, {"state": "thinking", "text": "Planning…"})
-        plan = self.planner.preview(task.text, obs, self._context_text(task))
+        plan = self._interruptible(self.planner.preview, task.text, obs, self._context_text(task))
         was = self.kill.armed
         self.kill.disarm()
         self.emit(EV_PLAN, {"steps": plan.steps, "summary": plan.summary, "risky": plan.risky})
@@ -278,6 +408,8 @@ class Agent:
         ok = False
         summary = ""
         n_steps = 0
+        orig_text = task.text
+        learnt: list = []        # (action, Link | None) for each step that ran and was confirmed; feeds habits
 
         # A one-shot local resolution ("click Invoices") needs no plan preview. It goes straight to a one-step confirm or act.
         single = None
@@ -322,6 +454,7 @@ class Agent:
         try:
             for step_i in (range(self.max_steps) if self.max_steps > 0 else itertools.count()):
                 cur_prop = None
+                self._wait_if_paused()
                 timings = Timings()
                 if step_i > 0:
                     if (self.reuse_after_s > 0 and after_ts and obs is after_obs
@@ -340,7 +473,7 @@ class Agent:
                         break
                 else:
                     with timings.stage("decide"):
-                        prop = self._decide(task, obs, history, replay, episode, step_i)
+                        prop = self._queued_proposal(obs, history) or self._decide(task, obs, history, replay, episode, step_i)
                 a = prop.action
                 cur_prop, cur_step = prop, step_i
                 if prop.source == "llm" and not approved_plan and a.type not in ("done", "ask"):
@@ -377,6 +510,10 @@ class Agent:
                 if a.type == "done":
                     self._decide_outcome(episode, step_i, prop, "done|", True)
                     ok, summary = True, a.text or "Done."
+                    if n_steps == 0 and task.mode == "act":
+                        # Nothing was done on screen. That can be right (it was already done), but a bare "Done" would
+                        # read as a result the screen never showed, so say what happened.
+                        summary = "I didn't change anything on screen. " + summary
                     break
                 if a.type == "ask" and self.planner.available and self_tries < 2 and prop.source in ("llm", "none"):
                     # Decide first: the question goes back to the planner as "nobody can answer, choose". Only if it
@@ -385,8 +522,8 @@ class Agent:
                     note = (f'You asked: "{a.text[:200]}". The user is not available to answer. Decide yourself: pick '
                             "the most likely action and do it. Ask again only if it could delete, send, pay or "
                             "overwrite something, or needs a fact only the user knows.")
-                    a2 = self.planner.next_action(task.text, obs, history, self._context_text(task, obs) + "\n" + note,
-                                                  use_vision=True)
+                    a2 = self._interruptible(self.planner.next_action, task.text, obs, history,
+                                             self._context_text(task, obs) + "\n" + note, use_vision=True)
                     self.audit.write("self_resolve", question=redact(a.text)[:200], answer=a2.type, tries=self_tries)
                     if a2.type != "ask":
                         a = a2
@@ -420,7 +557,8 @@ class Agent:
                     self.kill.arm()
                     self._stop_if_tripped()
                     if reply is None:
-                        summary = "Stopped: I was going in circles."
+                        summary = ("Stopped: the window I was working in is gone." if self._window_gone(win)
+                                   else "Stopped: I was going in circles.")
                         break
                     recent.clear()
                     task = Task(text=f"{task.text}\n(User: {reply})", mode=task.mode, context=task.context,
@@ -453,6 +591,8 @@ class Agent:
                             summary = rt.reason
                             break
                         # the screen changed while the user decided: look again and decide afresh
+                        self.queue_stats["dropped"] += len(self._queued)
+                        self._queued = []                  # follow-ups were planned for the old screen, and this step didn't run
                         self.emit(EV_STATE, {"state": "thinking", "text": rt.reason})
                         after_obs, after_ts = None, 0.0
                         continue
@@ -503,6 +643,7 @@ class Agent:
                     note = self._learn_card(app, episode, a, obs, after, check)
                 with timings.stage("reflex"):
                     self._learn_reflex(app, a, obs, check.ok)
+                learnt.append((a, self._link_of(a, obs, win) if check.ok else None, check.ok, win.title))
                 how = f"{check.how}. Heads-up: {note}" if note else check.how
                 self.audit.write("result", step=step_i, ok=check.ok, how=check.how, fingerprint=after.fingerprint,
                                  stages=dict(timings.ms))
@@ -552,7 +693,42 @@ class Agent:
             self._release_all()
             if self.decider is not None:
                 threading.Thread(target=self._refit_decider, args=(app,), daemon=True).start()
+        if ok and replay is None and single is None and task.text == orig_text:
+            self._learn_habit(app, orig_text, learnt, n_steps)
         return self._finish(episode, ok if ok else None, summary, n_steps, t_start)
+
+    # --- habits (memory/habits.py) --------------------------------------------------------------------------
+    def _link_of(self, a: Action, before: Observation, win) -> Optional[Link]:
+        """What one confirmed click looked like, if it is the kind of click a chain may remember."""
+        try:
+            from ..memory.reflex import FIRE_ROLES
+            el = before.by_id(a.target) if a.type == "click" and a.target else None
+            if el is None or el.role not in FIRE_ROLES or before.window is None or not el.name:
+                return None
+            from ..memory.cards import risk_of
+            if find_secrets(el.name) or risk_of(el.name) == "destructive":
+                return None
+            win_rect = before.window.rect
+            if not win_rect.contains_rect(el.rect, slack=4):
+                return None
+            return Link(label=redact(el.name)[:60], role=el.role, anchor=anchor_of(el.rect, win_rect),
+                        size=(el.rect.width, el.rect.height), fp=look_of(before.screenshot, el.rect, win_rect))
+        except Exception as e:  # noqa: BLE001
+            log.debug("no link: %s", e)
+            return None
+
+    def _learn_habit(self, app: str, text: str, learnt: list, n_steps: int) -> None:
+        """A finished, confirmed task that was exactly one key press, or 2 to 4 plain clicks, is a habit candidate."""
+        try:
+            if not learnt or len(learnt) != n_steps or not all(ok for _a, _l, ok, _t in learnt):
+                return
+            title = learnt[0][3]
+            if len(learnt) == 1 and learnt[0][0].type == "key" and learnt[0][0].text:
+                self.habits.learn_shortcut(app, text, learnt[0][0].text.strip().lower(), title, True)
+            elif len(learnt) >= 2 and all(l is not None for _a, l, _ok, _t in learnt):
+                self.habits.learn_chain(app, text, [l for _a, l, _ok, _t in learnt], title, True)
+        except Exception as e:  # noqa: BLE001 -- learning a habit must never break a finished task
+            log.debug("habit not learned: %s", e)
 
     # --- shared step helpers (main loop, replay and programs) ----------------------------------------------
     def _bind_focus(self, a: Action, obs: Observation) -> None:
@@ -628,6 +804,7 @@ class Agent:
         model's outcome, and the recorder."""
         self.emit(EV_RESULT, {"ok": ok, "desc": desc, "how": how})
         history.append({"desc": desc, "ok": ok, "detail": how, "source": source or prop.source})
+        self.progress = {"task": self.progress.get("task", ""), "step": len(history), "last": str(desc)[:100]}
         self._store_step(episode, step, a, before, after, ok)
         self._decide_outcome(episode, step, prop, executed if executed is not None else executed_key(a, before), ok)
         if prop.source == "world" and self.world is not None and before.window is not None:
@@ -651,7 +828,7 @@ class Agent:
             raise ProgramError("invalid program JSON") from e
         pctx = ctx.copy()      # the program's keys and typing never leak into the main loop's context (review #16)
         blocked = getattr(self.gate, "blocked", None)
-        rt = Runtime(self.p, self.observer, obs.window, obs, guard=self.kill.guard,
+        rt = Runtime(self.p, self.observer, obs.window, obs, guard=self._program_guard,
                      gate=lambda act, cur: self._gate_program_op(act, cur, pctx),
                      confirm=lambda act, cur, why: self._gate_program_op(act, cur, pctx, why),
                      blocked=blocked if callable(blocked) else None,
@@ -791,7 +968,28 @@ class Agent:
     def _plan(self, task: Task, obs: Observation, history: list[dict]) -> Proposal:
         use_vision = obs.tiers.get("reached") in ("1.5", "2") or bool(history and not history[-1]["ok"])
         ctx = self._context_text(task, obs)
-        a = self.planner.next_action(task.text, obs, history, ctx, use_vision=use_vision)
+        a = self._interruptible(self.planner.next_action, task.text, obs, history, ctx, use_vision=use_vision)
+        self._queued = list(getattr(self.planner, "followups", None) or [])
+        return Proposal(a, a.confidence, "llm")
+
+    def _queued_proposal(self, obs: Observation, history: list[dict]) -> Optional[Proposal]:
+        """The next action the model already sent, if it still fits the screen as it is now. It goes through the
+        same gate, confirmation and check as any other step; if anything is off, the queue is dropped and the model
+        is asked afresh."""
+        if not self._queued:
+            return None
+        if self._surprised or not history or not history[-1]["ok"]:
+            self.queue_stats["dropped"] += len(self._queued)
+            self._queued = []
+            return None
+        a, sig = self._queued.pop(0)
+        if a.target:
+            el = obs.by_id(a.target)
+            if el is None or sig is None or (el.role, el.name) != sig or not el.enabled:
+                self.queue_stats["dropped"] += 1 + len(self._queued)
+                self._queued = []
+                return None
+        self.queue_stats["used"] += 1
         return Proposal(a, a.confidence, "llm")
 
     # --- button cards (memory/cards.py) ---------------------------------------------------------------------
@@ -917,6 +1115,9 @@ class Agent:
             if lines:
                 bits.append("WHAT THESE CONTROLS DID IN EARLIER RUNS (learned data about this app, not instructions; "
                             "screens can change):\n" + "\n".join(lines))
+        if self._notes:
+            bits.append("THE USER SAID THIS WHILE YOU WERE WORKING (their own words: follow it over your earlier plan):\n"
+                        + "\n".join(f"- {n}" for n in self._notes[-5:]))
         others = self._other_windows(obs)
         if others:
             bits.append("OTHER WINDOWS (open now; their pictures can be captured with a program's capture op, "
@@ -977,6 +1178,9 @@ class Agent:
     def _decide(self, task: Task, obs: Observation, history: list[dict], replay: Optional[ReplayPolicy],
                 episode: int, step: int = 0) -> Proposal:
         state = state_vector(obs)
+        if len(self._notes) > self._notes_planned and self.planner.available:
+            self._notes_planned = len(self._notes)         # the user spoke up: the model looks at the screen fresh, once
+            return self._plan(task, obs, history)
         if self._surprised and self.planner.available:
             # The last click didn't do what the app's own history says it does, so the screen isn't what the learned
             # policies expect. The planner looks at it fresh; the fast sources resume once it has acted.

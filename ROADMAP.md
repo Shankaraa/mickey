@@ -36,8 +36,62 @@ That's a big dream, and we'll take it in small, honest steps. Nobody here is pre
   hands back to the careful path, and it never clicks twice on its own. On one Windows laptop that took a Calculator click
   from about 2.9 s (3 full reads) to about 0.67 s (0). Opt-in and experimental. Read
   [docs/MUSCLE_MEMORY.md](docs/MUSCLE_MEMORY.md).
-- 🌠 **Chunks (phase 3).** Short sequences that fire as one reflex ("open menu, Save As, type the name"), checked at each
-  step. Never for destructive controls, text fields or secrets.
+- 🧪 **Chunks (phase 3).** Short sequences of plain clicks that fire as one reflex ("open File, then Save As"), checked at
+  each step, plus learned keyboard shortcuts. Opt-in with `MICKEY_HABITS=1`; measured on the simulated desktop only, not yet on
+  real apps. Never for destructive controls, text fields or secrets.
+
+### Next: a memory the whole world can build 🧪
+- 🧪 **Memory packs.** What Mickey learned about an app (what each control does, what comes next, how risky it is) as one
+  readable file you can check, share and install: `mickey cards pack`, `verify`, `import`. Verified strictly, shared as
+  CC0 public-domain data, and only ever a *suggestion* until the control works on your machine. See
+  [docs/SHARED_MEMORY.md](docs/SHARED_MEMORY.md) and [memory-packs/](memory-packs/). The library is empty today: it is yours to fill.
+- 🌠 **Packs for app maps and recorded tasks**, app-version tags, and a way to see how many people confirmed a pack worked.
+- 🌠 **A much bigger muscle memory.** Today it learns one-step clicks. Next: short *chunks* that fire as one reflex, learning
+  from several machines' confirmed cards so reflexes warm up in a few uses instead of many, keyboard shortcuts as
+  reflexes, scrolling and "go to this screen" routes, and a measurement of how much faster each one really is.
+
+### Next: as fast as you can talk
+A helper you have to wait for is a helper you stop using. These are the ways we plan to cut the waiting, in the order
+we expect to do them. Each one will be measured, and we'll say whether the number comes from a simulated desktop or a
+real one.
+- 🧪 **Instant commands.** "Scroll down", "page down", "next tab", "zoom in", "go back", "press ctrl+t" run with no
+  model and no screen read, through the same safety gate (`MICKEY_INSTANT=0` turns it off). About 4 ms of Mickey's own
+  time on the simulated desktop; real apps will add their own time.
+- 🌠 **Run steps as the model writes them.** Start the first action as soon as the model has written it, instead of
+  waiting for the whole plan, and stop if the plan changes under it.
+- 🌠 **Keep the model warm.** Open the connection and load the app's memory while you are still speaking or typing.
+- 🌠 **Start when the sentence ends.** Check the voice transcript as you speak and begin when the request is complete.
+- 🌠 **Show the target early.** Point at where Mickey will click while the safety check is still deciding.
+- 🌠 **Ignore a busy screen.** A video or a ticker shouldn't make Mickey re-read the screen again and again.
+- 🌠 **Time every stage and publish the numbers.** Observe, decide, safety, act and settle, recorded per step, with a
+  benchmark anyone can rerun and tables that say what was simulated and what was real.
+
+### Next: a mouse that listens and watches while you talk
+- 🌠 **Live mode.** One always-on voice and screen session: Mickey hears you, watches, and acts while you are still
+  talking, with Stop always a keypress away.
+- 🌠 **Talk in your own language.** Voice and requests in Hindi, Tamil and more, with the commands staying clear.
+- 🌠 **Background mode.** Work inside another window without moving your pointer, where the platform allows it.
+- 🌠 **A companion on screen.** A small cute cursor that flies to where it is about to act, so you always see it coming.
+- 🌠 **Teach it by talking.** "This is the Save button" while you point at it.
+
+### Next: easy to install, easy to trust
+- 🌠 A one-line installer and a signed Windows installer, a Linux AppImage, and a clean first-run: pick a model, a dry
+  run on your real screen that clicks nothing, and a demo that needs no key.
+- 🌠 A page of models people have tested (which ones handle function calling, and how fast) built from reports like the
+  Qwen3 / Ollama one already sent in. See [docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md).
+- 🌠 Security checks on every change (code scanning, dependency review, a public security scorecard), and a signed
+  release with checksums.
+- 🌠 Tests on real hardware: Windows, Ubuntu on X11, and Wayland, with the results written down in the repo.
+- 🌠 macOS, once the Windows and Linux versions are solid.
+
+### Where Mickey can be better, not just as fast
+These are the ideas we think set Mickey apart, and they build on what already exists.
+- 🧪 **It gets faster with practice** (muscle memory, above), and will fire whole short sequences, not only clicks.
+- 🌠 **It remembers your apps** and can share what it learned, so a new app works on day one.
+- 🌠 **It checks its own work from the backend** (a log, an output file, a read-only query) where one exists.
+- 🌠 **Runs fully on your own machine:** a local model, local voice, nothing sent anywhere unless you choose.
+- 🌠 **A safety gate you can read:** every rule in one place, with a test for each, and a plain reason whenever it asks.
+- 🌠 **An honest comparison page:** what Mickey does today, what it doesn't, and how it differs from other tools.
 
 ### Next: use the backend when there is one
 - 🌠 **Hybrid actions.** If an app has an API, a command line, COM/automation or a script hook, use it first and fall
