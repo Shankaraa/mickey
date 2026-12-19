@@ -106,7 +106,9 @@ class _Reply:
         return self
 
     def __exit__(self, *exc):
-        if exc[0] is None and self._resp.isclosed() and not self._resp.will_close:
+        # older Pythons leave a fully read reply open (length 0) instead of closed
+        done = self._resp.isclosed() or self._resp.length == 0
+        if exc[0] is None and done and not self._resp.will_close:
             self._client._give_back(self._conn)
         else:
             self._conn.close()
