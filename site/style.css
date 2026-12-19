@@ -350,8 +350,8 @@ h3 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.005em; font-weight: 600
 
 /* Mickey's own pointer: the pick. Mouse users only; touch and keyboard are untouched. Tip is the hotspot. */
 @media (pointer: fine) {
-  html { cursor: url("assets/cursor.png") 12 3, auto; cursor: image-set(url("assets/cursor.png") 1x, url("assets/cursor@2x.png") 2x) 12 3, auto; }
-  a, button, summary, .theme, .copy, .btn, [role="button"] { cursor: url("assets/cursor.png") 12 3, pointer; cursor: image-set(url("assets/cursor.png") 1x, url("assets/cursor@2x.png") 2x) 12 3, pointer; }
+  html { cursor: url("assets/cursor.png") 17 5, auto; cursor: image-set(url("assets/cursor.png") 1x, url("assets/cursor@2x.png") 2x) 17 5, auto; }
+  a, button, summary, .theme, .copy, .btn, [role="button"] { cursor: url("assets/cursor.png") 17 5, pointer; cursor: image-set(url("assets/cursor.png") 1x, url("assets/cursor@2x.png") 2x) 17 5, pointer; }
   .btn.disabled { cursor: not-allowed; }
   pre, code, .code { cursor: text; }
 }
@@ -360,13 +360,13 @@ h3 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.005em; font-weight: 600
 .reflex { max-width: 760px; margin: 0 auto; display: grid; gap: 22px; justify-items: center; }
 .rbolt { display: flex; align-items: center; gap: 14px; }
 .ib.big { width: 64px; height: 64px; border-radius: 20px; } .ib.big .i { width: 32px; height: 32px; }
-.bars { width: 100%; display: grid; gap: 14px; }
-.bar { display: grid; grid-template-columns: 84px 1fr 64px; align-items: center; gap: 14px; font-size: 17px; }
-.bar em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.rbars { width: 100%; display: grid; gap: 14px; }
+.rbar { display: grid; grid-template-columns: 84px 1fr 64px; align-items: center; gap: 14px; font-size: 17px; }
+.rbar em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 .track { height: 22px; border-radius: 99px; background: var(--bg2); overflow: hidden; }
 .track i { display: block; height: 100%; border-radius: 99px; background: var(--line); }
-.bar.fast .track i { background: linear-gradient(90deg, #f3b73f, #ffd35a); box-shadow: 0 0 18px rgba(255, 200, 70, .55); }
-@media (max-width: 560px) { .bar { grid-template-columns: 64px 1fr 52px; gap: 10px; font-size: 15px; } }
+.rbar.fast .track i { background: linear-gradient(90deg, #f3b73f, #ffd35a); box-shadow: 0 0 18px rgba(255, 200, 70, .55); }
+@media (max-width: 560px) { .rbar { grid-template-columns: 64px 1fr 52px; gap: 10px; font-size: 15px; } }
 .ib.big { margin-bottom: 0; }
 .matrix td small { display: block; color: var(--faint); font-size: 12px; margin-top: 3px; }
 
