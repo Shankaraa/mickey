@@ -47,3 +47,18 @@ Rule of thumb from the vendors that sell this (so a little optimistic): develope
 - A budget ceiling per step, and who sends the emails (the outreach should come from you, from a Mickey address, not a personal one).
 - Confirmation that the site is live and a download exists, so the money lands on something real.
 - Which of these you want quotes from. I can write the quote request emails for you to send.
+
+## India: cheapest and widest reach (added 18 Dec 2026)
+
+Again, no rate cards: agency and reseller figures only. Get quotes.
+
+| Option | Reach (as stated by the seller) | Price signal | Verdict |
+|---|---|---|---|
+| **Free first:** r/developersIndia, Hashnode, dev.to, GeeksforGeeks and Medium articles, Indian AI and developer communities | Large Indian developer audience | ₹0, costs only your time | **Cheapest by far.** Do these before paying anyone |
+| daily.dev, Hashnode or Reddit ads, targeted to India | Targetable by country | A few hundred to a few thousand rupees to test | Cheapest *paid* test. Stop if clicks do not turn into stars |
+| Banner or sponsored placements via ad agencies on Indian tech sites | Varies | An agency quotes banners at about ₹100 to ₹3,000 per 1,000 views, or ₹5 to ₹50 per click | Cheap per view, but mostly general readers: measure |
+| Small Indian builder or startup newsletters (for example AECORD, Tech Wrap India) | Thousands of readers | AECORD lists a sponsored article at about ₹1.2 lakh; others on request | Mid-priced, audience is builders, not always developers |
+| [Analytics India Magazine](https://analyticsindiamag.com/advertise) | Its own claim: about 1.5M monthly visitors and 500K newsletter subscribers across its newsletters; AI-focused | An agency lists about ₹1.71 lakh per post or video | **Widest India-specific reach for AI, but expensive.** Ask AIM for a newsletter-only quote |
+| Resold "guest post on a DA50 blog for ₹199" listings | Unknown | ₹199 to a few thousand | **Avoid.** These are link-selling services, not readers; they can hurt trust and search ranking |
+
+**Recommendation:** the cheapest thing that reaches the most Indian developers is free: a real article and a post on r/developersIndia, Hashnode and dev.to, written around the muscle-memory numbers, on a weekend after the site is live. If you then want to pay, test with a small targeted ad (a few thousand rupees), and only consider AIM (the widest AI audience in India) once you have a release and a number you can show.
