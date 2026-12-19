@@ -26,7 +26,6 @@ from __future__ import annotations
 import os
 import queue
 import sys
-import time
 from typing import Callable, Optional
 
 from ..core.log import get_logger
@@ -214,7 +213,6 @@ class Overlay:
         self._toast_after = None
         self._pill_after = None
         self._mode = "idle"
-        self._bar_shown_at = 0.0
         self._prompt: Optional[int] = None
         self._gen: dict[int, int] = {}
         self._choices: list[dict] = []
@@ -585,7 +583,6 @@ class Overlay:
             lb.pack(fill="x", pady=(4, 0))
             lb.bind("<Button-1>", lambda e, s=s: (self.entry.delete(0, "end"), self.entry.insert(0, s), self._submit()))
         self._mode = "bar"
-        self._bar_shown_at = time.monotonic()
         self._place_near(self.bar, x, y, 12, 18)
         self._show(self.bar)
         self.bar.after(30, self._grab_focus)
@@ -611,8 +608,15 @@ class Overlay:
             focused = self.root.focus_get()
         except Exception:  # noqa: BLE001
             focused = None
-        if self._mode == "bar" and focused is None and time.monotonic() - self._bar_shown_at > 0.6:
-            self.hide_bar()
+        if self._mode != "bar" or focused is not None:
+            return
+        # Tk saying "no focus" is not the same as the user leaving: while the bar is being focused, Tk can report
+        # None for a moment. Ask X, which is authoritative, instead of waiting out a timer (a click elsewhere in that
+        # window used to leave the bar on screen for good).
+        conn = _x11_conn()
+        if conn and _x11_focus_of(*conn) in _X11["ours"]:
+            return
+        self.hide_bar()
 
     def _submit(self):
         text = self.entry.get().strip()
