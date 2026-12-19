@@ -384,3 +384,15 @@ h3 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.005em; font-weight: 600
 
 .f-heart { background: #ef5b7a; color: #fff; } .f-heart svg { width: 66%; height: 66%; fill: #fff; stroke: none; }
 .thanks .pk.big .disc.always { box-shadow: 0 0 22px rgba(239, 91, 122, .45); }
+
+/* Header GitHub button: black, GitHub mark, gold star + count */
+.top nav .pill.gh { display: inline-flex; align-items: center; background: #15110e; color: #fff; border: 1px solid #15110e; padding: 7px 16px 7px 13px; font-weight: 600; transition: transform .15s ease, box-shadow .15s ease; }
+.top nav .pill.gh:hover { color: #fff; transform: translateY(-1px); box-shadow: 0 6px 18px rgba(21, 17, 14, .25); }
+.pill.gh .ico { width: 18px; height: 18px; margin-right: 8px; }
+.pill.gh .stars { display: inline-flex; align-items: center; gap: 5px; border-left: 1px solid rgba(255, 255, 255, .28); color: #fff; }
+.pill.gh .stars:empty { display: none; }
+.pill.gh .stars::before { content: ""; width: 14px; height: 14px; background: #ffc94d; -webkit-mask: url("assets/logos/star.svg") center / contain no-repeat; mask: url("assets/logos/star.svg") center / contain no-repeat; }
+:root[data-theme="dark"] .top nav .pill.gh { background: #fff6e6; color: #15110e; border-color: #fff6e6; }
+:root[data-theme="dark"] .top nav .pill.gh:hover { color: #15110e; }
+:root[data-theme="dark"] .pill.gh .stars { color: #15110e; border-left-color: rgba(21, 17, 14, .25); }
+:root[data-theme="dark"] .pill.gh .stars::before { background: #e59a00; }
