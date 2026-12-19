@@ -936,9 +936,15 @@ def cmd_doctor(a) -> int:
     line(ocr is not None, f"OCR engine ({type(ocr).__name__ if ocr else 'none'})",
          "Run `pip install rapidocr-onnxruntime` (or install tesseract) so mickey can read text in older apps "
          "without accessibility support.")
-    line(bool(cfg.api_key()), f"LLM key ({cfg.llm.api_key_env})",
-         f"Set {cfg.llm.api_key_env} in your environment or in {config_path().parent / '.env'} — or skip the key "
-         f"and teach tasks with `mickey record` instead.")
+    env_var = "MICKEY_LLM_API_KEY" if os.environ.get("MICKEY_LLM_API_KEY") else cfg.llm.api_env_var
+    local = any(h in cfg.llm.base_url for h in ("localhost", "127.0.0.1", "0.0.0.0"))
+    if local and not env_var:
+        line(True, f"LLM key (not needed for {cfg.llm.base_url})")
+    else:
+        env_var = env_var or "MICKEY_LLM_API_KEY"
+        line(bool(cfg.api_key()), f"LLM key ({env_var})",
+             f"Set {env_var} in your environment or in {config_path().parent / '.env'} — or skip the key "
+             f"and teach tasks with `mickey record` instead.")
     try:
         from .platform import get_platform
         p = get_platform(cfg.platform)

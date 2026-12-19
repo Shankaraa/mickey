@@ -235,7 +235,8 @@ class LLMClient:
     def chat(self, messages: list[dict], *, json_mode: bool = False, max_tokens: int = 800,
              temperature: float = 0.0, model: Optional[str] = None) -> str:
         if not self.available:
-            raise LLMError("No language model is configured. Set DEEPSEEK_API_KEY, or another key/endpoint, in the config.")
+            raise LLMError("No language model is configured. Set MICKEY_LLM_API_KEY (or the key named by "
+                           "llm.api_key_env), or point llm.base_url at a local server.")
         payload = {"model": model or self.model, "messages": messages, "max_tokens": max_tokens,
                    "temperature": temperature}
         if json_mode:
