@@ -27,7 +27,7 @@
   <a href="https://github.com/Shankaraa/mickey/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Shankaraa/mickey?style=flat-square&labelColor=f2f4f8&color=3a6edc"></a>
 </p>
 
-<p align="center"><a href="https://shankaraa.github.io/mickey/"><b>shankaraa.github.io/mickey</b></a></p>
+<p align="center"><a href="https://shankaraa.github.io/mickey/"><b>shankaraa.github.io/mickey</b></a> · <a href="https://shankaraa.github.io/mickey/demo/"><b>See it in action</b></a></p>
 
 <br>
 

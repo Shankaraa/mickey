@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>See Mickey in action: a simulated demo of the open-source AI mouse</title>
+  <meta name="description" content="Watch Mickey work on a simulated desktop: type or say a request, see the plan, watch the pointer click, get asked before anything risky, and switch on always-listen. In dark and light.">
+  <link rel="icon" href="../assets/favicon.ico">
+  <link rel="apple-touch-icon" href="../assets/icon-256.png">
+  <link rel="canonical" href="https://shankaraa.github.io/mickey/demo/">
+  <meta property="og:title" content="See Mickey in action">
+  <meta property="og:description" content="A simulated desktop: the real design of Mickey's overlay, from a typed request to always-listen.">
+  <meta property="og:image" content="https://shankaraa.github.io/mickey/assets/social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="../home.css?v=20261220b">
+  <link rel="stylesheet" href="demo.css?v=20261220b">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="goo" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="3" result="b"/>
+      <feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8"/>
+    </filter>
+    <symbol id="i-gh" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="d-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/></symbol>
+    <symbol id="d-pin" viewBox="0 0 24 24"><path d="M15 3l6 6-3 1-4 4 .5 4.5L13 20l-3.5-3.5L4 22l5.5-5.5L6 13l1.5-1.5L12 12l4-4z"/></symbol>
+    <symbol id="d-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+    <symbol id="d-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></symbol>
+    <symbol id="d-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></symbol>
+    <symbol id="d-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="d-like" viewBox="0 0 24 24"><path d="M7 10v10H4V10zM7 10l4-7c1.5 0 2.5 1 2.2 2.6L12.6 9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7"/></symbol>
+    <symbol id="d-dislike" viewBox="0 0 24 24"><path d="M7 14V4H4v10zM7 14l4 7c1.5 0 2.5-1 2.2-2.6L12.6 15H19a2 2 0 0 0 2-2.3l-1.2-7A2 2 0 0 0 17.8 4H7"/></symbol>
+    <symbol id="d-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="d-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="d-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="d-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+    <symbol id="d-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  </defs>
+</svg>
+<a class="skip" href="#main">Skip to the demo</a>
+
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="../" aria-label="Mickey home">
+      <img class="mark" src="../assets/icon-256.png" alt="" width="34" height="34">
+      <span class="wordmark" role="img" aria-label="Mickey"></span>
+    </a>
+    <nav aria-label="Main">
+      <a href="../#how">How it works</a>
+      <a href="../#pointer">The pointer</a>
+      <a href="../#safety">Safety</a>
+      <a href="./" aria-current="page">Demo</a>
+    </nav>
+    <div class="actions">
+      <a class="pill gh" href="https://github.com/Shankaraa/mickey" aria-label="Mickey on GitHub: star the repository"><svg class="i" aria-hidden="true"><use href="#i-gh"/></svg><span class="lbl">Star</span><span class="stars" data-stars></span></a>
+      <a class="pill grad-btn" href="../#download"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span class="lbl">Download</span></a>
+      <button class="theme" id="theme" type="button" aria-label="Switch between light and dark"><span aria-hidden="true"></span></button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="x-demo-head wrap">
+    <p class="x-eyebrow">Demo</p>
+    <h1>See <span class="grad">Mickey</span> in action</h1>
+    <p class="lead">A simulated desktop. Every glass surface below is Mickey's real design; the app, its data and the pointer's path are made up.</p>
+  </section>
+
+  <section class="wrap" aria-label="The demo">
+    <div class="x-player">
+      <div class="x-chapters" role="tablist" aria-label="Scenes">
+        <button role="tab" data-scene="type" aria-selected="true"><b>1</b>Type it</button>
+        <button role="tab" data-scene="talk"><b>2</b>Say it</button>
+        <button role="tab" data-scene="safe"><b>3</b>It asks first</button>
+        <button role="tab" data-scene="always"><b>4</b>Always listen</button>
+      </div>
+      <div class="x-controls">
+        <button class="x-ctl" id="play" type="button" aria-label="Pause"><svg class="i"><use href="#d-pause"/></svg></button>
+        <div class="x-seg" role="group" aria-label="Look">
+          <button type="button" data-look="dark" class="x-on">Dark</button><button type="button" data-look="light">Light</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="x-desk" id="desk" data-look="dark">
+      <div class="x-wall" aria-hidden="true"></div>
+
+      <div class="x-app" aria-hidden="true">
+        <div class="x-app-top"><span class="x-dots"><i></i><i></i><i></i></span><b>Acme Billing</b><span class="x-app-sp"></span>
+          <span class="x-app-btn" id="t-export">Export PDF</span></div>
+        <div class="x-app-body">
+          <div class="x-row x-hd"><span>Invoice</span><span>Customer</span><span>Amount</span><span>Status</span><span></span></div>
+          <div class="x-row" id="r1001"><span>INV-1001</span><span>Northwind Traders</span><span>$1,240.00</span><span class="x-st x-paid">Paid</span><span class="x-del" id="t-delete">Delete</span></div>
+          <div class="x-row"><span>INV-1002</span><span>Contoso Ltd</span><span>$860.50</span><span class="x-st x-due">Due</span><span class="x-del">Delete</span></div>
+          <div class="x-row" id="r1003"><span>INV-1003</span><span>Fabrikam Inc</span><span>$2,315.75</span><span class="x-st x-due">Due</span><span class="x-del">Delete</span></div>
+          <div class="x-row" id="r1004"><span>INV-1004</span><span>Litware</span><span>$420.00</span><span class="x-st x-draft">Draft</span><span class="x-del">Delete</span></div>
+          <div class="x-row"><span>INV-1005</span><span>Adventure Works</span><span>$3,010.20</span><span class="x-st x-paid">Paid</span><span class="x-del">Delete</span></div>
+          <div class="x-sign" id="sign"><span>Signature</span><svg viewBox="0 0 300 70"><path id="sig" d="M10 50 C 40 10, 55 10, 60 45 S 85 60, 95 30 S 120 5, 130 40 S 160 65, 175 35 S 205 15, 215 42 S 250 55, 290 25"/></svg></div>
+        </div>
+      </div>
+
+      <!-- Mickey's surfaces -->
+      <div class="x-g x-bar" id="bar" hidden>
+        <div class="x-bar-chip"><svg class="i"><use href="#d-pin"/></svg><span id="bar-ctx">Acme Billing · pointing at “Export PDF”</span></div>
+        <div class="x-field">
+          <div class="pick x-fpick" id="bar-pick" data-pick="idle"></div>
+          <div class="x-ftext"><span id="typed"></span><span class="x-caret"></span><span class="x-ph" id="ph">Ask Mickey to do something</span></div>
+          <span class="x-send" id="send"><svg class="i"><use href="#d-send"/></svg></span>
+        </div>
+        <div class="x-chips" id="chips"><span class="x-chip"><svg class="i"><use href="#d-history"/></svg>export invoice 1002 as pdf</span><span class="x-chip"><svg class="i"><use href="#d-history"/></svg>open settings</span></div>
+        <div class="x-bar-foot"><span class="x-hint" id="hint"></span><span class="x-keys">Enter to run · Esc to close</span></div>
+        <span class="x-shine" id="shine"></span>
+      </div>
+
+      <div class="x-g x-pill" id="pill" hidden>
+        <div class="pick x-ppick" id="pill-pick" data-pick="listening"></div>
+        <span class="x-ptext" id="pill-text">Listening…</span>
+        <span class="x-bars" id="pill-bars"><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="x-stop" id="pill-stop" title="Stop"><i></i></span>
+        <span class="x-prog"></span>
+      </div>
+
+      <div class="x-g x-card x-plan" id="plan" hidden>
+        <div class="x-card-head"><span class="x-disc x-blue"><svg class="i"><use href="#d-list"/></svg></span><b>Plan</b><span class="x-count">4 steps</span></div>
+        <h3>Export invoice INV-1003 as a PDF</h3>
+        <ol class="x-steps"><li>Open the invoice list</li><li>Select INV-1003</li><li>Click Export PDF</li><li>Save to Downloads</li></ol>
+        <div class="x-card-foot"><span class="x-keys">Move the mouse to stop me</span><span class="x-tbtn">Cancel</span><span class="x-fbtn" id="run">Run</span></div>
+      </div>
+
+      <div class="x-g x-card x-confirm" id="confirm" hidden>
+        <span class="x-disc x-red"><svg class="i"><use href="#d-warn"/></svg></span>
+        <h3>Delete INV-1001?</h3>
+        <p>Delete can't be undone. Check it's the right invoice.</p>
+        <div class="x-card-foot"><span class="x-keys">Enter · Esc</span><span class="x-tbtn" id="cancel">Cancel</span><span class="x-fbtn x-red">Delete</span></div>
+      </div>
+
+      <div class="x-g x-card x-offer" id="offer" hidden>
+        <span class="x-disc x-blue"><svg class="i"><use href="#d-mic"/></svg></span>
+        <h3>Keep listening?</h3>
+        <p>I'll stay on and do what you say next. Say “yes”, press Enter, or click here.</p>
+        <div class="x-card-foot"><span class="x-keys">Enter · Esc</span><span class="x-tbtn">Not now</span><span class="x-fbtn" id="keep">Keep listening</span></div>
+      </div>
+
+      <div class="x-g x-lockbox" id="lockbox" hidden>
+        <div class="pick x-lpick" id="lock-pick" data-pick="locked"></div>
+        <div><b>Mouse locked</b><small>Press any key to unlock</small></div>
+      </div>
+
+      <div class="x-g x-snack" id="snack" hidden>
+        <span class="x-disc x-green x-solid"><svg class="i"><use href="#d-check"/></svg></span>
+        <div class="x-snack-text"><b id="snack-text">Exported INV-1003 as a PDF</b><small id="snack-meta">3 steps · 1.2 s</small></div>
+        <span class="x-ibtn"><svg class="i"><use href="#d-like"/></svg></span><span class="x-ibtn"><svg class="i"><use href="#d-dislike"/></svg></span>
+      </div>
+
+      <div class="x-g x-aura" id="aura" hidden>
+        <div class="pick x-ppick" id="aura-pick" data-pick="listening"></div>
+        <span class="x-ptext">Always listening</span>
+        <span class="x-bars x-aurora-bars" id="aura-bars"><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="x-ibtn x-small" id="aura-close" title="Turn off"><svg class="i"><use href="#d-close"/></svg></span>
+      </div>
+
+      <div class="x-said" id="said" hidden></div>
+      <span class="x-ring" id="ring" hidden></span>
+      <div class="pick x-pointer" id="pointer" data-pick="off" aria-hidden="true"></div>
+    </div>
+
+    <p class="x-caption" id="caption" aria-live="polite">Press a scene, or watch them play in turn.</p>
+    <p class="x-note">Updated 20 Dec 2026. Simulated: an illustration of the design, not a screen recording. To try the real thing, run <code>python -m mickey demo</code>.</p>
+  </section>
+
+  <section class="wrap x-legend">
+    <div><span class="x-lg-dot x-blue"></span><b>Blue light round the edge</b> Mickey is listening, or writing down what you said.</div>
+    <div><span class="x-lg-dot x-aurora"></span><b>Purple, blue, pink, green</b> Always listen is on. The talk key or the close button turns it off.</div>
+    <div><span class="x-lg-dot x-red"></span><b>A red button</b> The step can't be undone. Mickey always asks first.</div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div class="foot-brand"><img src="../assets/icon-256.png" alt="" width="28" height="28"><span>Mickey</span><small>Apache-2.0. Built in the open.</small></div>
+    <nav aria-label="More">
+      <a href="../">Home</a>
+      <a href="../windows/">On Windows</a>
+      <a href="../linux/">On Linux</a>
+      <a href="../what-leaves-your-computer/">Privacy</a>
+      <a href="https://github.com/Shankaraa/mickey">GitHub</a>
+    </nav>
+    <p class="fine">This site sets no cookies and loads nothing from other sites.</p>
+  </div>
+</footer>
+<script src="../app.js?v=20261220b"></script>
+<script src="../pick.js?v=20261220b"></script>
+<script src="demo.js?v=20261220b"></script>
+</body>
+</html>

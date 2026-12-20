@@ -285,7 +285,7 @@ def main():
         d = SITE / p["slug"]
         d.mkdir(exist_ok=True)
         (d / "index.html").write_text(page(p), encoding="utf-8")
-    urls = [BASE] + [f"{BASE}{p['slug']}/" for p in PAGES]
+    urls = [BASE, f"{BASE}demo/"] + [f"{BASE}{p['slug']}/" for p in PAGES]
     (SITE / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"  <url><loc>{u}</loc><lastmod>2026-12-17</lastmod></url>\n" for u in urls) + "</urlset>\n", encoding="utf-8")
     (SITE / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {BASE}sitemap.xml\n", encoding="utf-8")
     llms = [

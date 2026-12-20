@@ -18,11 +18,13 @@
   var GLYPHS = ["m", "mic", "bars", "ring", "tick", "cross", "bang", "square", "lock", "bolt", "heart"];
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var NS = "http://www.w3.org/2000/svg";
+  // pictures are found next to this script, so a page in a folder (demo/) gets the same pick
+  var BASE = (function () { var sc = document.currentScript; return sc && sc.src ? sc.src.replace(/[^\/]*$/, "") : ""; })();
 
   function build(el) {
     el.innerHTML = "";
     var body = document.createElement("img");
-    body.className = "pk-body"; body.src = "assets/pick-body.png"; body.alt = "";
+    body.className = "pk-body"; body.src = BASE + "assets/pick-body.png"; body.alt = "";
     var lens = document.createElement("span"); lens.className = "pk-lens";
     var lit = document.createElement("span"); lit.className = "pk-lit";
     var svg = document.createElementNS(NS, "svg");
@@ -30,7 +32,7 @@
     var g = document.createElementNS(NS, "g");        // the goo filter goes on only while a symbol is changing (see set)
     GLYPHS.forEach(function (n) {
       var im = document.createElementNS(NS, "image");
-      im.setAttribute("href", "assets/glyph/" + n + ".png"); im.setAttribute("data-g", n);
+      im.setAttribute("href", BASE + "assets/glyph/" + n + ".png"); im.setAttribute("data-g", n);
       im.setAttribute("x", "0"); im.setAttribute("y", "0"); im.setAttribute("width", "100"); im.setAttribute("height", "100");
       g.appendChild(im);
     });
@@ -64,7 +66,7 @@
     else light();
   }
 
-  window.mickeyPick = { set: set };      // lets a test page drive a pick; it stores and sends nothing
+  window.mickeyPick = { set: set, build: build };      // lets a test page drive a pick; it stores and sends nothing
   var picks = document.querySelectorAll("[data-pick]");
   for (var i = 0; i < picks.length; i++) { build(picks[i]); set(picks[i], picks[i].getAttribute("data-pick")); }
 

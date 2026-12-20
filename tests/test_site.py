@@ -42,7 +42,7 @@ def served(path: str) -> bool:
     """Is this path on the published site? site/assets/ is assets/web/, copied in by the Pages workflow."""
     if path.startswith("assets/"):
         return (ROOT / "assets" / "web" / path[len("assets/"):]).is_file()
-    return (SITE / path).is_file() or (SITE / path / "index.html").is_file()
+    return (SITE / path).is_file() or (SITE / path / "index.html").is_file() or (path in ("", ".") and (SITE / "index.html").is_file())
 
 
 def scan():
@@ -118,7 +118,9 @@ class SiteTest(unittest.TestCase):
             for tag, k, v in p.refs:
                 if v.startswith(("http://", "https://", "mailto:", "#")):
                     continue
-                self.assertTrue((f.parent / v.split("#")[0].split("?")[0]).resolve().exists(), f"{f.parent.name}: {v}")
+                target = (f.parent / v.split("#")[0].split("?")[0]).resolve()
+                rel = target.relative_to(SITE.resolve()).as_posix() if target.is_relative_to(SITE.resolve()) else None
+                self.assertTrue(served(rel) if rel is not None else target.exists(), f"{f.parent.name}: {v}")
             low = re.sub(r"<[^>]+>", " ", html).lower()
             for hype in ("fastest", "best-in-class", "#1", "beats", "trusted by"):
                 self.assertNotIn(hype, low, f"{f.parent.name}: {hype}")
