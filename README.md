@@ -1,4 +1,8 @@
 <p align="center">
+  <img src="assets/brand/wake.png" alt="The Mickey pick, a piece of black glass, waking up: the white M melts like liquid into a microphone, then light blooms from the middle of the lens and a thin edge light runs from the tip round the pick." width="200">
+</p>
+
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/hero-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="assets/brand/hero-light.png">
@@ -21,12 +25,6 @@
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a6edc?style=flat-square&labelColor=f2f4f8"></a>
   <img alt="Windows and Linux" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20Linux-3a6edc?style=flat-square&labelColor=f2f4f8">
   <a href="https://github.com/Shankaraa/mickey/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Shankaraa/mickey?style=flat-square&labelColor=f2f4f8&color=3a6edc"></a>
-</p>
-
-<br>
-
-<p align="center">
-  <img src="assets/brand/wake.png" alt="The Mickey pick, a piece of black glass, waking up: the white M melts like liquid into a microphone, then light blooms from the middle of the lens and a thin edge light runs from the tip round the pick." width="230">
 </p>
 
 <br>

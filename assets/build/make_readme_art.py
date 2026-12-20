@@ -58,10 +58,10 @@ PLATFORMS = "Windows  ·  Linux  ·  macOS coming soon"
 def hero(theme: str) -> Image.Image:
     """The banner: the title, one line on what Mickey is, and where it runs. Nothing else."""
     t = T[theme]
-    img = k.canvas(340, theme)
-    _title(img, theme, 150)
-    k.text(img, (W / 2, 196), TAGLINE, 40, t["ink"], "Regular", anchor="mt")
-    k.text(img, (W / 2, 266), PLATFORMS, 26, t["faint"], "Regular", anchor="mt")
+    img = k.canvas(290, theme)
+    _title(img, theme, 112)
+    k.text(img, (W / 2, 158), TAGLINE, 40, t["ink"], "Regular", anchor="mt")
+    k.text(img, (W / 2, 226), PLATFORMS, 26, t["faint"], "Regular", anchor="mt")
     return img
 
 
