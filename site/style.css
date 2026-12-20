@@ -347,3 +347,11 @@ h3 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.005em; font-weight: 600
 .matrix tr.dates th, .matrix tr.dates td { font-size: 15px; line-height: 1.35; vertical-align: top; }
 .matrix tr.dates td small { display: block; color: var(--faint); font-size: 12.5px; margin-top: 2px; }
 .matrix tr.dates td { border-top: 2px solid var(--line); }
+
+/* Mickey's own pointer: the pick. Mouse users only; touch and keyboard are untouched. Tip is the hotspot. */
+@media (pointer: fine) {
+  html { cursor: url("assets/cursor.png") 12 3, auto; cursor: image-set(url("assets/cursor.png") 1x, url("assets/cursor@2x.png") 2x) 12 3, auto; }
+  a, button, summary, .theme, .copy, .btn, [role="button"] { cursor: url("assets/cursor.png") 12 3, pointer; cursor: image-set(url("assets/cursor.png") 1x, url("assets/cursor@2x.png") 2x) 12 3, pointer; }
+  .btn.disabled { cursor: not-allowed; }
+  pre, code, .code { cursor: text; }
+}
