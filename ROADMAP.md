@@ -109,9 +109,53 @@ These are the ideas we think set Mickey apart, and they build on what already ex
 - 🌠 A wake word ("Hey Mickey") that runs fully offline
 - 🌠 Voice for people who can't use a mouse: hands-free control of a whole computer
 
+### Next: MCP everywhere, and smarter (researched 20 Dec 2026)
+What the field learned this year, and what it means for Mickey. Every item is 🌠 (not built) unless marked; we'll measure
+each one before we claim it helps.
+
+**Mickey uses other tools (MCP client): an API first, clicks second**
+- 🌠 **Mickey as an MCP client.** Connect the MCP servers you trust (files, a browser, mail, GitHub, your company's tools)
+  and let the planner pick the channel for each step: a tool call when an app offers one, the screen when it doesn't.
+  Microsoft's desktop agent UFO2 works this way and reports better results with less overhead, and its open Hybrid
+  Computer Use server lets a model choose between the accessibility tree and the screen. Every tool call goes through the same safety gate as a click: a tool marked read-only can run, anything
+  that writes, sends or deletes asks, and a tool's own description can never lower the gate.
+- 🌠 **The connectors Windows ships.** Windows 11 has a preview of built-in MCP support, with an on-device registry and
+  connectors for File Explorer and Settings. When it is generally available, Mickey should find and use them, so "open
+  my downloads folder" or "turn on dark mode" needs no clicking at all. Status today: preview, not checked by us.
+
+**Other agents use Mickey (MCP server), better**
+- ✅ `mickey mcp` today: observe, find, act and do, over stdio, through the gate; risky steps are refused.
+- 🌠 **Follow the 2026-07-28 MCP spec.** The stateless core, the Tasks extension (so a long `do` runs in the
+  background and the client checks on it), and tool annotations (read-only, destructive) on every tool.
+- 🌠 **Ask the person, not the model.** Today a risky step from another agent is simply refused. Instead, Mickey shows
+  its own confirm card on your screen, with the control named, and only your click (never the calling model) says yes.
+- 🌠 **More tools to share:** the everyday shortcuts, "show me where", dry run, recall a task it has learned, and the
+  audit log as a read-only resource.
+- 🌠 **Listed where people look.** Publish Mickey to the official MCP Registry (`io.github.shankaraa/mickey`) so any
+  MCP client can find it, and to Windows' on-device registry once that is open.
+
+**Smarter on screen**
+- 🌠 **Zoom before it clicks.** When it is unsure where something is, crop the area and look again at full detail
+  (a paper this year, GUI-Lens, reports that this coarse-to-fine cropping makes off-the-shelf vision models more precise).
+- 🌠 **A small local "where is it" model** as one more step between OCR and a big vision model: 2B-class grounding
+  models such as GUI-Actor run on a laptop and find controls from a description. We'll measure it before turning it on.
+- 🌠 **Skills, not just recordings.** Turn the runs you approved into reusable skills with blanks ("export invoice ___
+  as PDF"), revise a skill when a step fails, and write them as `SKILL.md` files, the open Agent Skills format that
+  more than 70 agent tools read. Recent work (Agent Workflow Memory, Work2Skill, TutorialGUI) builds skill libraries
+  this way, aiming for skills that carry over to new tasks.
+- 🌠 **Honest scores.** Run a fixed subset of OSWorld-Verified and Windows tasks on every release and publish the result,
+  good or bad, with the model used. Leaderboards report the best systems above the human baseline on OSWorld-Verified; we'll show
+  where Mickey stands, not claim a place.
+
+**Safer as it gets more capable**
+- 🧪 Screen text is already treated as untrusted: text Mickey didn't get from you asks before it is typed.
+- 🌠 **A second opinion that never reads the screen.** Before a risky action, a separate check sees only your request
+  and the proposed action, not the page, so a message hidden on a web page can't argue its way past it (the idea
+  behind Google's "user alignment critic").
+- 🌠 **Attack tests in the bench:** multi-step and visual prompt-injection tasks, run on every release.
+
 ### Next: more tools
 - 🌠 Plug-in tools: let anyone add a new thing Mickey can call (a script, an API, an MCP server), each one behind the safety gate
-- 🌠 Mickey as an MCP *client*, so it can use other tools while it works the screen
 
 ### Then: make it good at what a mouse does
 - 🌠 Painting that actually looks like painting: soft brush strokes, blended colour, real watercolor
