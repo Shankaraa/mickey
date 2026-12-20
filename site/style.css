@@ -220,3 +220,12 @@ h3 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.005em; font-weight: 600
   .scene .pk { animation-name: flym; }
 }
 @keyframes flym { 0%, 40% { left: calc(45% - 3.5cqw); top: calc(75% - .3cqw); } 58%, 92% { left: calc(85% - 3.5cqw); top: calc(60% - .3cqw); } 98%, 100% { left: calc(45% - 3.5cqw); top: calc(75% - .3cqw); } }
+
+.ico { width: 1.1em; height: 1.1em; margin-right: 8px; flex: none; }
+.card h3 { display: flex; align-items: center; } .card h3 .ico.os { width: 1.3em; height: 1.3em; }
+.logos { text-align: center; padding-top: 40px; padding-bottom: 8px; }
+.logos-h { margin: 18px 0 14px; color: var(--sub); font-weight: 600; }
+.logos ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 34px; }
+.logos li { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 20px; color: var(--ink); }
+.logos li i { width: 26px; height: 26px; background: currentColor; -webkit-mask: var(--l) center/contain no-repeat; mask: var(--l) center/contain no-repeat; }
+.logos .fine { margin-top: 22px; }

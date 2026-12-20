@@ -82,8 +82,9 @@ class SiteTest(unittest.TestCase):
         for cell in re.findall(r'<span class="nt">([^<]+)</span>', html):
             self.assertTrue(cell.lower().startswith("not tested"), cell)
         # macOS has no download until it has been run on a real Mac
-        mac = html.split('data-os="windows"')[0] if False else html[html.index("<h3>macOS</h3>") - 200: html.index("<h3>macOS</h3>") + 700]
-        self.assertIn("Not available", mac)
+        i = html.index("macOS</h3>")
+        mac = html[i - 200: i + 900]
+        self.assertIn("No Mac build yet", mac)
         self.assertNotIn("<a class=\"btn primary\"", mac)
         self.assertIn("illustration", text.lower())
         self.assertIn("not a screen recording", text.lower())
