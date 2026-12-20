@@ -30,9 +30,10 @@ real interface, and very little else.
 
 - **"Meet"** (and all other type) is set in a normal typeface: Bahnschrift SemiBold for headlines, Regular for text. It is a
   variable grotesk that ships with Windows; elsewhere the build falls back to Segoe UI or DejaVu.
-- **"Mickey"** is Mickey's own lettering: the hand-drawn M, then `ickey` drawn as pen strokes with real pressure (a hairline entry,
-  a heavy downstroke, a fine flick), so it matches the M. See `assets/build/wordmark.py`. The word can be drawn on stroke by stroke,
-  which the animation does.
+- **"Mickey"** is Mickey's own lettering, the final one: a brush-style M that sweeps in from the left, then `ickey`, with a
+  microphone for the dot of the i. The artwork is `assets/source/mickey-wordmark.png`; `assets/build/wordmark.py` lifts the ink off
+  the paper and every picture and page takes the word from there (the README's title, the social card, the website's header and
+  title, `assets/web/mickey-word-ink.png` and `-cream.png`). It can be wiped on from the left for an animation.
 - Use the lettering for the name only. Never set other words in it.
 
 ## The mark

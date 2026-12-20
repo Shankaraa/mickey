@@ -69,7 +69,7 @@ class LaunchImages(unittest.TestCase):
     def test_the_build_scripts_and_sources_are_in_the_repo(self):
         for rel in ("assets/build/make_brand.py", "assets/build/glass_pick.py", "assets/build/make_animations.py", "assets/build/make_readme_art.py",
                     "assets/build/make_site_art.py", "assets/build/wordmark.py", "assets/source/pick.svg", "assets/source/m-source.png",
-                    "assets/source/pick_shape.png", "assets/source/pick_m.png", "assets/README.md", "docs/BRAND.md"):
+                    "assets/source/pick_shape.png", "assets/source/pick_m.png", "assets/source/mickey-wordmark.png", "assets/README.md", "docs/BRAND.md"):
             self.assertTrue((ROOT / rel).is_file(), rel)
 
 

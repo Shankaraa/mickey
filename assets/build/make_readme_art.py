@@ -52,7 +52,7 @@ def _title(img, theme, base, meet=100, wh=158):
     gap = 30
     x0 = (W - (mw + gap + wmask.width)) // 2
     k.gradient_text(img, (x0, base), "Meet", meet, t["g1"], t["g2"], "Semibold", anchor="ls")
-    img.alpha_composite(k.gradient_fill(wmask, t["g2"], t["g3"] if theme == "light" else t["g1"]), (int(x0 + mw + gap), int(base - wh * 0.74)))
+    img.alpha_composite(k.gradient_fill(wmask, t["g2"], t["g3"] if theme == "light" else t["g1"]), (int(x0 + mw + gap), int(base - wh * wm.BASELINE)))
 
 
 TAGLINE = "The open-source AI mouse for your computer"
@@ -63,9 +63,9 @@ def hero(theme: str) -> Image.Image:
     """The banner: the title, one line on what Mickey is, and where it runs. Nothing else."""
     t = T[theme]
     img = k.canvas(290, theme)
-    _title(img, theme, 112)
-    k.text(img, (W / 2, 158), TAGLINE, 40, t["ink"], "Regular", anchor="mt")
-    k.text(img, (W / 2, 226), PLATFORMS, 26, t["faint"], "Regular", anchor="mt")
+    _title(img, theme, 128, wh=150)
+    k.text(img, (W / 2, 170), TAGLINE, 40, t["ink"], "Regular", anchor="mt")
+    k.text(img, (W / 2, 234), PLATFORMS, 26, t["faint"], "Regular", anchor="mt")
     return img
 
 

@@ -11,7 +11,8 @@ and the Pages workflow makes it before it publishes. Writes into assets/web/:
   pick.png, icon-256.png, favicon.ico   the mark (off: the white M), for logos and the tab
   cursor.png, cursor@2x.png             the mouse pointer fallback (the page replaces it with the live pick when it can)
   social-preview.png                    the link card (drawn by make_readme_art.py, kept as is here)
-  logos/, mickey-word-*.png              kept as they are
+  mickey-word-ink.png, mickey-word-cream.png   the word "Mickey" (wordmark.py), dark ink and light, for the header and title
+  logos/                                kept as they are
 It prints the pointer's hotspot (where the tip is) for the CSS."""
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import glass_pick as gp  # noqa: E402
+import wordmark as wm  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 DST = ROOT / "assets" / "web"
@@ -66,6 +68,8 @@ def main() -> None:
     gp.tight(256, "off").save(DST / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
     for name, size in (("cursor.png", 36), ("cursor@2x.png", 72)):
         gp.tight(size, "off").save(DST / name, optimize=True)
+    wm.word(420, (24, 24, 28)).save(DST / "mickey-word-ink.png", optimize=True)
+    wm.word(420, (243, 240, 236)).save(DST / "mickey-word-cream.png", optimize=True)
     print("pointer hotspot at 36 px:", tip_in_tight(36))
 
 

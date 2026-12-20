@@ -43,7 +43,7 @@ code { font-family: var(--mono); font-size: .88em; background: var(--chip); padd
 .bar { display: flex; align-items: center; gap: 24px; height: 66px; }
 .brand { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none !important; }
 .brand .mark { width: 34px; height: 34px; }
-.wordmark { width: 88px; height: 38px; background: var(--ink); -webkit-mask: url(assets/mickey-word-ink.png) center / contain no-repeat; mask: url(assets/mickey-word-ink.png) center / contain no-repeat; }
+.wordmark { width: 104px; height: 34px; background: var(--ink); -webkit-mask: url(assets/mickey-word-ink.png?v=2) center / contain no-repeat; mask: url(assets/mickey-word-ink.png?v=2) center / contain no-repeat; }
 .top nav { display: flex; gap: 26px; margin-left: 18px; font-size: 15.5px; }
 .top nav a { color: var(--sub); } .top nav a:hover { color: var(--ink); text-decoration: none; }
 .actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
@@ -93,8 +93,8 @@ html.live-cursor, html.live-cursor * { cursor: none !important; }
 .hero-in { position: relative; display: flex; flex-direction: column; align-items: center; }
 .hero-pick { width: clamp(170px, 20vw, 230px); margin-bottom: 6px; }
 .title { margin: 6px 0 4px; font-weight: 600; font-size: clamp(54px, 8vw, 104px); line-height: 1; letter-spacing: -.02em; display: flex; align-items: flex-end; gap: .28em; }
-.title .word { display: inline-block; width: 2.35em; height: 1.02em; transform: translateY(.1em); background: linear-gradient(90deg, var(--g2), var(--g3));
-  -webkit-mask: url(assets/mickey-word-ink.png) center / contain no-repeat; mask: url(assets/mickey-word-ink.png) center / contain no-repeat; }
+.title .word { display: inline-block; width: 3.4em; height: 1.08em; transform: translateY(.24em); background: linear-gradient(90deg, var(--g2), var(--g3));
+  -webkit-mask: url(assets/mickey-word-ink.png?v=2) center / contain no-repeat; mask: url(assets/mickey-word-ink.png?v=2) center / contain no-repeat; }
 .tag { margin: 18px 0 4px; font-size: clamp(20px, 2.4vw, 28px); color: var(--ink); }
 .plat { margin: 0; color: var(--faint); font-size: 17px; }
 .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 26px; }

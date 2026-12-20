@@ -180,8 +180,8 @@ def nav(base):
   <div class="wrap bar">
     <a class="brand" href="{base}" aria-label="Mickey home">
       <img class="mark" src="{base}assets/icon-256.png" alt="" width="36" height="36">
-      <img class="word only-light" src="{base}assets/mickey-word-ink.png" alt="Mickey" height="34">
-      <img class="word only-dark" src="{base}assets/mickey-word-cream.png" alt="" height="34">
+      <img class="word only-light" src="{base}assets/mickey-word-ink.png?v=2" alt="Mickey" height="34">
+      <img class="word only-dark" src="{base}assets/mickey-word-cream.png?v=2" alt="" height="34">
     </a>
     <nav aria-label="Main">
       <a href="{base}#features">Features</a>
