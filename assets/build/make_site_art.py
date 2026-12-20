@@ -60,7 +60,7 @@ def tip_in_tight(size: int):
 def main() -> None:
     DST.mkdir(parents=True, exist_ok=True)
     (DST / "glyph").mkdir(exist_ok=True)
-    gp.render("off", symbol=False).save(DST / "pick-body.png", optimize=True)
+    gp.render("off", symbol=False, shadow=False).save(DST / "pick-body.png", optimize=True)
     for name, face in GLYPHS.items():
         glyph(face).save(DST / "glyph" / f"{name}.png", optimize=True)
     gp.tight(720, "off").save(DST / "pick.png", optimize=True)

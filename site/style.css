@@ -350,8 +350,8 @@ h3 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.005em; font-weight: 600
 
 /* Mickey's own pointer: the pick. Mouse users only; touch and keyboard are untouched. Tip is the hotspot. */
 @media (pointer: fine) {
-  html { cursor: url("assets/cursor.png") 16 2, auto; cursor: image-set(url("assets/cursor.png") 1x, url("assets/cursor@2x.png") 2x) 16 2, auto; }
-  a, button, summary, .theme, .copy, .btn, [role="button"] { cursor: url("assets/cursor.png") 16 2, pointer; cursor: image-set(url("assets/cursor.png") 1x, url("assets/cursor@2x.png") 2x) 16 2, pointer; }
+  html { cursor: url("assets/cursor.png?v=3") 16 2, auto; cursor: image-set(url("assets/cursor.png?v=3") 1x, url("assets/cursor@2x.png?v=3") 2x) 16 2, auto; }
+  a, button, summary, .theme, .copy, .btn, [role="button"] { cursor: url("assets/cursor.png?v=3") 16 2, pointer; cursor: image-set(url("assets/cursor.png?v=3") 1x, url("assets/cursor@2x.png?v=3") 2x) 16 2, pointer; }
   .btn.disabled { cursor: not-allowed; }
   pre, code, .code { cursor: text; }
 }

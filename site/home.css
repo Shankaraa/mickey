@@ -59,8 +59,9 @@ code { font-family: var(--mono); font-size: .88em; background: var(--chip); padd
 /* ---- the live pick: a glass body, a lens that lights, and symbols that melt into one another ---- */
 .pick { position: relative; aspect-ratio: 1; --c: transparent; }
 .pick > img { width: 100%; height: auto; }
-.pick .pk-body { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 14px 18px rgba(10, 20, 50, .28)); transition: filter .7s ease; }
-.pick.lit .pk-body { filter: drop-shadow(0 0 1.2px var(--c)) drop-shadow(0 0 9px color-mix(in srgb, var(--c) 55%, transparent)) drop-shadow(0 14px 18px rgba(10, 20, 50, .28)); }
+/* the first two shadows are a very thin white line round the pick, so the black glass still shows on a black page */
+.pick .pk-body { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 .4px rgba(255, 255, 255, .9)) drop-shadow(0 0 .4px rgba(255, 255, 255, .5)) drop-shadow(0 14px 18px rgba(10, 20, 50, .28)); transition: filter .7s ease; }
+.pick.lit .pk-body { filter: drop-shadow(0 0 .4px rgba(255, 255, 255, .9)) drop-shadow(0 0 1.2px var(--c)) drop-shadow(0 0 9px color-mix(in srgb, var(--c) 55%, transparent)) drop-shadow(0 14px 18px rgba(10, 20, 50, .28)); }
 .pk-lens { position: absolute; left: 28.28%; top: 42.64%; width: 34.1%; height: 34.1%; border-radius: 50%; }
 .pk-lit { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, var(--c) 0 42%, color-mix(in srgb, var(--c) 72%, #000) 100%);
   box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--c) 80%, #fff), 0 0 26px color-mix(in srgb, var(--c) 70%, transparent);
@@ -80,8 +81,8 @@ html.live-cursor, html.live-cursor * { cursor: none !important; }
 .cursor-pick { position: fixed; left: 0; top: 0; width: 44px; z-index: 1000; pointer-events: none; will-change: transform; transition: opacity .2s; }
 .cursor-pick.away { opacity: 0; }
 @media (pointer: fine) {
-  html:not(.live-cursor) body { cursor: url(assets/cursor.png) 16 2, auto; cursor: image-set(url(assets/cursor.png) 1x, url(assets/cursor@2x.png) 2x) 16 2, auto; }
-  html:not(.live-cursor) a, html:not(.live-cursor) button, html:not(.live-cursor) summary { cursor: url(assets/cursor.png) 16 2, pointer; cursor: image-set(url(assets/cursor.png) 1x, url(assets/cursor@2x.png) 2x) 16 2, pointer; }
+  html:not(.live-cursor) body { cursor: url(assets/cursor.png?v=3) 16 2, auto; cursor: image-set(url(assets/cursor.png?v=3) 1x, url(assets/cursor@2x.png?v=3) 2x) 16 2, auto; }
+  html:not(.live-cursor) a, html:not(.live-cursor) button, html:not(.live-cursor) summary { cursor: url(assets/cursor.png?v=3) 16 2, pointer; cursor: image-set(url(assets/cursor.png?v=3) 1x, url(assets/cursor@2x.png?v=3) 2x) 16 2, pointer; }
 }
 
 /* ---- hero ---- */

@@ -24,7 +24,7 @@
   function build(el) {
     el.innerHTML = "";
     var body = document.createElement("img");
-    body.className = "pk-body"; body.src = BASE + "assets/pick-body.png"; body.alt = "";
+    body.className = "pk-body"; body.src = BASE + "assets/pick-body.png?v=3"; body.alt = "";
     var lens = document.createElement("span"); lens.className = "pk-lens";
     var lit = document.createElement("span"); lit.className = "pk-lit";
     var svg = document.createElementNS(NS, "svg");

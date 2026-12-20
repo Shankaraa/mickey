@@ -179,7 +179,7 @@ def nav(base):
     return f'''<header class="top">
   <div class="wrap bar">
     <a class="brand" href="{base}" aria-label="Mickey home">
-      <img class="mark" src="{base}assets/icon-256.png" alt="" width="36" height="36">
+      <img class="mark" src="{base}assets/icon-256.png?v=3" alt="" width="36" height="36">
       <img class="word only-light" src="{base}assets/mickey-word-ink.png?v=2" alt="Mickey" height="34">
       <img class="word only-dark" src="{base}assets/mickey-word-cream.png?v=2" alt="" height="34">
     </a>
@@ -234,14 +234,14 @@ def page(p):
   <title>{E(p["title"])} | Mickey</title>
   <meta name="description" content="{E(p["desc"], quote=True)}">
   <link rel="canonical" href="{url}">
-  <link rel="icon" href="{base}assets/favicon.ico">
+  <link rel="icon" href="{base}assets/favicon.ico?v=3">
   <meta property="og:title" content="{E(p["title"], quote=True)}">
   <meta property="og:description" content="{E(p["desc"], quote=True)}">
   <meta property="og:type" content="article">
   <meta property="og:url" content="{url}">
   <meta property="og:image" content="{BASE}assets/social-preview.png">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="{base}style.css?v=20261220n">
+  <link rel="stylesheet" href="{base}style.css?v=20261220o">
   <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
 </head>
 <body>

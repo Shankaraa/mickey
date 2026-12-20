@@ -26,6 +26,7 @@ N = 512
 DISC = (232.1, 305.5968, 87.319)          # centre x, centre y, radius of the lens, in a 512 px render
 M_RATIO = 1.1809
 WHITE = (255, 255, 255)
+HAIR, HAIR_A = 5, 0.62                    # the white outline: about 2 px wide in a 512 px render, 62 % white
 STATE_COLOUR = dict(pickface.TINT)        # asking, done, error, locked, fast keep their colours; the rest are white light
 STATE_COLOUR["heart"] = (239, 91, 122)   # the thank-you pick for contributors
 NEUTRAL = ("off", "idle", "acting", "listening", "thinking", "stopped")
@@ -168,6 +169,8 @@ def render(face: str = "idle", power: float = 1.0, lens: float | None = None, ed
         ny = (_yy - ys.min()) / (ys.max() - ys.min())
         w = w * np.clip((sweep * 1.7 - ny) / 0.35, 0, 1)
     out.paste(Image.new("RGBA", (N, N), (150, 156, 170, 255)), (0, 0), ImageChops.multiply(rim, _L(np.full((N, N), 255 * 0.22))))
+    hair = ImageChops.subtract(outer, outer.filter(ImageFilter.MinFilter(HAIR)))                # a very thin white line round the
+    out.paste(Image.new("RGBA", (N, N), WHITE + (255,)), (0, 0), hair.point(lambda p: int(p * HAIR_A)))  # pick, so black glass shows on black
     if ep > 0.02:
         e = ImageChops.multiply(rim, _L(w * 255)).point(lambda p: int(p * ep))
         bl = e.filter(ImageFilter.GaussianBlur(9)).point(lambda p: min(255, int(p * 1.6)))
@@ -263,12 +266,24 @@ def tight(size: int, face: str = "idle", **kw) -> Image.Image:
     """The pick fitted to a `size` px square, centred, with a little room for its shadow (for logos and marks)."""
     src = render(face, **kw)
     left, top, right, bottom = _shape().getbbox()
-    crop = src.crop((left - 30, top - 24, right + 30, bottom + 46))
+    box = (left - 30, top - 24, right + 30, bottom + 46)
+    crop = src.crop(box)
     s = size / max(crop.width, crop.height)
-    crop = crop.resize((max(1, int(crop.width * s)), max(1, int(crop.height * s))), Image.LANCZOS)
+    wh = (max(1, int(crop.width * s)), max(1, int(crop.height * s)))
+    crop = crop.resize(wh, Image.LANCZOS)
+    if size <= 256:          # small: the 512 px outline shrinks below a pixel, so draw a crisp 1 px one at this size
+        sh = _shape().crop(box).resize(wh, Image.LANCZOS)
+        edge = ImageChops.subtract(sh, sh.filter(ImageFilter.MinFilter(3)))
+        crop.alpha_composite(_flat_at(WHITE, edge.point(lambda p: int(p * 0.7))))
     out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     out.alpha_composite(crop, ((size - crop.width) // 2, (size - crop.height) // 2))
     return out
+
+
+def _flat_at(colour, mask: Image.Image) -> Image.Image:
+    layer = Image.new("RGBA", mask.size, tuple(colour) + (255,))
+    layer.putalpha(mask)
+    return layer
 
 
 def studio_pick(px: int = 250, face: str = "idle"):
