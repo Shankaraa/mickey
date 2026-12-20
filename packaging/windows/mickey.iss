@@ -37,5 +37,19 @@ Source: "..\..\dist\mickey\*"; DestDir: "{app}"; Flags: recursesubdirs ignorever
 Name: "{autoprograms}\Mickey"; Filename: "{app}\mickey.exe"
 Name: "{autodesktop}\Mickey"; Filename: "{app}\mickey.exe"; Tasks: desktopicon
 
+[Registry]
+; "Ask Mickey" when you right-click the desktop, a folder's background, a folder or a file (on Windows 11 it is under
+; "Show more options"). For this user only; the uninstaller removes it.
+Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\Mickey"; ValueType: string; ValueData: "Ask Mickey"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\Mickey"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\mickey.exe,0"
+Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\Mickey\command"; ValueType: string; ValueData: """{app}\mickey.exe"" ask"
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\Mickey"; ValueType: string; ValueData: "Ask Mickey"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\Mickey"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\mickey.exe,0"
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\Mickey\command"; ValueType: string; ValueData: """{app}\mickey.exe"" ask"
+Root: HKCU; Subkey: "Software\Classes\*\shell\Mickey"; ValueType: string; ValueData: "Ask Mickey"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\*\shell\Mickey"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\mickey.exe,0"
+Root: HKCU; Subkey: "Software\Classes\*\shell\Mickey\command"; ValueType: string; ValueData: """{app}\mickey.exe"" ask"
+
 [Run]
+; the installer ends by starting Mickey, and Mickey's first run is the intro
 Filename: "{app}\mickey.exe"; Description: "Start Mickey"; Flags: nowait postinstall skipifsilent

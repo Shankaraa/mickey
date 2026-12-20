@@ -541,7 +541,8 @@ class TestConfig(_Home):
         self.assertEqual(c.safety.max_steps_per_task, 0)      # a non-object section keeps its defaults
         self.assertTrue(hasattr(c.safety, "blocked_apps"))
         self.assertIs(c.ui.reduce_motion, True)
-        self.assertEqual(c.ui.hotkey, "ctrl+shift+space")
+        self.assertEqual(c.ui.hotkey, "alt+m")
+        self.assertEqual(c.ui.hotkey_also, "ctrl+shift+space")
         self.assertEqual(c.decide.threshold, 0.85)
         p.write_text("[1, 2]")
         self.assertEqual(load_config().safety.max_steps_per_task, 0)
