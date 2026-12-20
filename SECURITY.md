@@ -59,3 +59,14 @@ If you find a way around any of these, that is exactly what we want reported (se
 This is a solo-maintained project. There's no formal SLA, but security
 reports get priority over feature work. You'll get an acknowledgment and,
 where possible, an estimate of when a fix will land.
+
+## Update checks and `voice-check`
+
+- **`mickey update`** makes one HTTPS request to GitHub's public "latest release" list for this project, with a plain client name
+  and nothing else: no account, cookies or identifiers. GitHub sees your IP address, as any site you visit does. It prints a message
+  and **never downloads or installs anything**. Checking at start-up is off unless you set `ui.check_updates=true`.
+- **`mickey voice-check`** records a few seconds from your microphone, keeps the audio in memory only, prints numbers about it, and
+  forgets it. Nothing is written to disk or sent anywhere.
+- **Releases** list a `SHA256SUMS` file covering every download and carry signed build provenance
+  (`gh attestation verify <file> --repo Shankaraa/mickey`). The Windows installer is unsigned unless the release notes say it is.
+

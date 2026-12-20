@@ -297,6 +297,17 @@ class App:
             self.talk = None
         return ok
 
+    def _update_notice(self) -> None:
+        """Opt-in (ui.check_updates): one request to GitHub's public release list; a toast if a newer one exists."""
+        try:
+            from . import __version__
+            from .update import latest_release, newer
+            rel = latest_release()
+            if newer(__version__, rel):
+                self.ui.post("toast", {"text": f"Mickey {rel.tag} is available", "meta": "Run `mickey update` for the notes and checksums."})
+        except Exception as e:  # noqa: BLE001 -- never let a notice break the app
+            log.debug("update check failed: %s", e)
+
     def _talk_pressed(self) -> None:
         if self.talk is None:
             return
@@ -636,6 +647,8 @@ class App:
                 "Bind a keyboard shortcut to `mickey toggle` (run `mickey doctor` to set it up).")
         if self._start_talk():
             hint += f" Hold {self.cfg.ui.talk_hotkey.title()} to talk."
+        if self.cfg.ui.check_updates:
+            threading.Thread(target=self._update_notice, daemon=True, name="update-check").start()
         self.ui.post("toast", {"text": "mickey is ready", "meta": hint})
         try:
             from .agent.warm import warm_in_background

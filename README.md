@@ -386,6 +386,8 @@ mickey setup                   # first run: pick a model, see what leaves your c
 mickey dry-run "click Save"    # plan on your real screen and show the first action; clicks nothing
 mickey do "click Save"         # run one task in the foreground window
 mickey languages               # the languages you can speak in (ui.language)
+mickey voice-check             # a short microphone check to paste into an issue (needs the voice extras)
+mickey update                  # is there a newer release? links only, never installs (ui.check_updates=true to check at start)
 mickey listen                  # (experimental) say it out loud; needs: pip install -e ".[voice]"
 mickey guide "where is Export" # only point, never click
 mickey record invoice-export   # demonstrate a task; Ctrl+Shift+Space again to finish

@@ -49,5 +49,9 @@ cursor position is unreadable, which is why the kill switch needs the input grou
 
 ## Add your results
 
+**Microphone, voice and languages:** run `mickey voice-check` (needs `pip install -e ".[voice]"`) in a quiet room and again in a
+noisy one, with your own voice and accent, and paste its report. It shows how loud you are, how quiet the room is, whether anything
+clipped, and when speech started and stopped. The audio stays in memory and is never sent anywhere.
+
 Open a pull request that adds a section here with: the OS and version, Python version, display scaling, what you ran
 (the command), and what you saw, in the style above. Say what was simulated and what was real. A ❌ is as valuable as a ✅.
