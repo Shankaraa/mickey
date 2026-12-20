@@ -137,7 +137,7 @@ class Config:
     ui: UIConfig = field(default_factory=UIConfig)
     voice: VoiceConfig = field(default_factory=VoiceConfig)
     files: FilesConfig = field(default_factory=FilesConfig)
-    platform: str = "auto"               # auto | windows | linux | fake
+    platform: str = "auto"               # auto | windows | linux | fake | noca
     log_level: str = "INFO"
 
     def api_key(self, env_name: str | None = None) -> str:

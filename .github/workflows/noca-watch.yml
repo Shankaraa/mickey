@@ -1,0 +1,75 @@
+# Opens an issue when NVIDIA/NOCA publishes a release, with the noca-watch report of what changed for Mickey's
+# NOCA backend (mickey/platform/noca.py). GitHub can't trigger on another repo's release, so this checks hourly and
+# does nothing unless there is a release with no issue yet. Run it by hand from the Actions tab too.
+name: NOCA watch
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: noca-watch
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Find releases not reported yet
+        id: new
+        run: |
+          set -euo pipefail
+          pinned_at=$(jq -r .release_published_at .claude/skills/noca-watch/pin.json)
+          gh api "repos/NVIDIA/NOCA/releases?per_page=20" \
+            --jq "[.[] | select(.draft|not) | select(.published_at > \"$pinned_at\") | .tag_name] | reverse | .[]" > tags.txt
+          gh label create noca-release --color 76B900 --description "New NVIDIA NOCA release to check" 2>/dev/null || true
+          : > todo.txt
+          while read -r tag; do
+            [ -z "$tag" ] && continue
+            n=$(gh issue list --label noca-release --state all --search "\"NOCA $tag\" in:title" --json number --jq length)
+            [ "$n" = "0" ] && echo "$tag" >> todo.txt
+          done < tags.txt
+          echo "count=$(grep -c . todo.txt || true)" >> "$GITHUB_OUTPUT"
+
+      - name: Open an issue per new release
+        if: steps.new.outputs.count != '0'
+        run: |
+          set -euo pipefail
+          python .claude/skills/noca-watch/noca_watch.py > report.txt 2>&1 || echo "(noca_watch.py failed; see the run log)" >> report.txt
+          while read -r tag; do
+            gh api "repos/NVIDIA/NOCA/releases/tags/$tag" --jq '.body // ""' | head -c 20000 > notes.md
+            url=$(gh api "repos/NVIDIA/NOCA/releases/tags/$tag" --jq .html_url)
+            {
+              echo "NVIDIA NOCA published **$tag**: $url"
+              echo
+              echo "Mickey's NOCA backend was last verified against the version in \`.claude/skills/noca-watch/pin.json\`."
+              echo "Check this release before anyone upgrades the controller (see \`docs/noca.md\` and the \`noca-watch\` skill)."
+              echo
+              echo "## What changed for Mickey"
+              echo '```'
+              head -c 30000 report.txt
+              echo '```'
+              echo
+              echo "## Release notes"
+              cat notes.md
+              echo
+              echo "## To do"
+              echo "- [ ] Read the OpenAPI and watched-path changes above against \`mickey/platform/noca.py\`"
+              echo "- [ ] Check whether known issues in \`pin.json\` are fixed (fast typing drops characters; UIA stall)"
+              echo "- [ ] Run \`tests/test_noca.py\` and one live Notepad run with the new controller"
+              echo "- [ ] \`python .claude/skills/noca-watch/noca_watch.py --accept\` and commit the new pin"
+            } > body.md
+            gh issue create --title "NOCA $tag released: check Mickey's NOCA backend" --label noca-release --body-file body.md
+          done < todo.txt

@@ -1,0 +1,11 @@
+{
+  "commit": "ccf20b80fa8633a611d3690a40a612aca763dc09",
+  "release": "v0.0.1",
+  "release_published_at": "2026-12-16T19:56:04Z",
+  "accepted_at": "2026-12-20T11:30:00+00:00",
+  "verified_with": "Windows 11, computer_controller.exe from noca-controllers-windows-v0.0.1.zip; tests/test_noca.py + live Notepad run",
+  "known_upstream_issues": [
+    "Not a NOCA bug: Windows 11 Notepad garbles fast KEYEVENTF_UNICODE (VK_PACKET) input after a space; reproduced without NOCA, fine in a Tk text box. NOCA types via Unicode packets, so mickey uses MICKEY_NOCA_KEY_INTERVAL_MS=30. If NOCA switches typeable characters to scan-code key events (suggested in https://github.com/NVIDIA/NOCA/issues/79#issuecomment-7888206870), the interval can drop.",
+    "a window that stops pumping messages stalls windows_uia root discovery (DEADLINE_EXCEEDED, ~10 s) and the queued /screenshot/ fails with internal_error (SchedulerRejected); mickey retries observations once"
+  ]
+}

@@ -177,6 +177,7 @@ class WindowsPlatform(Platform):
         self._hk_next = 0
         self._hook_thread: Optional[threading.Thread] = None
         self._lock_until = 0.0          # monotonic deadline of the mouse lock; 0 = not locked
+        self._delegate_until = 0.0      # while in the future, injected input is NOCA acting for mickey
         self._hook_tid = 0
         self._hook_refs: list = []
         self._events: "queue.Queue[dict]" = queue.Queue(maxsize=1000)
@@ -603,11 +604,13 @@ class WindowsPlatform(Platform):
                 s = ctypes.cast(l, ctypes.POINTER(MSLLHOOKSTRUCT)).contents
                 # Mouse lock: swallow everything that is not mickey's own input. It expires by itself (deadline), so a
                 # crash or a hung run can never leave the pointer dead. Keyboard events are never swallowed.
-                if self._lock_until and s.dwExtraInfo != MICKEY_MAGIC and time.monotonic() < self._lock_until:
+                delegated = bool(s.flags & LLMHF_INJECTED) and time.monotonic() < self._delegate_until
+                if self._lock_until and s.dwExtraInfo != MICKEY_MAGIC and not delegated \
+                        and time.monotonic() < self._lock_until:
                     return 1
                 kind = {WM_MOUSEMOVE: "move", WM_LBUTTONDOWN: "click", WM_RBUTTONDOWN: "click",
                         WM_MBUTTONDOWN: "click", WM_MOUSEWHEEL: "scroll"}.get(w)
-                ev = _hook_event(kind, s.flags & LLMHF_INJECTED, s.dwExtraInfo) if kind else None
+                ev = _hook_event(kind, s.flags & LLMHF_INJECTED, s.dwExtraInfo, delegated) if kind else None
                 if ev is not None:
                     ev.update(x=s.pt.x, y=s.pt.y,
                               button={WM_RBUTTONDOWN: "right", WM_MBUTTONDOWN: "middle"}.get(w, "left"))
@@ -620,7 +623,8 @@ class WindowsPlatform(Platform):
         def kb_proc(n, w, l):
             if n == 0 and w in (WM_KEYDOWN, WM_SYSKEYDOWN):
                 s = ctypes.cast(l, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
-                ev = _hook_event("key", s.flags & LLKHF_INJECTED, s.dwExtraInfo)
+                ev = _hook_event("key", s.flags & LLKHF_INJECTED, s.dwExtraInfo,
+                                 bool(s.flags & LLKHF_INJECTED) and time.monotonic() < self._delegate_until)
                 if ev is not None:
                     ev["vk"] = s.vkCode
                     try:
@@ -652,6 +656,11 @@ class WindowsPlatform(Platform):
         self._dispatch_thread.start()
         ready.wait(3)
         return bool(result.get("ok"))
+
+    def set_delegated_input(self, on: bool, max_s: float = 60.0) -> None:
+        """While on, injected (never physical) input is treated as mickey's own: the NOCA backend turns this on for
+        the length of one controller request. It expires by itself, so a hung request can't leave it on."""
+        self._delegate_until = time.monotonic() + max_s if on else 0.0
 
     def set_input_lock(self, locked: bool, max_s: float = 1800.0) -> bool:
         if not locked:
@@ -706,11 +715,15 @@ _UIA_ROLE = {
 }
 
 
-def _hook_event(kind: str, injected, extra_info) -> Optional[dict]:
+def _hook_event(kind: str, injected, extra_info, delegated: bool = False) -> Optional[dict]:
     """Classifies one low-level hook event. Only mickey's own injections (stamped with MICKEY_MAGIC) are ignored.
     Input injected by someone else -- remote desktop, an on-screen keyboard, a person using assistive software -- is
-    a human taking control and must reach the kill switch, so it is *not* marked synthetic."""
-    if extra_info == MICKEY_MAGIC:
+    a human taking control and must reach the kill switch, so it is *not* marked synthetic.
+
+    `delegated`: injected input that arrived while mickey had handed an action to its NOCA controller (see
+    set_delegated_input). NOCA's input can't carry mickey's stamp, so for that short window injected input counts as
+    mickey's own. Physical input (injected flag clear) is never delegated and always stops the run."""
+    if extra_info == MICKEY_MAGIC or (delegated and injected):
         return None
     return {"kind": kind, "synthetic": False, "injected": bool(injected)}
 
