@@ -201,7 +201,7 @@ def foot(base):
   <div class="wrap foot-in">
     <div>
       <p class="foot-brand">Mickey</p>
-      <p>Apache-2.0. Not affiliated with OpenAI, Freefall or any model provider. Names belong to their owners. This page sets no cookies and loads nothing from other sites. It asks GitHub for the latest release and star count from your own browser.</p>
+      <p>Apache-2.0. No cookies, no tracking, nothing loaded from other sites. Not affiliated with OpenAI, Freefall or any model provider.</p>
     </div>
     <nav aria-label="Footer">
       {links}
