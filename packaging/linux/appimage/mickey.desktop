@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Mickey
+GenericName=Voice and screen agent
+Comment=Say it. Mickey does it.
+Exec=mickey
+Icon=mickey
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=ai;agent;mouse;automation;assistant;voice;
+StartupNotify=false

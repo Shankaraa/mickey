@@ -1,11 +1,25 @@
-# On a v* tag: build the wheel and sdist, write SHA256SUMS, sign build provenance for every file (anyone can check it
-# with `gh attestation verify <file> --repo Shankaraa/mickey`), and open a DRAFT release with all of it plus the
-# one-line installers. It never publishes: a maintainer reads the draft and publishes it.
+# From a version tag to a draft release with every download, in one step.
+#
+#   push a tag  v0.2.0   ->  tests on Linux and Windows, then builds:
+#       the wheel and sdist, the one-line installers, a Windows installer and zip, a Linux AppImage,
+#       writes SHA256SUMS over ALL of them, signs build provenance for every file, and opens a DRAFT release with notes.
+#   run it by hand (Actions > Release > Run workflow)  ->  the same builds, nothing published: the files come back as one
+#       downloadable artifact, so a build can be tried before a tag is pushed.
+#
+# It never publishes. A maintainer reads the draft, checks the files, and clicks Publish. The website reads the latest published
+# release, so its download buttons and version number update by themselves after that.
+#
+# Honest status: the wheel, sdist and installer scripts are exercised by CI on every change. The Windows installer and zip and the
+# Linux AppImage are written but have NOT been run on GitHub yet: run this workflow by hand once before the first tag. A macOS build
+# is not here: it is added only after someone has run Mickey on a real Mac and written the result down.
+# Windows files are signed only if the signing secrets exist in the `release` environment (WINDOWS_CERT_PFX as base64,
+# WINDOWS_CERT_PASSWORD); otherwise they are unsigned and the release notes say so. Checksums cover everything either way.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,15 +28,37 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+
 jobs:
-  build:
-    name: build
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      MICKEY_PLATFORM: fake
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e .
+      - name: The full test suite, on the machine the download is built for
+        run: python -m unittest discover -s tests
+
+  wheel:
+    name: wheel, sdist and installers
+    needs: test
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      id-token: write         # sign the provenance
-      attestations: write     # store it with the repository
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -31,6 +67,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: The tag matches the version in the code
+        if: github.ref_type == 'tag'
         env:
           TAG: ${{ github.ref_name }}
         run: |
@@ -42,30 +79,174 @@ jobs:
           bash packaging/linux/build.sh
           python -m twine check --strict dist/*
           cp packaging/install.sh packaging/install.ps1 dist/
-          (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
-        with:
-          subject-path: "dist/*"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: dist
+          name: dist-wheel
           path: dist/
           if-no-files-found: error
 
-  draft:
-    name: draft
-    needs: build
+  windows:
+    name: Windows installer and zip
+    needs: wheel
+    runs-on: windows-latest
+    timeout-minutes: 40
+    environment: release        # the signing secrets live here only
+    env:
+      HAS_SIGNING: ${{ secrets.WINDOWS_CERT_PFX != '' && secrets.WINDOWS_CERT_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist-wheel
+          path: wheel
+      - name: Bundle the app with PyInstaller
+        shell: pwsh
+        run: |
+          $ver = (Select-String -Path mickey\__init__.py -Pattern '__version__ = "([^"]+)"').Matches[0].Groups[1].Value
+          "MICKEY_VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          python -m pip install "pyinstaller==6.22.3"
+          $whl = (Get-ChildItem wheel\*.whl | Select-Object -First 1).FullName
+          python -m pip install "$whl[windows,ocr]"
+          pyinstaller --noconfirm --name mickey --windowed --icon mickey\ui\icons\mickey.ico --collect-submodules mickey --collect-data mickey packaging\windows\launcher.py
+      - name: Smoke test (the installed package reports its version; the bundle exists and is not empty)
+        shell: pwsh
+        run: |
+          # The bundle is built --windowed (no console), so it cannot print its version here. What is checked: the package it was
+          # built from runs, and the executable and its libraries are really in the bundle. Starting the bundle itself is NOT tested.
+          python -m mickey --version
+          if ($LASTEXITCODE -ne 0) { throw "the installed package did not run" }
+          $exe = Get-Item dist\mickey\mickey.exe
+          $size = (Get-ChildItem dist\mickey -Recurse | Measure-Object Length -Sum).Sum
+          Write-Host "mickey.exe $($exe.Length) bytes; bundle $([math]::Round($size / 1MB)) MB"
+          if ($exe.Length -lt 100000 -or $size -lt 20MB) { throw "the bundle looks empty" }
+      - name: Zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Compress-Archive -Path dist\mickey -DestinationPath "out\Mickey-$env:MICKEY_VERSION-windows-x64.zip"
+      - name: Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging\windows\mickey.iss
+          Move-Item "dist\Mickey-$env:MICKEY_VERSION-windows-x64-setup.exe" out\
+      - name: Sign (only when the certificate exists)
+        if: env.HAS_SIGNING == 'true'
+        shell: pwsh
+        env:
+          CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+          CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          [IO.File]::WriteAllBytes("$env:RUNNER_TEMP\cert.pfx", [Convert]::FromBase64String($env:CERT_PFX))
+          $signtool = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
+          & $signtool sign /f "$env:RUNNER_TEMP\cert.pfx" /p $env:CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 "out\Mickey-$env:MICKEY_VERSION-windows-x64-setup.exe"
+          Remove-Item "$env:RUNNER_TEMP\cert.pfx"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dist-windows
+          path: out/
+          if-no-files-found: error
+
+  appimage:
+    name: Linux AppImage
+    needs: wheel
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
+    continue-on-error: true     # never run on GitHub yet: a failure here must not block the rest of the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist-wheel
+          path: wheel
+      - name: Build the AppImage (python-appimage)
+        run: |
+          python -m pip install "python-appimage==1.4.7"
+          ver=$(python -c "import re,pathlib;print(re.search(r'__version__ = \"([^\"]+)\"', pathlib.Path('mickey/__init__.py').read_text()).group(1))")
+          mkdir -p appdir out
+          cp packaging/linux/appimage/entrypoint.sh packaging/linux/appimage/mickey.desktop appdir/
+          cp mickey/ui/icons/mickey_256.png appdir/mickey.png
+          printf '%s\n' "$(ls wheel/*.whl | head -n 1)" > appdir/requirements.txt
+          python-appimage build app -p 3.12 --name Mickey appdir
+          ls -l *.AppImage
+          mv ./*.AppImage "out/Mickey-${ver}-linux-x86_64.AppImage"
+      - name: Smoke test (it runs and reports its version)
+        run: |
+          chmod +x out/*.AppImage
+          out/*.AppImage --appimage-extract-and-run --version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dist-linux
+          path: out/
+          if-no-files-found: error
+
+  publish:
+    name: checksums, provenance and the draft release
+    needs: [wheel, windows, appimage]
+    if: ${{ !cancelled() && needs.wheel.result == 'success' && needs.windows.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
-      contents: write         # create the draft release
+      contents: write           # create the draft release (only on a tag)
+      id-token: write           # sign the provenance
+      attestations: write       # store it with the repository
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          name: dist
+          pattern: dist-*
           path: dist
-      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5  # v3.0.6
+          merge-multiple: true
+      - name: Checksums over everything, and the release notes
+        run: |
+          cd dist
+          rm -f SHA256SUMS
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+          {
+            echo "## Downloads"
+            echo
+            ls | grep -v SHA256SUMS | sed 's/^/- `/; s/$/`/'
+            echo
+            echo "## Check before you install"
+            echo
+            echo 'Every file is listed in `SHA256SUMS`. Check one with `sha256sum -c SHA256SUMS --ignore-missing` (Linux), or'
+            echo '`Get-FileHash <file>` (Windows) and compare. Build provenance is signed too:'
+            echo '`gh attestation verify <file> --repo ${{ github.repository }}`.'
+            echo
+            echo "## What is and is not signed"
+            echo
+            if ls | grep -q 'setup.exe'; then
+              echo 'The Windows installer is NOT signed unless a note here says it is, so Windows may show an "unknown publisher" warning.'
+            fi
+            echo "There is no macOS download yet: it will be added once Mickey has been run on a real Mac."
+            echo
+          } > ../NOTES.md
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: "dist/*"
+      - name: Keep the files from a manual run (nothing is published)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-candidate
+          path: |
+            dist/
+            NOTES.md
+      - name: A DRAFT release, never published from here
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5  # v3.0.6
         with:
           draft: true
           files: dist/*
+          body_path: NOTES.md
           generate_release_notes: true
