@@ -33,7 +33,7 @@ class ReadmePictures(unittest.TestCase):
 
 class LaunchImages(unittest.TestCase):
     def test_sizes(self):
-        want = {"hero-light.png": (1600, 800), "hero-dark.png": (1600, 800), "hero.png": (1600, 800), "social-preview.png": (1280, 640),
+        want = {"hero-light.png": (1600, 340), "hero-dark.png": (1600, 340), "hero.png": (1600, 340), "social-preview.png": (1280, 640),
                 "how-it-works-light.png": (1600, 900), "how-it-works-dark.png": (1600, 900)}
         for name, size in want.items():
             with Image.open(ROOT / "assets" / "brand" / name) as im:

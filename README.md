@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/hero-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="assets/brand/hero-light.png">
-    <img src="assets/brand/hero-light.png" alt="Meet Mickey. A free AI helper that uses your computer for you. Say it, Mickey does it: a command bar reading 'Export invoice INV-1003 as PDF', with the Mickey pointer resting on it." width="100%">
+    <img src="assets/brand/hero-light.png" alt="Meet Mickey. The open-source AI mouse for your computer. Windows and Linux, macOS coming soon." width="100%">
   </picture>
 </p>
 

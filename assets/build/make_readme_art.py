@@ -40,37 +40,42 @@ def mic(img, cx, cy, s, colour):
 
 
 # ---------------------------------------------------------------------------------------------------------------- hero
-def hero(theme: str) -> Image.Image:
+def _title(img, theme, base, meet=100, wh=158):
+    """'Meet' and the Mickey lettering, centred, in one blue gradient, sitting on `base`."""
     t = T[theme]
-    img = k.canvas(800, theme)
-    meet = 100
     mw = k.width("Meet", meet, "Semibold")
-    wh = 158
     wmask = wm.word_mask(wh)
     gap = 30
-    total = mw + gap + wmask.width
-    x0 = (W - total) // 2
-    base = 150
+    x0 = (W - (mw + gap + wmask.width)) // 2
     k.gradient_text(img, (x0, base), "Meet", meet, t["g1"], t["g2"], "Semibold", anchor="ls")
     img.alpha_composite(k.gradient_fill(wmask, t["g2"], t["g3"] if theme == "light" else t["g1"]), (int(x0 + mw + gap), int(base - wh * 0.74)))
-    k.para(img, W // 2, 190, "A free AI helper that uses your computer for you.", theme, LEAD, 1400)
-    box = (60, 262, W - 60, 790)
-    k.glow_panel(img, box, theme, centre=(W / 2, 540), rx=560, ry=230)
-    k.text(img, (W / 2, 330), "Say it. Mickey does it.", 50, t["ink"], "Regular", anchor="mt")
-    card = (420, 420, 1180, 590)
-    k.card(img, card, 30, theme)
-    k.text(img, (462, 470), "Export invoice INV-1003 as PDF", 30, t["ink"], "Regular", anchor="lm")
-    k.text(img, (462, 548), "+", 36, t["faint"], "Light", anchor="lm")
-    k.pill(img, (500, 528, 744, 568), theme, "Hold Ctrl+Shift+M", 20)
-    k.text(img, (1080, 548), "Any model", 22, t["sub"], "Regular", anchor="rm")
-    mic(img, 1130, 548, 40, t["sub"])
-    for i, label in enumerate(("Show me how", "Try it first")):
-        bx = 420 + i * 388
-        k.card(img, (bx, 616, bx + 372, 672), 28, theme, shadow=0.4)
-        k.text(img, (bx + 186, 644), label, 22, t["sub"], "Regular", anchor="mm")
-    pk = gp.tight(118, "idle")
-    img.alpha_composite(pk, (842, 476))      # the pointer rests just after the request, its tip at the text
+
+
+TAGLINE = "The open-source AI mouse for your computer"
+PLATFORMS = "Windows  ·  Linux  ·  macOS coming soon"
+
+
+def hero(theme: str) -> Image.Image:
+    """The banner: the title, one line on what Mickey is, and where it runs. Nothing else."""
+    t = T[theme]
+    img = k.canvas(340, theme)
+    _title(img, theme, 150)
+    k.text(img, (W / 2, 196), TAGLINE, 40, t["ink"], "Regular", anchor="mt")
+    k.text(img, (W / 2, 266), PLATFORMS, 26, t["faint"], "Regular", anchor="mt")
     return img
+
+
+def social() -> Image.Image:
+    """The repository's social card (1280 x 640): the pick in a blue glow, the title and the line."""
+    t = T["light"]
+    img = k.canvas(800, "light")
+    k.glow_panel(img, (0, 0, W, 800), "light", r=0, centre=(W / 2, 250), rx=560, ry=260)
+    pk = gp.tight(250, "idle")
+    img.alpha_composite(pk, (W // 2 - 125, 60))
+    _title(img, "light", 470)
+    k.text(img, (W / 2, 520), TAGLINE, 44, t["ink"], "Regular", anchor="mt")
+    k.text(img, (W / 2, 600), PLATFORMS, 28, t["faint"], "Regular", anchor="mt")
+    return img.convert("RGB").resize((1280, 640), Image.LANCZOS)
 
 
 def cta(theme: str) -> Image.Image:
@@ -304,7 +309,7 @@ def main(only=None) -> list[Path]:
         hero_l.save(p, optimize=True)
         out.append(p)
     p = OUT / "social-preview.png"
-    hero_l.resize((1280, 640), Image.LANCZOS).save(p, optimize=True)
+    social().save(p, optimize=True)
     (ms.ROOT / "assets" / "social-preview.png").write_bytes(p.read_bytes())
     out.append(p)
     p = OUT / "thanks.png"
