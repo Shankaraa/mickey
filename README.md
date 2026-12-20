@@ -41,7 +41,7 @@ You need Python 3.10 or newer. The demo needs no key and touches nothing on your
 git clone https://github.com/Shankaraa/mickey && cd mickey
 pip install -e .
 python -m mickey demo         # a one-minute tour on a simulated desktop: no key, no real app
-python -m mickey setup        # when you are ready: pick a model, see what leaves your computer, try a dry run that clicks nothing
+python -m mickey setup        # pick a model, once
 ```
 
 <p align="center">
@@ -109,7 +109,7 @@ confirmation before a risky click, the result, and the lock box.
   <sub>An illustration of the five steps, drawn from code. It is not a screen recording.</sub>
 </p>
 
-For each step Mickey takes the cheapest answer it trusts, so most steps cost nothing:
+Inside step 3, deciding, Mickey tries the cheapest answer it trusts first, so most steps cost nothing:
 
 1. **Replay** a recorded demonstration: free and instant.
 2. **Memory** of a similar run you approved, with the details swapped in.
@@ -128,7 +128,7 @@ Mickey controls a real mouse and keyboard, so safety comes first. Every action f
 asks or blocks. Delete, send, pay, submit and overwrite always ask, with the exact control named. Moving the mouse or pressing Esc
 stops a normal task, and any key stops a locked drawing.
 
-| | With a model on your computer | With a hosted model |
+| What | With a model on your computer | With a hosted model |
 |---|---|---|
 | Your voice | Turned into text on your computer | Turned into text on your computer |
 | Your request and the names of controls | Stay on your computer | Sent to the provider you chose, with secrets redacted |
@@ -161,7 +161,7 @@ tested after someone sends a report of a real run, with its name and what happen
 Computer-using agents are a busy field, and Mickey is not the first. What it aims to be is a friendly, local-first, voice-first
 one that you can read and help build.
 
-| | Mickey today |
+| Area | Mickey today |
 |---|---|
 | Platforms | Windows and Linux first. **macOS: not yet**, because nobody has run it on a real Mac |
 | Models | Any OpenAI-compatible server, including one on your own computer |

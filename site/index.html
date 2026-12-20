@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="assets/icon-256.png">
   <meta property="og:title" content="Meet Mickey">
   <meta property="og:description" content="Say it. Mickey does it. The open-source voice and screen agent for any app.">
-  <meta property="og:image" content="assets/social-preview.png">
+  <meta property="og:image" content="https://shankaraa.github.io/mickey/assets/social-preview.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -90,7 +90,7 @@
     <div class="tiles">
       <article class="tile"><h3>Hold a key, talk</h3><p>Hold <code>Ctrl+Shift+M</code>, speak, let go. Your voice is turned into text on your computer, in 14 languages. <span class="tag">Experimental</span> Not yet tried with a real microphone.</p></article>
       <article class="tile"><h3>It shows its plan</h3><p>For anything beyond a click, you see the steps first and press Enter to go. Move the mouse and it stops.</p></article>
-      <article class="tile"><h3>Asks before risky things</h3><p>One gate allows, asks or blocks every action. Delete, send, pay and submit always ask, and nothing skips it.</p></article>
+      <article class="tile"><h3>Asks before risky things</h3><p>One gate allows, asks or blocks every action. Delete, send, pay, submit and overwrite always ask, and nothing skips it.</p></article>
       <article class="tile"><h3>Learns a task once</h3><p>A task you approved is remembered and replays with no model call. Faster still with practice: muscle memory. <span class="tag">Muscle memory is experimental</span></p></article>
       <article class="tile"><h3>Any model, or none</h3><p>Anything that speaks the OpenAI protocol, including models on your own machine. Try it first with <code>python -m mickey demo</code>, no key needed.</p></article>
       <article class="tile"><h3>Show me how</h3><p>Guide mode points at the right control and tells you why, so you learn the app instead of handing it over.</p></article>
@@ -139,14 +139,14 @@
     <p class="intro">Short and plain. The long version is in <a href="https://github.com/Shankaraa/mickey/blob/main/SECURITY.md">SECURITY.md</a>.</p>
     <div class="table" role="table" aria-label="What leaves your computer">
       <div class="row3 head" role="row"><span role="columnheader">What</span><span role="columnheader">Local model</span><span role="columnheader">Hosted model</span></div>
-      <div class="row3" role="row"><span>Your voice</span><span>Stays on your computer</span><span>Stays on your computer</span></div>
+      <div class="row3" role="row"><span>Your voice</span><span>Turned into text on your computer</span><span>Turned into text on your computer</span></div>
       <div class="row3" role="row"><span>Your request and control names</span><span>Stays on your computer</span><span>Sent to the provider you chose</span></div>
       <div class="row3" role="row"><span>Screenshots</span><span>Off by default</span><span>Off by default; sent only if you turn them on</span></div>
       <div class="row3" role="row"><span>What it learns about your apps</span><span>Stored in its folder; <code>mickey forget</code> deletes it</span><span>Stored in its folder; <code>mickey forget</code> deletes it</span></div>
       <div class="row3" role="row"><span>Update checks</span><span>Off unless you switch them on. One request to GitHub, nothing about you.</span><span>Off unless you switch them on. One request to GitHub, nothing about you.</span></div>
     </div>
     <div class="grid2">
-      <div><h3>It asks first</h3><p>Delete, send, pay and submit always ask, with the exact control named.</p></div>
+      <div><h3>It asks first</h3><p>Delete, send, pay, submit and overwrite always ask, with the exact control named.</p></div>
       <div><h3>You can stop it</h3><p>Move the mouse or press Esc. Long jobs lock the mouse behind a visible box; any key unlocks it.</p></div>
     </div>
   </section>
@@ -233,7 +233,7 @@ python -m mickey setup    # pick a model, once</code></pre>
   <div class="wrap foot-in">
     <div>
       <p class="foot-brand">Mickey</p>
-      <p>Apache-2.0. This page sets no cookies, has no tracking, and loads nothing from other sites. It asks GitHub for the latest release from your own browser, and nothing else.</p>
+      <p>Apache-2.0. This page sets no cookies, has no tracking, and loads no scripts, fonts or trackers from other sites. It asks GitHub for the latest release from your own browser, and nothing else.</p>
     </div>
     <nav aria-label="Footer">
       <a href="https://github.com/Shankaraa/mickey">GitHub</a>
