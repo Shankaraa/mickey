@@ -85,7 +85,7 @@ python -m mickey doctor      # shows what your own machine supports
   <img src="assets/demo.gif" alt="The real mickey demo: it learns an export once, repeats a different one from memory with zero model calls, and stops at a delete to ask first." width="860">
   <br>
   <sub>And here is the real thing: the output of <code>python -m mickey demo</code>, drawn with nicer type.
-  Regenerate it with <code>python assets/build/make_demo_gif.py</code>.</sub>
+  Regenerate it with <code>python assets/build/make_demo.py</code>.</sub>
 </p>
 
 The demo shows the whole idea: a scripted teacher exports invoice INV-1001, then Mickey exports INV-1003 **from

@@ -15,7 +15,7 @@ Only show what really works. The roadmap marks the rest as vision.
 The README's animated demo and screenshots are generated from the real program, not mocked up:
 
 ```bash
-python assets/build/make_demo_gif.py   # assets/demo.gif and demo.png, from the real `mickey demo` output
+python assets/build/make_demo.py   # assets/demo.gif and demo.png, from the real `mickey demo` output
 python assets/build/make_lockbox.py    # assets/lockbox.png, drawn by the real lock-box code
 ```
 
