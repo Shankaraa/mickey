@@ -34,7 +34,7 @@ class ReadmePictures(unittest.TestCase):
 class LaunchImages(unittest.TestCase):
     def test_sizes(self):
         want = {"hero-light.png": (1600, 290), "hero-dark.png": (1600, 290), "hero.png": (1600, 290), "social-preview.png": (1280, 640),
-                "how-it-works-light.png": (1600, 900), "how-it-works-dark.png": (1600, 900)}
+                "how-it-works-light.png": (1600, 800), "how-it-works-dark.png": (1600, 800)}
         for name, size in want.items():
             with Image.open(ROOT / "assets" / "brand" / name) as im:
                 self.assertEqual(im.size, size, name)

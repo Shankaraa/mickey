@@ -113,8 +113,8 @@ def section_head(img, theme, title, lead, y=40, maxw=1380):
 def how(theme: str) -> Image.Image:
     t = T[theme]
     img = k.canvas(900, theme)
-    y = section_head(img, theme, "How Mickey works",
-                     "Every request goes through the same steps, and every action passes one safety gate before it touches your screen.")
+    y = k.para(img, W // 2, 143, "Every request goes through the same steps, and every action passes one safety gate before it touches your screen.",
+               theme, LEAD - 5, 1520)        # no title: the section opens straight on its sentence
     k.columns(img, y + 50, [("Hearing", "Hold a key and talk, or type. Your voice becomes text on your computer."),
                             ("Seeing", "It reads the app's controls: accessibility, OCR and a pixel detector."),
                             ("Deciding", "Memory of a run you approved first, then a quick local choice, then your model."),
@@ -139,7 +139,7 @@ def how(theme: str) -> Image.Image:
             d.line((ax, cy, ax + gap - 24, cy), fill=t["faint"], width=3)
             d.polygon([(ax + gap - 30, cy - 7), (ax + gap - 20, cy), (ax + gap - 30, cy + 7)], fill=t["faint"])
         x += cw + gap
-    return img
+    return img.crop((0, 100, W, 900))
 
 
 def ask(theme: str) -> Image.Image:

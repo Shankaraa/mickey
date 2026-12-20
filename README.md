@@ -33,7 +33,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/how-it-works-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="assets/brand/how-it-works-light.png">
-    <img src="assets/brand/how-it-works-light.png" alt="How Mickey works. Every request goes through the same steps, and every action passes one safety gate before it touches your screen. Hearing: hold a key and talk, or type; your voice becomes text on your computer. Seeing: it reads the app's controls through accessibility, OCR and a pixel detector. Deciding: memory of a run you approved first, then a quick local choice, then your model. Acting: the real mouse and keyboard, in any app, then it checks the result. Hear, see, decide, safety gate, act." width="100%">
+    <img src="assets/brand/how-it-works-light.png" alt="Every request goes through the same steps, and every action passes one safety gate before it touches your screen. Hearing: hold a key and talk, or type; your voice becomes text on your computer. Seeing: it reads the app's controls through accessibility, OCR and a pixel detector. Deciding: memory of a run you approved first, then a quick local choice, then your model. Acting: the real mouse and keyboard, in any app, then it checks the result. Hear, see, decide, safety gate, act." width="100%">
   </picture>
 </p>
 
