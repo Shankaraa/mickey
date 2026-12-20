@@ -176,7 +176,7 @@ jobs:
           mkdir -p appdir out
           cp packaging/linux/appimage/entrypoint.sh packaging/linux/appimage/mickey.desktop appdir/
           cp mickey/ui/icons/mickey_256.png appdir/mickey.png
-          printf '%s\n' "$(ls wheel/*.whl | head -n 1)" > appdir/requirements.txt
+          printf '%s\n' "$(realpath "$(ls wheel/*.whl | head -n 1)")" > appdir/requirements.txt   # absolute: python-appimage installs from a temp folder
           python-appimage build app -p 3.12 --name Mickey appdir
           ls -l *.AppImage
           mv ./*.AppImage "out/Mickey-${ver}-linux-x86_64.AppImage"

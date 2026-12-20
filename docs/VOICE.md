@@ -86,7 +86,7 @@ That is a tiny, clean test. Real microphones, rooms, tiredness, and real people 
 | `openai`, `groq` (needs `MICKEY_STT_API_KEY`) | **that company**: your voice is sent there; the CLI says so before it starts | written from their documentation, **never run against the real service** |
 
 - `--speak` says replies out loud with the computer's own voice (Windows speech, `say`, `spd-say`/`espeak-ng`); the microphone result is discarded while it speaks, so it never answers itself. Tried only in unit tests with a fake speaker.
-- Other apps can already drive Mickey with the MCP server (`observe`, `find`, `act`, `do`), so any assistant that can listen can hand it a request; see NEXT_STEPS "Reach".
+- Other apps can already drive Mickey with the MCP server (`observe`, `find`, `act`, `do`), so any assistant that can listen can hand it a request.
 - Not built yet: an always-on background service that starts at login; a wake detector that never loads the speech model at all (the gate still needs it for what comes after the name); a wake word that runs without any speech model (a small
   always-on detector would save battery and keep conversation away from the speech model entirely); streaming partial words on screen.
 

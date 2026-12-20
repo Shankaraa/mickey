@@ -101,6 +101,14 @@ def _welcome(out=None) -> bool:
     mark = data_dir() / ".welcomed"
     if mark.exists():
         return False
+    if out is None:
+        from .ui import welcome
+        if welcome.needs_welcome() and welcome.show():     # the window; with no display the text below is the fallback
+            try:
+                mark.write_text(time.strftime("%Y-%m-%d"), encoding="utf-8")
+            except OSError:
+                pass
+            return True
     print(WELCOME, file=out or sys.stdout)
     try:
         mark.write_text(time.strftime("%Y-%m-%d"), encoding="utf-8")
@@ -337,6 +345,14 @@ def cmd_update(a) -> int:
 def cmd_languages(a) -> int:
     from .languages import describe
     print("\n".join(describe()))
+    return 0
+
+
+def cmd_welcome(a) -> int:
+    from .ui import welcome
+    if not welcome.show():
+        print("No display to draw the window on. `mickey setup` does the same in the terminal.")
+        return 1
     return 0
 
 
@@ -1152,6 +1168,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("update", help="check for a newer release (links only; never installs)")
     sub.add_parser("languages", help="the languages you can speak to Mickey in, and what each needs")
     sub.add_parser("setup", help="first run: pick a model, see what leaves this computer, try a dry run")
+    sub.add_parser("welcome", help="open the welcome and setup window")
     for n in ("toggle", "stop", "status", "release", "recordings", "mcp", "mcp-resume"):
         sub.add_parser(n)
     sp = sub.add_parser("use", help="switch model server: deepseek, openai, openrouter, vllm, ollama, llamacpp, lmstudio")
@@ -1246,7 +1263,7 @@ def main(argv=None) -> int:
         return cmd_run(a)
     if cmd in ("toggle", "stop", "status"):
         return _forward(cmd)
-    table = {"do": cmd_do, "guide": lambda x: cmd_do(x, "guide"), "dry-run": cmd_dry_run, "setup": cmd_setup, "languages": cmd_languages, "voice-check": cmd_voice_check, "update": cmd_update, "listen": cmd_listen, "wake": cmd_wake, "voice": cmd_voice, "autostart": cmd_autostart, "use": cmd_use, "models": cmd_models, "feedback": cmd_feedback, "record": cmd_record,
+    table = {"do": cmd_do, "guide": lambda x: cmd_do(x, "guide"), "dry-run": cmd_dry_run, "setup": cmd_setup, "welcome": cmd_welcome, "languages": cmd_languages, "voice-check": cmd_voice_check, "update": cmd_update, "listen": cmd_listen, "wake": cmd_wake, "voice": cmd_voice, "autostart": cmd_autostart, "use": cmd_use, "models": cmd_models, "feedback": cmd_feedback, "record": cmd_record,
              "replay": cmd_replay, "recordings": cmd_recordings, "train": cmd_train, "map": cmd_map, "reflex": cmd_reflex, "cards": cmd_cards, "bench": cmd_bench,
              "demo": cmd_demo, "program-demo": cmd_program_demo, "mcp": cmd_mcp,
              "doctor": cmd_doctor, "release": cmd_release, "config": cmd_config,
