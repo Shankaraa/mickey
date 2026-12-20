@@ -112,7 +112,14 @@ def panel(w: int, h: int, theme: str = "dark", backdrop: Optional[Image.Image] =
     if backdrop is not None:
         frost = ImageEnhance.Color(frost).enhance(1.25)
     col = tint or lk.tint
-    frost = Image.blend(frost, Image.new("RGB", (W, H), col), lk.tint_a / 255 if backdrop is not None else 0.0)
+    if backdrop is not None:
+        # adaptive, area by area: dark glass gets denser where the content behind is bright, light glass where it is dark,
+        # so a surface reads the same over a white document and a dark wallpaper (and its text keeps its contrast)
+        lo, hi = lk.tint_a, 236
+        lum = frost.convert("L")
+        if theme == "light":
+            lum = lum.point(lambda p: 255 - p)
+        frost = Image.composite(Image.new("RGB", (W, H), col), frost, lum.point(lambda p: int(lo + p / 255 * (hi - lo))))
     if backdrop is not None:
         frost = _grain(frost)
     # the sheen: light falling from the top, fading out by the middle
@@ -174,14 +181,17 @@ def pill_button(w: int, h: int, theme: str, primary: bool, danger: bool = False,
     return fill.resize((w, h), Image.LANCZOS)
 
 
-def number_chip(n: int, d: int, theme: str, font: Optional[ImageFont.FreeTypeFont] = None, k: int = 3) -> Image.Image:
-    """A small circle with a step number, for the plan."""
+def number_chip(n: int, d: int, theme: str, font: Optional[ImageFont.FreeTypeFont] = None, k: int = 3,
+                accent: bool = False) -> Image.Image:
+    """A small circle with a step number, for the plan (accent: a blue ring and number, Google's stepper)."""
     lk = look(theme)
     img = Image.new("RGBA", (d * k, d * k), (0, 0, 0, 0))
     dr = ImageDraw.Draw(img)
-    dr.ellipse([0, 0, d * k - 1, d * k - 1], fill=_rgb(lk.chip) + (255,), outline=_rgb(lk.chip_line) + (255,), width=k)
-    f = font or _font(int(d * 0.56) * k)
-    dr.text((d * k / 2, d * k / 2), str(n), font=f, fill=_rgb(lk.subtle) + (255,), anchor="mm")
+    line, ink = (lk.accent, lk.accent) if accent else (lk.chip_line, lk.subtle)
+    fill = _rgb(lk.chip) + (255,) if not accent else (_rgb(lk.accent) + (40,))
+    dr.ellipse([k, k, d * k - 1 - k, d * k - 1 - k], fill=fill, outline=_rgb(line) + (255,), width=int(1.5 * k))
+    f = font or _font(int(d * 0.5) * k, bold=accent)
+    dr.text((d * k / 2, d * k / 2), str(n), font=f, fill=_rgb(ink) + (255,), anchor="mm")
     return img.resize((d, d), Image.LANCZOS)
 
 
@@ -200,6 +210,102 @@ def _font(px: int, bold: bool = False):
             except OSError:
                 continue
     return ImageFont.load_default()
+
+
+# ------------------------------------------------------------------------------------------------------------------- inlays
+FIELD = {"dark": "#23262e", "light": "#ffffff"}
+
+
+def field(img: Image.Image, box: tuple, theme: str, radius: Optional[int] = None, focus: bool = False) -> None:
+    """Draws an input field into a panel image, in place: a lighter rounded inlay with a hairline (accent when focused).
+    The field's fill is opaque, so the Entry laid on top of it (colour_at) matches it exactly."""
+    lk = look(theme)
+    x0, y0, x1, y1 = [int(v) for v in box]
+    r = radius if radius is not None else (y1 - y0) // 2
+    k = 3
+    w, h = x1 - x0, y1 - y0
+    m = Image.new("L", (w * k, h * k), 0)
+    ImageDraw.Draw(m).rounded_rectangle([0, 0, w * k - 1, h * k - 1], radius=r * k, fill=255)
+    m = m.resize((w, h), Image.LANCZOS)
+    # a solid surface (Google's input fields are), so the Entry on it matches whatever is behind the glass
+    fill = FIELD["light" if theme == "light" else "dark"]
+    region = img.crop((x0, y0, x1, y1))
+    region = Image.composite(Image.new("RGB", (w, h), _rgb(fill)), region, m)
+    line = Image.new("L", (w * k, h * k), 0)
+    ImageDraw.Draw(line).rounded_rectangle([0, 0, w * k - 1, h * k - 1], radius=r * k, outline=255, width=int(1.4 * k) if focus else k)
+    line = line.resize((w, h), Image.LANCZOS)
+    col = _rgb(lk.accent) if focus else ((255, 255, 255) if theme == "dark" else (16, 24, 40))
+    la = 0.85 if focus else (0.10 if theme == "dark" else 0.10)
+    region.paste(Image.new("RGB", (w, h), col), (0, 0), line.point(lambda p: int(p * la)))
+    img.paste(region, (x0, y0))
+
+
+def disc(img: Image.Image, cx: float, cy: float, d: int, colour: str, alpha: float = 1.0, k: int = 3) -> None:
+    """A filled circle drawn into a panel image, in place (the tinted circle behind an icon)."""
+    x0, y0 = int(cx - d / 2), int(cy - d / 2)
+    m = Image.new("L", (d * k, d * k), 0)
+    ImageDraw.Draw(m).ellipse([0, 0, d * k - 1, d * k - 1], fill=int(255 * alpha))
+    m = m.resize((d, d), Image.LANCZOS)
+    img.paste(Image.new("RGB", (d, d), _rgb(colour)), (x0, y0), m)
+
+
+def mix(a: str, b: str, t: float) -> str:
+    """Tk colour between a and b."""
+    ra, rb = _rgb(a), _rgb(b)
+    return _hex(tuple(round(x + (y - x) * t) for x, y in zip(ra, rb)))
+
+
+# ------------------------------------------------------------------------------------------------------------------- glow
+GLOW = {"dark": ["#3a86ff", "#7cc4ff", "#a78bfa", "#38bdf8", "#3a86ff"],
+        "light": ["#2563eb", "#3b82f6", "#8b5cf6", "#0ea5e9", "#2563eb"]}
+
+
+class Glow:
+    """A light that runs round the panel's edge, in Mickey's blues with a touch of violet: it says "I'm listening" or
+    "I'm writing down what you said". `frame(phase)` returns the panel with the glow at that point of its turn."""
+
+    def __init__(self, base: Image.Image, w: int, h: int, theme: str = "dark", radius: int = RADIUS, margin: int = SHADOW):
+        import numpy as np
+        self.np = np
+        W, H = base.size
+        box = (margin, margin, margin + w - 1, margin + h - 1)
+        yy, xx = np.mgrid[0:H, 0:W]
+        self.ang = (np.arctan2((yy - H / 2) * (W / max(1, H)), xx - W / 2) / (2 * np.pi)) % 1.0
+        outer = np.asarray(_round_mask((W, H), (box[0] - 6, box[1] - 6, box[2] + 6, box[3] + 6), radius + 6), float) / 255
+        inner = np.asarray(_round_mask((W, H), (box[0] + 2, box[1] + 2, box[2] - 2, box[3] - 2), max(1, radius - 2)), float) / 255
+        edge = np.asarray(_round_mask((W, H), box, radius), float) / 255
+        halo = Image.fromarray((np.clip(outer - inner, 0, 1) * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(4))
+        line = np.clip(edge - inner, 0, 1)
+        self.alpha = np.clip(np.asarray(halo, float) / 255 * 0.55 + line * 0.95, 0, 1)
+        self.base = np.asarray(base.convert("RGB"), float)
+        cols = [_rgb(c) for c in GLOW["light" if theme == "light" else "dark"]]
+        self.pal = np.array(cols, float)
+
+    def frame(self, phase: float) -> Image.Image:
+        np = self.np
+        t = (self.ang + phase) % 1.0
+        n = len(self.pal) - 1
+        f = t * n
+        i = np.clip(f.astype(int), 0, n - 1)
+        u = (f - i)[..., None]
+        col = self.pal[i] * (1 - u) + self.pal[i + 1] * u
+        pulse = 0.65 + 0.35 * np.cos(2 * np.pi * (t * 2 - phase * 3))
+        a = (self.alpha * pulse)[..., None]
+        out = self.base * (1 - a) + col * a
+        return Image.fromarray(np.clip(out, 0, 255).astype("uint8"), "RGB")
+
+
+# ------------------------------------------------------------------------------------------------------------------- icons
+# Segoe Fluent Icons (Windows 11) and Segoe MDL2 Assets (Windows 10) share these code points; elsewhere a plain character
+ICON = {"send": ("\ue724", "➜"), "mic": ("\ue720", "●"), "stop": ("\ue71a", "■"), "close": ("\ue711", "✕"),
+        "check": ("\ue73e", "✓"), "like": ("\ue8e1", "+"), "dislike": ("\ue8e0", "−"), "warning": ("\ue7ba", "!"),
+        "list": ("\ue8fd", "≡"), "help": ("\ue897", "?"), "history": ("\ue81c", "↺"), "bulb": ("\uea80", "•"),
+        "delete": ("\ue74d", "✕"), "pin": ("\ue718", "•"), "sparkle": ("\ue945", "✦")}
+
+
+def icon(name: str, have_icon_font: bool) -> str:
+    a, b = ICON.get(name, ("", ""))
+    return a if have_icon_font else b
 
 
 # ------------------------------------------------------------------------------------------------------------------- motion
