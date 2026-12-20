@@ -8,6 +8,7 @@
   var line = document.getElementById("release-line");
   var main = document.getElementById("cta-main");
   var note = document.getElementById("cta-note");
+  if (!line && !main) return; // pages without download buttons do not need the release
 
   function platform() {
     var p = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || "").toLowerCase();
@@ -89,4 +90,20 @@
     }, { threshold: 0.12 });
     document.querySelectorAll(".tile, .steps li, .faces figure, .shots, .table, .code").forEach(function (el) { el.classList.add("reveal"); io.observe(el); });
   }
+})();
+/* Shows the live GitHub star count next to the Star buttons. One request to api.github.com from the visitor's own browser.
+   Nothing is shown if it fails or the count is zero. */
+(function () {
+  "use strict";
+  var els = document.querySelectorAll("[data-stars]");
+  if (!els.length) return;
+  fetch("https://api.github.com/repos/Shankaraa/mickey", { headers: { Accept: "application/vnd.github+json" }, referrerPolicy: "no-referrer", credentials: "omit" })
+    .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+    .then(function (repo) {
+      var n = repo && repo.stargazers_count;
+      if (!n) return;
+      var t = n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n);
+      for (var i = 0; i < els.length; i++) els[i].textContent = t;
+    })
+    .catch(function () {});
 })();

@@ -10,6 +10,8 @@
   <link rel="apple-touch-icon" href="assets/icon-256.png">
   <meta property="og:title" content="Meet Mickey">
   <meta property="og:description" content="Say it. Mickey does it. The open-source voice and screen agent for any app.">
+  <link rel="canonical" href="https://shankaraa.github.io/mickey/">
+  <meta name="twitter:card" content="summary_large_image">
   <meta property="og:image" content="https://shankaraa.github.io/mickey/assets/social-preview.png">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -28,8 +30,9 @@
       <a href="#how">How it works</a>
       <a href="#safety">Safety</a>
       <a href="#models">Models</a>
+      <a href="#compare">Compare</a>
       <a href="#faq">FAQ</a>
-      <a class="pill" href="https://github.com/Shankaraa/mickey">GitHub</a>
+      <a class="pill" href="https://github.com/Shankaraa/mickey">GitHub<span class="stars" data-stars></span></a>
       <button class="theme" id="theme" type="button" aria-label="Switch between light and dark"><span aria-hidden="true"></span></button>
     </nav>
   </div>
@@ -53,7 +56,7 @@
     <div class="cta">
       <a class="btn primary" id="cta-main" href="#start">Get started</a>
       <a class="btn ghost" href="#downloads">Download</a>
-      <a class="btn ghost" id="cta-ghost" href="https://github.com/Shankaraa/mickey"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5 6.1 20.8l1.3-6.7L2.5 9.5l6.6-.8z" fill="currentColor"/></svg>Star on GitHub</a>
+      <a class="btn ghost" id="cta-ghost" href="https://github.com/Shankaraa/mickey"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5 6.1 20.8l1.3-6.7L2.5 9.5l6.6-.8z" fill="currentColor"/></svg>Star on GitHub<span class="stars" data-stars></span></a>
     </div>
     <p class="fine" id="cta-note">Early alpha. It will meet apps it can't handle yet.</p>
   </section>
@@ -223,6 +226,17 @@ python -m mickey setup    # pick a model, once</code></pre>
     </div>
   </section>
 
+  <section class="wrap block" id="compare">
+    <h2>How it compares</h2>
+    <p class="intro">Plain, dated, and fair. Each page says where Mickey wins and where it does not.</p>
+    <div class="cards">
+      <article class="card"><h3>Mickey vs OpenAI Skydive</h3><p class="meta">Skydive is a Mac feature of ChatGPT. Mickey is open source and runs on Windows and Linux.</p><a class="btn ghost" href="vs-openai-skydive/">Read the comparison</a></article>
+      <article class="card"><h3>Mickey vs Freefall</h3><p class="meta">Two open-source agents. On a Mac, try Freefall. On Windows or Linux, try Mickey.</p><a class="btn ghost" href="vs-freefall/">Read the comparison</a></article>
+      <article class="card"><h3>Open-source alternatives</h3><p class="meta">Pick by your computer: Windows, Linux or Mac, local model or hosted.</p><a class="btn ghost" href="skydive-alternatives/">See the options</a></article>
+    </div>
+    <p class="small">On Windows? <a href="windows/">What runs there today</a>. On Linux? <a href="linux/">What runs there today</a>. Worried about privacy? <a href="what-leaves-your-computer/">What leaves your computer</a>.</p>
+  </section>
+
   <section class="wrap block" id="faq">
     <h2>Questions</h2>
     <details><summary>Do I need an API key?</summary><p>Not to try it: <code>python -m mickey demo</code> runs with none. To use it on your real apps you need a model, either a hosted one with your own key or one running on your computer, which needs no key at all.</p></details>
@@ -238,7 +252,7 @@ python -m mickey setup    # pick a model, once</code></pre>
     <h2>Open, and still early</h2>
     <p class="intro">Mickey is Apache-2.0 and built in the open. Come and break it.</p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/Shankaraa/mickey"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5 6.1 20.8l1.3-6.7L2.5 9.5l6.6-.8z" fill="currentColor"/></svg>Star on GitHub</a>
+      <a class="btn primary" href="https://github.com/Shankaraa/mickey"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5 6.1 20.8l1.3-6.7L2.5 9.5l6.6-.8z" fill="currentColor"/></svg>Star on GitHub<span class="stars" data-stars></span></a>
       <a class="btn ghost" href="https://github.com/Shankaraa/mickey/blob/main/CONTRIBUTING.md">Contribute</a>
       <a class="btn ghost" href="https://github.com/Shankaraa/mickey/blob/main/ROADMAP.md">Read the roadmap</a>
       <a class="btn ghost" href="https://github.com/Shankaraa/mickey/issues/new/choose">Report a problem</a>
@@ -250,10 +264,14 @@ python -m mickey setup    # pick a model, once</code></pre>
   <div class="wrap foot-in">
     <div>
       <p class="foot-brand">Mickey</p>
-      <p>Apache-2.0. This page sets no cookies, has no tracking, and loads no scripts, fonts or trackers from other sites. It asks GitHub for the latest release from your own browser, and nothing else.</p>
+      <p>Apache-2.0. This page sets no cookies, has no tracking, and loads no scripts, fonts or trackers from other sites. It asks GitHub for the latest release and the star count from your own browser, and nothing else. Not affiliated with OpenAI, Freefall or any model provider.</p>
     </div>
     <nav aria-label="Footer">
       <a href="https://github.com/Shankaraa/mickey">GitHub</a>
+      <a href="vs-openai-skydive/">Vs OpenAI Skydive</a>
+      <a href="vs-freefall/">Vs Freefall</a>
+      <a href="what-leaves-your-computer/">Privacy</a>
+      <a href="llms.txt">llms.txt</a>
       <a href="https://github.com/Shankaraa/mickey/blob/main/ROADMAP.md">Roadmap</a>
       <a href="https://github.com/Shankaraa/mickey/blob/main/SECURITY.md">Security</a>
       <a href="https://github.com/Shankaraa/mickey/blob/main/LICENSE">License</a>

@@ -50,7 +50,7 @@ class SiteTest(unittest.TestCase):
             for part in v.split(","):
                 path = part.strip().split(" ")[0]
                 if path:
-                    self.assertTrue((SITE / path).is_file(), f"<{tag} {k}={v!r}> is missing")
+                    self.assertTrue((SITE / path).is_file() or (SITE / path / "index.html").is_file(), f"<{tag} {k}={v!r}> is missing")
 
     def test_it_loads_nothing_from_other_sites_and_tracks_nothing(self):
         self.assertEqual(scan().external_loads, [])
@@ -97,6 +97,31 @@ class SiteTest(unittest.TestCase):
         self.assertEqual({o for o, _ in cards}, {"windows", "linux"})
         for _, href in cards:
             self.assertEqual(href, "https://github.com/Shankaraa/mickey/releases")
+
+    def test_every_extra_page_is_dated_links_home_loads_nothing_external_and_never_says_no_when_it_means_not_checked(self):
+        pages = sorted(SITE.glob("*/index.html"))
+        self.assertGreaterEqual(len(pages), 6)
+        for f in pages:
+            html = f.read_text(encoding="utf-8")
+            p = Scan(); p.feed(html)
+            self.assertEqual(p.external_loads, [], f)
+            self.assertEqual(len(re.findall(r"<h1[ >]", html)), 1, f)
+            self.assertIn("Dec 2026", html, f)
+            self.assertIn('rel="canonical"', html, f)
+            for tag, k, v in p.refs:
+                if v.startswith(("http://", "https://", "mailto:", "#")):
+                    continue
+                self.assertTrue((f.parent / v.split("#")[0]).resolve().exists(), f"{f.parent.name}: {v}")
+            low = re.sub(r"<[^>]+>", " ", html).lower()
+            for hype in ("fastest", "best-in-class", "#1", "beats", "trusted by"):
+                self.assertNotIn(hype, low, f"{f.parent.name}: {hype}")
+
+    def test_sitemap_lists_every_page_and_llms_txt_exists(self):
+        sm = (SITE / "sitemap.xml").read_text(encoding="utf-8")
+        for f in SITE.glob("*/index.html"):
+            self.assertIn(f"/mickey/{f.parent.name}/", sm)
+        self.assertTrue((SITE / "llms.txt").read_text(encoding="utf-8").startswith("# Mickey"))
+        self.assertIn("Sitemap:", (SITE / "robots.txt").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

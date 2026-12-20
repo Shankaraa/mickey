@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://shankaraa.github.io/mickey/sitemap.xml
