@@ -29,6 +29,14 @@
 
 <p align="center"><a href="https://shankaraa.github.io/mickey/"><b>shankaraa.github.io/mickey</b></a> · <a href="https://shankaraa.github.io/mickey/demo/"><b>See it in action</b></a></p>
 
+<p align="center"><b>The open-source AI mouse, built for Windows and Linux.</b><br>
+Say or type what you want. Mickey shows you the plan, moves the real mouse in any app, and asks before anything risky.</p>
+
+<p align="center">
+  Your voice is turned into text on your computer &nbsp;·&nbsp; A plan you approve before it acts &nbsp;·&nbsp; Delete, send and pay always ask first<br>
+  Approve a task once, repeat it without a model call (experimental) &nbsp;·&nbsp; Any OpenAI-compatible model, local or hosted
+</p>
+
 <br>
 
 <p align="center" id="how-mickey-works">

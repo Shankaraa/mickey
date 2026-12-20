@@ -18,7 +18,7 @@ Licence: Apache-2.0
 ## Pages
 
 - Mickey vs OpenAI Skydive: https://shankaraa.github.io/mickey/vs-openai-skydive/ . An honest side by side of Mickey, an open-source voice and screen agent for Windows and Linux, and OpenAI Skydive, which runs on a Mac.
-- Mickey vs Freefall: https://shankaraa.github.io/mickey/vs-freefall/ . Two open-source answers to OpenAI Skydive, compared fairly: Mickey for Windows and Linux, Freefall for macOS.
+- Mickey vs Freefall: https://shankaraa.github.io/mickey/vs-freefall/ . Mickey vs Freefall, compared fairly: Freefall is Mac-first with Windows and Linux in preview; Mickey is built for Windows and Linux first, shows its plan before it acts and keeps your voice on your computer.
 - Open-source alternatives to OpenAI Skydive: https://shankaraa.github.io/mickey/skydive-alternatives/ . Open-source and local options if you want a voice and screen agent like OpenAI Skydive but not on a Mac or not tied to one company's model.
 - A voice and screen agent for Windows: https://shankaraa.github.io/mickey/windows/ . Mickey runs on Windows 10 and 11: hold a key, say what you want, and it works in your apps with the accessibility tree, asking before anything risky.
 - A voice and screen agent for Linux: https://shankaraa.github.io/mickey/linux/ . Mickey runs on Linux with X11: it reads the accessibility tree first and asks before anything risky. Wayland is limited.

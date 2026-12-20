@@ -97,6 +97,7 @@ html.live-cursor, html.live-cursor * { cursor: none !important; }
 .title .word { display: inline-block; width: 3.4em; height: 1.08em; transform: translateY(.24em); background: linear-gradient(90deg, var(--g2), var(--g3));
   -webkit-mask: url(assets/mickey-word-ink.png?v=2) center / contain no-repeat; mask: url(assets/mickey-word-ink.png?v=2) center / contain no-repeat; }
 .tag { margin: 18px 0 4px; font-size: clamp(20px, 2.4vw, 28px); color: var(--ink); }
+.lede { max-width: 640px; margin: 10px auto 14px; color: var(--sub); font-size: clamp(16px, 1.5vw, 18.5px); line-height: 1.55; text-wrap: balance; }
 .plat { margin: 0; color: var(--faint); font-size: 17px; }
 .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 26px; }
 .btn { display: inline-flex; align-items: center; gap: 9px; height: 46px; padding: 0 22px; border-radius: 999px; font-weight: 600; font-size: 16px; text-decoration: none !important; }

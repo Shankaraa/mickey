@@ -12,6 +12,7 @@ SITE = Path(__file__).resolve().parents[2] / "site"
 BASE = "https://shankaraa.github.io/mickey/"
 GH = "https://github.com/Shankaraa/mickey"
 ASOF = "17 Dec 2026"
+FF_ASOF = "20 Dec 2026"   # the Freefall page was re-checked against its README on this date
 
 STAR = '<svg class="ico" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5 6.1 20.8l1.3-6.7L2.5 9.5l6.6-.8z" fill="currentColor"/></svg>'
 E = html.escape
@@ -64,28 +65,33 @@ PAGES = [
     },
     {
         "slug": "vs-freefall",
+        "asof": FF_ASOF,
         "title": "Mickey vs Freefall",
         "h1": "Mickey vs Freefall",
-        "desc": "Two open-source answers to OpenAI Skydive, compared fairly: Mickey for Windows and Linux, Freefall for macOS.",
-        "lead": f"Updated {ASOF}. Facts about Freefall come from its own website and README, which we read on this date. We have not run it, so we only repeat what it says about itself.",
-        "verdict": "On a Mac, try Freefall: it is further along and has more users. On Windows or Linux, try Mickey. Both are open source, so you can try both.",
+        "desc": "Mickey vs Freefall, compared fairly: Freefall is Mac-first with Windows and Linux in preview; Mickey is built for Windows and Linux first, shows its plan before it acts and keeps your voice on your computer.",
+        "lead": f"Updated {FF_ASOF}. Facts about Freefall come from its GitHub README (version 0.3.0, 17 Dec 2026), which we read on this date. We have not run it, so we only repeat what it says about itself.",
+        "verdict": "On a Mac, pick Freefall: it is further along and far larger. On Windows and Linux, Freefall's builds are previews; Mickey is built for those desktops first. It shows you its plan before it acts, keeps your voice on your computer, and can repeat a task you approved without calling a model. Both are open source, so you can try both.",
         "table": (["", "Mickey", "Freefall"], [
+            ["Built first for", "Windows and Linux. Mac: not yet", "macOS 14+ on Apple silicon. Windows (unsigned MSI) and Linux (AppImage) in preview, per its README"],
             ["Licence", "Apache-2.0", "MIT"],
-            ["Main platform", "Windows and Linux. Mac: not yet", "macOS 14+. Windows and Linux in preview, per its README"],
-            ["Models", "Any OpenAI-compatible server: DeepSeek, OpenAI, OpenRouter, Ollama, vLLM, llama.cpp, LM Studio", "OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama, LM Studio, per its website"],
-            ["Acts without moving your pointer", "No. The pointer visibly moves, and a lock box can stop you bumping it", "Yes, a background mode, per its website"],
-            ["Safety gate", "One gate for every action; risky steps ask first", "Confirmation before sending, deleting, buying or paying, per its website"],
+            ["Models", "Any OpenAI-compatible server: DeepSeek, OpenAI, OpenRouter, Ollama, vLLM, llama.cpp, LM Studio", "OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama, LM Studio, vLLM or any OpenAI-compatible server, per its README"],
+            ["Your voice", "Turned into text on your computer (faster-whisper). No audio leaves it. Experimental: not yet tried with a live microphone", "Cloud speech-to-text, or a local whisper.cpp option, per its README"],
+            ["Talking during a task", "Say &ldquo;Mickey, &hellip;&rdquo; to queue a new task or correct the current one; &ldquo;stop&rdquo; stops it. A voice can never approve a risky step", "Push-to-talk (&#8963;Space), and a Live mode in preview, per its README"],
             ["Shows what it will do", "A plan you approve before anything beyond a click", "Not checked"],
-            ["Other agents can drive it", "Yes, an MCP server (<code>mickey mcp</code>)", "Yes, an MCP server, per its website"],
-            ["Learns a task once", "Experimental: replays an approved run with no model call", "Not checked"],
-            ["Automated tests", "550 passing in the last full run, 18 skipped", "&ldquo;Over 300&rdquo;, per its website"],
-            ["Community", "New", "Over a thousand stars, per its website"],
-            ["Maturity", "Early alpha", "Early"],
+            ["Asks before risky actions", "One gate for every action: delete, send, pay, submit and overwrite always ask, with the exact control named", "Asks before sending, deleting, paying or entering a password, per its README"],
+            ["Learns a task once", "Experimental: replays a run you approved with no model call", "Not checked"],
+            ["Point, don't click", "&ldquo;Show me how&rdquo; points at the control and never clicks; a dry run shows where it would click", "Guide mode never acts; a dry-run mode, per its README"],
+            ["Acts without moving your pointer", "No. You see the real pointer move, and Esc or a nudge of the mouse stops it", "Yes: background mode is its default, per its README"],
+            ["Other agents can drive it", "Yes, an MCP server (<code>mickey mcp</code>)", "Yes, an MCP server, per its README"],
+            ["Automated tests", "758 passing in the last full run, 18 skipped", "Not checked: we found no count in its README"],
+            ["Community", "New", "About 34,800 GitHub stars on 20 Dec 2026"],
+            ["Maturity", "Early alpha. No installer released yet", "Version 0.3.0. Mac DMG; Windows and Linux previews"],
         ]),
-        "wins": ["Runs on real Windows and Linux desktops today.", "Shows a plan first and asks before anything risky, with the control named.", "Reads the accessibility tree before pixels, which keeps most steps fast and cheap.", "Can remember an approved task and replay it (experimental)."],
-        "loses": ["Mac support: Freefall has it, Mickey does not.", "Background mode: Freefall can work without moving your pointer.", "Model presets for Anthropic and Gemini; Mickey reaches them only through an OpenAI-compatible endpoint, which we have not tried.", "Community and momentum. Freefall has many more users and contributors."],
+        "wins": ["Windows and Linux are its main platforms, not previews.", "Your voice never leaves your computer.", "Shows a plan first and asks before anything risky, with the control named. A voice cannot say yes for you.", "Can remember a task you approved and repeat it without a model call (experimental).", "Reads the accessibility tree before pixels, which keeps most steps fast and cheap."],
+        "loses": ["Mac support: Freefall has it, Mickey does not.", "Background mode: Freefall can work while your pointer stays put.", "Polish and installers: Freefall ships downloads today; Mickey runs from source until its first release.", "Model presets for Anthropic and Gemini; Mickey reaches them only through an OpenAI-compatible endpoint, which we have not tried.", "Community and momentum. Freefall has vastly more users and contributors."],
         "faq": [
-            ("Are you competing with Freefall?", "We are working on the same problem on different platforms. If you are on a Mac, we would point you at Freefall."),
+            ("Are you competing with Freefall?", "We are working on the same problem from the other side: Freefall started on the Mac, Mickey on Windows and Linux. If you are on a Mac, we would point you at Freefall."),
+            ("Freefall has Windows and Linux builds too. Why Mickey?", "Freefall's own README calls them previews. Mickey is built and tested on those desktops first, and its design is different: you see the plan and the pointer, your voice stays local, and an approved task can be repeated without a model."),
             ("Can I use both?", "Yes. They do not conflict. Both are open source."),
         ],
     },
@@ -248,7 +254,7 @@ def page(p):
 <a class="skip" href="#main">Skip to the content</a>
 {nav(base)}
 <main id="main" class="wrap article">
-  <p class="eyebrow">{ASOF} &nbsp;·&nbsp; Every fact dated</p>
+  <p class="eyebrow">{p.get("asof", ASOF)} &nbsp;·&nbsp; Every fact dated</p>
   <h1 class="a-h1">{p["h1"]}</h1>
   <p class="lead">{p["lead"]}</p>
   <div class="verdict"><b>The short answer.</b> {p["verdict"]}</div>
@@ -285,8 +291,9 @@ def main():
         d = SITE / p["slug"]
         d.mkdir(exist_ok=True)
         (d / "index.html").write_text(page(p), encoding="utf-8")
-    urls = [BASE, f"{BASE}demo/"] + [f"{BASE}{p['slug']}/" for p in PAGES]
-    (SITE / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"  <url><loc>{u}</loc><lastmod>2026-12-17</lastmod></url>\n" for u in urls) + "</urlset>\n", encoding="utf-8")
+    iso = lambda d: __import__("datetime").datetime.strptime(d, "%d %b %Y").strftime("%Y-%m-%d")
+    urls = [(BASE, "2026-12-17"), (f"{BASE}demo/", "2026-12-20")] + [(f"{BASE}{p['slug']}/", iso(p.get("asof", ASOF))) for p in PAGES]
+    (SITE / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"  <url><loc>{u}</loc><lastmod>{d}</lastmod></url>\n" for u, d in urls) + "</urlset>\n", encoding="utf-8")
     (SITE / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {BASE}sitemap.xml\n", encoding="utf-8")
     llms = [
         "# Mickey", "",
