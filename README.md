@@ -7,80 +7,96 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Shankaraa/mickey/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Shankaraa/mickey/ci.yml?branch=main&style=flat-square&labelColor=151316&label=CI"></a>
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-FFCE54?style=flat-square&labelColor=151316"></a>
-  <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-B07A58?style=flat-square&labelColor=151316">
-  <img alt="Platforms" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-FFCE54?style=flat-square&labelColor=151316">
-  <img alt="Status" src="https://img.shields.io/badge/status-alpha-B07A58?style=flat-square&labelColor=151316">
-  <img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-FFCE54?style=flat-square&labelColor=151316">
+  <a href="https://github.com/Shankaraa/mickey/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Shankaraa/mickey/ci.yml?branch=main&style=flat-square&labelColor=151316&color=2b2623&label=CI"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-2b2623?style=flat-square&labelColor=151316"></a>
+  <img alt="Platforms" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-2b2623?style=flat-square&labelColor=151316">
 </p>
 
 <p align="center">
-  <b>See it &nbsp;·&nbsp; Hear you &nbsp;·&nbsp; Click for you</b><br>
-  <sub>Mouse + keyboard + microphone, with you always in charge.</sub>
-</p>
-
-<p align="center">
-  <a href="#try-it-in-two-minutes"><b>Try it</b></a> &nbsp;·&nbsp;
-  <a href="#the-dream-a-mouse-you-can-talk-to"><b>The dream</b></a> &nbsp;·&nbsp;
-  <a href="#contribute-students-and-first-timers-welcome"><b>Contribute</b></a> &nbsp;·&nbsp;
+  <a href="#get-started"><b>Get started</b></a> &nbsp;·&nbsp;
+  <a href="#what-works-today"><b>What works today</b></a> &nbsp;·&nbsp;
+  <a href="#safety-and-what-leaves-your-computer"><b>Safety</b></a> &nbsp;·&nbsp;
+  <a href="#questions"><b>Questions</b></a> &nbsp;·&nbsp;
   <a href="ROADMAP.md"><b>Roadmap</b></a> &nbsp;·&nbsp;
-  <a href="SECURITY.md"><b>Safety</b></a>
+  <a href="#contribute"><b>Contribute</b></a>
 </p>
 
-**Tell your computer what to do, in any app, and watch it happen.** Type or say "export invoice INV-1003 as PDF".
-Mickey finds the right buttons, shows you its plan, and clicks through it, including in old business apps that no AI
-model has ever seen. The second time you do a task, Mickey remembers how and usually doesn't need a model at all.
+**Say what you want, in any app, and watch it happen.** Hold a key and say "export invoice INV-1003 as PDF". Mickey finds
+the right buttons, shows you its plan, and clicks through it, even in old business apps that no AI model has ever seen.
+The second time you do a task, it remembers how and usually needs no model at all.
+
+- **Any app.** It works like a person: it looks, points, clicks and types, so an app does not need an API.
+- **Any model.** Hosted, or running on your own computer. You choose, and your key stays yours.
+- **You stay in charge.** It asks before it deletes, sends or pays. Move the mouse or press Esc and everything stops.
+
+> **Where things stand, honestly.** Mickey is an early alpha. It has run on real desktops (Windows 11: Notepad, Paint, Chrome;
+> Linux X11: xcalc, LibreOffice Calc) and on a simulated desktop for its tests. It will meet apps it can't handle yet, and
+> there is no packaged release yet: you install from source for now.
 
 ## Get started
+
+You need Python 3.10 or newer. The demo needs no key and touches nothing on your real screen.
 
 ```bash
 git clone https://github.com/Shankaraa/mickey && cd mickey
 pip install -e .
-python -m mickey setup        # pick a model, see what leaves your computer, try a dry run that clicks nothing
+python -m mickey demo         # a one-minute tour on a simulated desktop: no key, no real app
+python -m mickey setup        # when you are ready: pick a model, see what leaves your computer, try a dry run that clicks nothing
 ```
 
-No key and nothing on your real screen for a first look: `python -m mickey demo`. More ways to install are
-[further down](#install).
+<p align="center">
+  <img src="assets/demo.gif" alt="The real mickey demo: it learns an export once, repeats a different one from memory with zero model calls, and stops at a delete to ask first." width="760">
+  <br>
+  <sub>The real output of <code>python -m mickey demo</code>, drawn with nicer type (<code>python assets/build/make_demo.py</code>).</sub>
+</p>
 
-> **Where things stand, honestly:** Mickey is an early alpha. It has run on real desktops (Windows 11: Notepad, Paint,
-> Chrome; Linux X11: xcalc, LibreOffice Calc) and on a simulated desktop for its tests. It will meet apps it can't
-> handle yet. The safety gate and the stop controls are on by default. That is exactly where you can help.
+Windows and Linux installers, checked with a SHA-256 file and a build attestation, arrive with the first release. Watch the
+[releases page](https://github.com/Shankaraa/mickey/releases). More install detail is in the [reference](#reference) at the end.
 
----
+## One disc, every state
 
-## The dream: a mouse you can talk to
-
-**Mouse + keyboard + microphone. Mic + Key = Mickey.**
-
-We're building toward a new kind of mouse: one that hears you, sees your screen, and does the clicking and typing
-while you stay in charge. Say what you want, and watch the pointer do it.
-
-Some of that works today. Some of it is a first experiment (`python -m mickey listen` takes a spoken request). A lot of
-it is a dream we haven't built yet: playing games, working on a computer far away, acting as a keyboard too. We're
-happy to dream out loud. The [**roadmap**](ROADMAP.md) marks every idea as ✅ works today, 🧪 experimental, or
-🌠 vision, so you always know which is which. If you love big ideas, you're our kind of person.
-
-**Where he's going:** Windows first (that's what works today), then Linux, then Android phones and tablets, then
-Smart TVs, and, if all that goes well, iOS. Only Windows and Linux exist right now; the rest is our shared plan, listed
-with honest caveats in the [roadmap](ROADMAP.md#where-mickey-will-live).
-
-## Meet Mickey
+The gold disc on the pointer is Mickey's face, so you always see what it is doing without looking anywhere else.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/hook-dark.webp">
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/hook-light.webp">
-    <img src="assets/brand/hook-light.gif" alt="An illustration: the headline Meet Mickey appears, an invoice list slides in, a brown guitar-pick pointer flies to a row with a label reading Export INV-1003 as PDF, and a note says Exported INV-1003.pdf." width="760">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/faces-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/faces-light.png">
+    <img src="assets/brand/faces-light.png" alt="The pick pointer with its eight faces: working (an M), listening (four bars that follow your voice), thinking (a turning ring), asking you (an exclamation mark), done (a tick), went wrong (a cross), stopped (a square) and mouse locked (a padlock)." width="900">
   </picture>
-  <br>
-  <sub>An illustration of how a request flows, drawn from code. It is not a screen recording
-  (<code>python assets/build/make_studio.py</code>).</sub>
 </p>
 
-Mickey is a small brown guitar pick with an M, leaning a little to the left like a pointer. A pick is the thing you hold
-to make something play, and Mickey is the thing that plays your computer for you while you stay in charge. When he is about
-to act, the pick flies to the control a moment before the click, so you always see it coming.
+## The real interface
+
+Screenshots of the real app on Windows 11, captured from the screen by `python assets/build/make_gallery.py`. The only thing added
+is the soft backdrop. From the top left: the command bar at your pointer, the listening pointer, the plan before anything runs, a
+confirmation before a risky click, the result, and the lock box.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/ui-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/ui-light.png">
+    <img src="assets/brand/ui-light.png" alt="Six real screenshots of Mickey on Windows: the command bar, the listening pointer, the plan, an ask-first card for a Delete button, the result with thumbs up and down, and the mouse-locked box." width="100%">
+  </picture>
+</p>
+
+## What works today
+
+| | |
+|---|---|
+| **Sees almost any app** | Accessibility tree, OCR and a pixel detector, with a vision model only if you allow it |
+| **Learns once, repeats free** | A run you approve becomes a memory. Next time: "from memory", zero model calls |
+| **Stays safe** | One gate allows, asks or blocks every action. Delete, send, pay and submit always ask |
+| **Stays stoppable** | Kill switch on any key. Long drawings lock your mouse, and any key unlocks and stops |
+| **Runs long jobs** | Checked programs trace outlines and fill colour in Paint without one model call per stroke |
+| **Uses native tool calls** | Function calling with an automatic JSON fallback; no step cap unless you set one |
+| **Tries things safely first** | `mickey dry-run "..."` plans on your real screen and shows where it would click. It clicks nothing |
+| **Shows where it is going** | The pick flies to each target a moment before the click. Off with `MICKEY_COMPANION=0`. Seen on real Windows; not yet on Linux |
+| **Talks back** *(opt-in)* | `mickey config ui.narrate_voice=true`: a short spoken line when it is done, needs your OK, or stops |
+| **Speaks to you** *(experimental)* | Hold `Ctrl+Shift+M` and talk: a level meter shows it hears you, it is transcribed on your machine, and the words wait in the bar for your Enter. Not yet tried with a real microphone ([hardware tests](docs/HARDWARE_TESTS.md)) |
+| **Your language** *(experimental)* | Hindi, Tamil and 12 more: `mickey languages`. Accuracy with real speakers is not measured yet ([details](docs/LANGUAGES.md)) |
+| **Gets faster with practice** *(experimental)* | Muscle memory: controls it clicks again and again become reflexes. Opt-in with `MICKEY_REFLEX=1` |
+
+## How it works
 
 <p align="center">
   <picture>
@@ -88,33 +104,40 @@ to act, the pick flies to the control a moment before the click, so you always s
     <source media="(prefers-color-scheme: light)" srcset="assets/brand/how-it-works-light.png">
     <img src="assets/brand/how-it-works-light.png" alt="How Mickey works in five steps: hear you, see the screen, decide, the safety gate, then click and type. You stay in charge: move the mouse or press Esc and everything stops." width="900">
   </picture>
-</p>
-
-The colours, the faces the gold disc shows (the M, voice bars, a turning ring, a tick), the pointer, and how to rebuild every image are in
-[`docs/BRAND.md`](docs/BRAND.md).
-
-## Try it in two minutes
-
-You need Python 3.10 or newer. No API key, no GPU, no real desktop control for this first try:
-
-```bash
-git clone https://github.com/Shankaraa/mickey && cd mickey
-pip install -e .
-python -m mickey demo        # a one-minute tour on a simulated desktop
-python -m mickey doctor      # shows what your own machine supports
-```
-
-<p align="center">
-  <img src="assets/demo.gif" alt="The real mickey demo: it learns an export once, repeats a different one from memory with zero model calls, and stops at a delete to ask first." width="860">
   <br>
-  <sub>And here is the real thing: the output of <code>python -m mickey demo</code>, drawn with nicer type.
-  Regenerate it with <code>python assets/build/make_demo.py</code>.</sub>
+  <sub>An illustration of the five steps, drawn from code. It is not a screen recording.</sub>
 </p>
 
-The demo shows the whole idea: a scripted teacher exports invoice INV-1001, then Mickey exports INV-1003 **from
-memory with zero model calls**, and a "delete" request gets stopped at a confirmation.
+For each step Mickey takes the cheapest answer it trusts, so most steps cost nothing:
 
-### Pick a model (cloud or your own machine)
+1. **Replay** a recorded demonstration: free and instant.
+2. **Memory** of a similar run you approved, with the details swapped in.
+3. **World model**, only in apps where it has been shown to beat memory.
+4. **Quick decision** from a small local model, only in apps where it has proven itself.
+5. **Scorer** that matches the task text to a control locally, for tasks like "click Save".
+6. **A model**: a fast one for easy screens, the main one otherwise. The only step that costs a model call.
+7. **You**, as a last resort.
+
+Every action from every step passes the safety gate first. The technical details are in the
+[deep dive](#deep-dive-how-it-works).
+
+## Safety, and what leaves your computer
+
+Mickey controls a real mouse and keyboard, so safety comes first. Every action from every source passes one gate that allows,
+asks or blocks. Delete, send, pay, submit and overwrite always ask, with the exact control named. Moving the mouse or pressing Esc
+stops a normal task, and any key stops a locked drawing.
+
+| | With a model on your computer | With a hosted model |
+|---|---|---|
+| Your voice | Turned into text on your computer | Turned into text on your computer |
+| Your request and the names of controls | Stay on your computer | Sent to the provider you chose, with secrets redacted |
+| Screenshots | Off by default | Off by default; sent only if you turn the vision tier on |
+| What it learns about your apps | Kept in its folder; `mickey forget <app>` deletes it | Kept in its folder; `mickey forget <app>` deletes it |
+| Update checks | Off unless you switch them on: one request to GitHub, nothing about you | Same |
+
+Details, and how to report a problem privately, are in [SECURITY.md](SECURITY.md).
+
+## Models
 
 Mickey works with any OpenAI-compatible server, hosted or local. Switch with one command:
 
@@ -127,87 +150,96 @@ Mickey works with any OpenAI-compatible server, hosted or local. Switch with one
 | **DeepSeek** | `mickey use deepseek` | Set `DEEPSEEK_API_KEY` |
 | **OpenAI / OpenRouter** | `mickey use openai` / `mickey use openrouter` | Set `OPENAI_API_KEY` / `OPENROUTER_API_KEY` |
 
-`mickey use` with no name lists them. `mickey models` shows what your server offers. When the model supports native
-**function calling**, Mickey uses it for actions and quietly falls back to plain JSON replies when it doesn't
-(`llm.tool_calling`). Everything stays on your machine with a local model. More in [docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md).
+`mickey use` with no name lists them, and `mickey models` shows what your server offers. When the model supports native
+function calling, Mickey uses it and quietly falls back to plain JSON replies when it doesn't (`llm.tool_calling`).
+**None of these has been tested by a report yet**: they are supported because they speak the same protocol. A model counts as
+tested after someone sends a report of a real run, with its name and what happened ([docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md)).
 
-## What works today
+## How Mickey is different, and where it isn't
 
-| | |
+Computer-using agents are a busy field, and Mickey is not the first. What it aims to be is a friendly, local-first, voice-first
+one that you can read and help build.
+
+| | Mickey today |
 |---|---|
-| **Sees almost any app** | Accessibility tree, OCR and a pixel detector, with a vision model only if you allow it |
-| **Learns once, repeats free** | A run you approve becomes a memory. Next time: "from memory", zero model calls |
-| **Stays safe** | One gate allows, asks or blocks every action. Delete, send, pay and submit always ask |
-| **Stays stoppable** | Kill switch on any key. Long drawings lock your mouse, and any key unlocks and stops |
-| **Runs long jobs** | Checked programs trace outlines and fill colour in Paint without one model call per stroke |
-| **Uses native tool calls** | Function calling with an automatic JSON fallback; no step cap unless you set one |
-| **Gets faster with practice** *(experimental)* | Muscle memory: controls it clicks again and again become reflexes. Opt-in with `MICKEY_REFLEX=1` |
-| **Speaks to you** *(experimental)* | `mickey listen`, or hold `Ctrl+Shift+M` and talk: a level meter shows it hears you, it is transcribed on your machine, and the words wait in the bar for your Enter. Not yet tried with a real microphone ([hardware tests](docs/HARDWARE_TESTS.md)) |
-| **Tries things safely first** | `mickey dry-run "..."` plans on your real screen and shows where it would click. It clicks nothing |
-| **Shows where it is going** | A small pixel-art Mickey flies to each target a moment before the click. Off with `MICKEY_COMPANION=0`. Seen on real Windows; not yet on Linux |
-| **Your language** *(experimental)* | Hindi, Tamil and 12 more: `mickey languages`. Accuracy with real speakers is not measured yet ([details](docs/LANGUAGES.md)) |
-| **Talks back** *(opt-in)* | `mickey config ui.narrate_voice=true`: a short spoken line when it is done, needs your OK, or stops |
+| Platforms | Windows and Linux first. **macOS: not yet**, because nobody has run it on a real Mac |
+| Models | Any OpenAI-compatible server, including one on your own computer |
+| Safety | One gate for every action, an always-on stop, and a lock box. Risky steps ask first |
+| Learning | Remembers an approved run and replays it with no model call |
+| Licence | Apache-2.0, plain readable Python |
+| **Not there yet** | No packaged release, only a handful of real apps tried, voice not tried with a real microphone, and a few experimental features |
 
-## You stay in control
+If an app has an API, use that: it's better. Mickey is for the apps that don't. Read the longer story in
+[docs/STORY.md](docs/STORY.md).
 
-<p align="center">
-  <img src="assets/lockbox.png" alt="The glass lock box in its two states: 'Mouse locked, press any key to unlock' and 'Unlocked, the mouse is yours'." width="860">
-</p>
+## Questions
 
-While Mickey draws, a small glass box says **Mouse locked**. Shaking your own mouse can't disturb the drawing, and
-**pressing any key unlocks it and stops the run**. It also expires on its own.
+<details><summary><b>Do I need an API key?</b></summary>
 
-## How it decides
+Not to try it: `mickey demo` runs with none. To use it on your real apps you need a model, either a hosted one with your own
+key or one running on your computer, which needs no key at all.
+</details>
 
-<p align="center">
-  <img src="assets/ladder.svg" alt="Mickey tries the cheapest source of an answer first: replay, memory, app map, a quick local decision, a scorer, a model, and only then you." width="100%">
-</p>
+<details><summary><b>Will it take over my mouse?</b></summary>
 
-For each step Mickey takes the first answer it trusts, so most steps cost nothing. The technical details (the typed
-quick decisions, the JEPA-style world model, checked programs) are in the
-[deep dive](#deep-dive-how-it-works) below.
+It moves a pointer you can see and acts only on the app in front of it. Move the mouse or press Esc and it stops. For long
+drawings it locks your physical mouse behind a visible box, and any key unlocks it and stops the run.
+</details>
 
-## Muscle memory: a mouse that gets faster with practice 🧪
+<details><summary><b>Does it see my screen?</b></summary>
 
-Reach for the TV remote in a dark room and you don't think, your hand just knows where it is. A blind person finds their
-walking stick the same way. A shooter player flicks to a target before the brain has finished deciding. That's **muscle
-memory**, and it's what we're teaching Mickey.
+It reads the app's controls and their names. Screenshots are off unless you turn them on. With a hosted model the request and
+those names go to that provider; with a local model nothing leaves your computer.
+</details>
 
-Today Mickey is the careful kind of helper: every step it reads the whole screen, finds the button *by meaning*, then
-clicks. That's right for a new app. For a button that has sat in the same corner a thousand times it's wasteful. So Mickey now
-notices which plain controls it clicks again and again, in the same place and with the same look, and can use them with a
-**glance**: grab one small patch of screen, check it looks exactly as always, click, then check the result.
+<details><summary><b>Does it run on a Mac?</b></summary>
 
-On Windows Calculator, on one laptop, that took a click from about **2.9 s with 3 full screen reads** to about **0.67 s with
-none**. One laptop and one app, so treat it as a promising first result, not a promise.
+Not yet. The code is in review but nobody has run it on a real Mac, so there is no Mac download. Windows and Linux come first.
+</details>
 
-It's **experimental and off by default** (`MICKEY_REFLEX=1` turns it on), and built to give up rather than guess: it never
-touches delete, send or pay, text fields, or toggles; it hands back to the careful path at the first doubt; and after it
-clicks it never retries on its own. Try it with `python -m mickey reflex`, and read the full story, numbers and safety
-rules in [docs/MUSCLE_MEMORY.md](docs/MUSCLE_MEMORY.md). Next up: short sequences that fire as one reflex, and *you* testing
-it on the apps you use.
+<details><summary><b>Why a guitar pick?</b></summary>
 
----
+It is a pointer. Its tip is where Mickey acts, so the shape makes that obvious, and the gold disc on it is Mickey's face. The
+colours, the faces and how to rebuild every image are in [docs/BRAND.md](docs/BRAND.md).
+</details>
 
-## Contribute: students and first-timers welcome
+<details><summary><b>Where is this going?</b></summary>
+
+Windows first, then Linux, and, only if that goes well, Android, Smart TVs and iOS. Only Windows and Linux exist now. The
+[roadmap](ROADMAP.md) marks every idea as works today, experimental or vision, so you always know which is which.
+</details>
+
+## Honest limits
+
+- It has run on a handful of real apps, not hundreds. The simulated numbers say the logic works, not that every real
+  app cooperates. **App reports from real use are the best contribution you can make.**
+- Chromium and Electron apps expose accessibility lazily on Linux; Mickey falls back to OCR there.
+- On Wayland, screenshots need the portal permission prompt once, and real input needs uinput.
+- Apps running as administrator can't be controlled unless Mickey also runs as administrator (Windows).
+- The mouse lock works on Windows. On Linux it is experimental and X11-only (it uses `xinput`, and has only been tested
+  against a simulated `xinput`). If it ever leaves your mouse off, run `mickey release`, or `xinput enable <id>`.
+- Painting is rough: it traces outlines and hatches colour washes. It does not yet produce a recognisable watercolor.
+- The world model needs roughly 40+ transitions per app before it can be trusted.
+- The `logits` backend is tested against a simulated server only. Real latency and accuracy depend on your model.
+- Quick decisions only choose clicks. Typing, keys, drags and "done" stay with memory, the world model and the LLM.
+
+## Contribute
 
 > **A note from the maker.** Mickey comes from India, from an independent researcher who has built it alone so far, and
-> it's now an offering to the open-source world. I'd love company.
-> Students, self-taught builders, designers, testers, tinkerers, from anywhere in the world: you're welcome here, in
-> any time zone, with any amount of experience. Say hello in [Discussions](https://github.com/Shankaraa/mickey/discussions),
-> pick a [starter issue](https://github.com/Shankaraa/mickey/issues?q=is%3Aopen+label%3A%22good+first+issue%22), or just
-> tell me what you'd like to build. I read everything and I'll help you get started.
+> it's now an offering to the open-source world. I'd love company. Students, self-taught builders, designers, testers,
+> tinkerers, from anywhere in the world: you're welcome here, with any amount of experience. Say hello in
+> [Discussions](https://github.com/Shankaraa/mickey/discussions), pick a
+> [starter issue](https://github.com/Shankaraa/mickey/issues?q=is%3Aopen+label%3A%22good+first+issue%22), or just tell me
+> what you'd like to build.
 
-**You do not need to be an AI expert.** Most of Mickey is ordinary, readable Python: finding buttons on a screen,
-deciding what to click, checking that it worked, and staying safe. If you can read Python and run a test, you can help.
+You do not need to be an AI expert: most of Mickey is ordinary, readable Python. It runs on a laptop with no GPU, the tests run
+in about a minute on a simulated desktop with no display or key, and you can watch your change move a real mouse.
 
-**Why it's a good project to start with**
-- **Runs on a laptop.** Everything works on a normal CPU. No GPU, no paid keys, no special hardware.
-- **Tests need nothing.** The 400+ tests run in about a minute on a *simulated desktop*: no display, no key, no
-  internet. When they pass, you haven't broken anything.
-- **Small, real, visible changes.** You can *watch* your change move a real mouse.
-- **Great for coursework.** Capstones, mini-projects, hackathons and open-source programs are all welcome. If you want
-  to use Mickey for a course or a project, open an issue and we'll help you pick a task that fits.
+**The most useful thing a beginner can do:** try Mickey on an app you use and tell us what happened (open an issue titled
+"App report: *name*" with the app, your OS, what worked and what didn't).
+
+<details>
+<summary><b>More ways to help, and your first pull request step by step</b></summary>
 
 **Ways to help (pick what you like)**
 
@@ -236,15 +268,153 @@ deciding what to click, checking that it worked, and staying safe. If you can re
 ask in an issue or in your pull request, and we'll help you finish it. For anything big (a new adapter, the safety
 gate, a new model provider) please open an issue first so we can agree on the plan before you spend your time.
 
-**Be kind, be safe.** We follow the [Code of Conduct](CODE_OF_CONDUCT.md). Mickey can control a real mouse and
-keyboard, so please read the safety notes in [CONTRIBUTING.md](CONTRIBUTING.md) before touching the safety gate or
-input code. You're welcome to use AI tools to help you write code. You're still responsible for understanding and
-testing what you submit, ideally on a real window, not just the simulator.
+</details>
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the longer guide, and [SECURITY.md](SECURITY.md) to report a vulnerability
-privately.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the longer guide. Mickey can control a real mouse and keyboard, so please read its
+safety notes before touching the safety gate or input code. To report a vulnerability privately, see [SECURITY.md](SECURITY.md).
 
----
+## Reference
+
+<details>
+<summary><b>Install in detail</b> (Windows extras, OCR, Linux and Wayland notes)</summary>
+
+```bash
+git clone https://github.com/Shankaraa/mickey && cd mickey
+pip install -e .                 # core: numpy, Pillow, scipy
+pip install -e ".[windows]"      # + uiautomation (Windows accessibility)
+pip install -e ".[ocr]"          # + rapidocr-onnxruntime (recommended for legacy apps)
+```
+
+**Linux:** accessibility goes through the system Python's `gi` (`python3-gi`, `gir1.2-atspi-2.0`), so Mickey works from
+a venv or conda too. On Wayland, Mickey acts through accessibility actions. For apps that need real clicks, enable
+uinput (`MICKEY_UINPUT=1`, user in the `input` group) or run under XWayland (`MICKEY_XWAYLAND=1`).
+`mickey doctor` explains what's missing, and `mickey doctor --setup-hotkey` adds a GNOME shortcut for the hotkey.
+
+Building a wheel or a Windows bundle: see `packaging/README.md`. The release pipeline and launch checklist are in
+`docs/LAUNCH_CHECKLIST.md`.
+
+</details>
+
+<details>
+<summary><b>Every command, and the configuration</b></summary>
+
+```bash
+mickey                         # start in the background, then press Ctrl+Shift+Space
+mickey use vllm --model <name> # switch model server (also: ollama, llamacpp, lmstudio, deepseek, openai, openrouter)
+mickey models                  # list the models your server offers
+mickey setup                   # first run: pick a model, see what leaves your computer, try a dry run
+mickey dry-run "click Save"    # plan on your real screen and show the first action; clicks nothing
+mickey do "click Save"         # run one task in the foreground window
+mickey languages               # the languages you can speak in (ui.language)
+mickey voice-check             # a short microphone check to paste into an issue (needs the voice extras)
+mickey update                  # is there a newer release? links only, never installs (ui.check_updates=true to check at start)
+mickey listen                  # (experimental) say it out loud; needs: pip install -e ".[voice]"
+mickey guide "where is Export" # only point, never click
+mickey record invoice-export   # demonstrate a task; Ctrl+Shift+Space again to finish
+mickey replay invoice-export
+mickey train                   # retrain memory and the world model from confirmed runs
+mickey demo                    # a 1-minute tour on the simulated desktop (no model needed; --slow for recordings)
+mickey bench                   # grounding and next-action benchmarks on the simulated desktop
+mickey mcp                     # expose observe/find/act tools to any MCP client (Claude Desktop, IDEs…)
+mickey doctor                  # check the platform: accessibility, input, hotkey, OCR, model
+mickey toggle | stop | status  # control a running instance (bind `mickey toggle` to a key on Wayland)
+mickey release                 # release any stuck keys or buttons
+mickey memory                  # what has been learned, per app
+mickey forget <app>            # delete one app's memory (asks first)
+mickey map | cards             # learned screens and skills; button cards (export/import as local files)
+```
+
+### Configuration
+
+The config lives in `~/.config/mickey/config.json` (`%APPDATA%\mickey\config.json` on Windows). Change it with
+`mickey config key=value`. Useful keys:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `ui.hotkey` | `ctrl+shift+space` | Summon key |
+| `ui.theme` / `ui.reduce_motion` | `auto` / `false` | Look and motion |
+| `safety.auto_run_safe_plans` | `false` | Skip the plan confirmation and pre-approve low-risk steps |
+| `safety.auto_approve_programs` | `false` | Skip the separate consent card for long drawing programs |
+| `safety.lock_mouse` | `true` | Block physical mouse input during long drawings (any key unlocks and stops) |
+| `safety.max_steps_per_task` | `0` | Step limit for one task. `0` means no cap (the kill switch, the stuck-loop guard and the safety gate still apply) |
+| `safety.send_screenshots_to_cloud` | `false` | Allow the vision tier to upload screenshots |
+| `safety.blocked_apps` / `safety.guide_only_apps` | password managers / none | Apps Mickey must never touch, or must only point at |
+| `perception.ocr` | `auto` | `rapidocr`, `tesseract`, or `off` |
+| `llm.tool_calling` | `auto` | Use the model's native function calling for actions (`auto` falls back to JSON replies if the server can't; `on`, `off`) |
+| `llm.vision_model` | empty | A vision-capable model, used only if screenshots are allowed |
+| `world.enabled` | `true` | Train and evaluate the world model |
+| `decide.enabled` / `decide.backends` | `true` / `head,logits` | Quick typed decisions, and which backends to use |
+| `decide.base_url` / `decide.model` | empty | An OpenAI-compatible server with logprobs |
+| `decide.threshold` | `0.85` | Calibrated confidence needed to act |
+
+Environment variables: `MICKEY_PLATFORM` (`windows`, `linux`, `fake`), `MICKEY_HOME` (data directory),
+`MICKEY_CONFIG`, `MICKEY_LLM_BASE_URL`, `MICKEY_LLM_MODEL`, `MICKEY_FAST_MODEL`, `MICKEY_VISION_MODEL`,
+`MICKEY_SEND_SCREENSHOTS`, `MICKEY_DECIDE_BASE_URL`, `MICKEY_DECIDE_MODEL`, `MICKEY_DECIDE_BACKENDS`, `MICKEY_LEAN`,
+`MICKEY_UINPUT`, `MICKEY_XWAYLAND`, `MICKEY_ATSPI_PYTHON`, `MICKEY_MCP_ALLOW_DO`, `MICKEY_MCP_ALLOW_CONFIRM`.
+
+</details>
+
+<details>
+<summary><b>Muscle memory</b> (experimental): a mouse that gets faster with practice</summary>
+
+Reach for the TV remote in a dark room and you don't think, your hand just knows where it is. A blind person finds their
+walking stick the same way. A shooter player flicks to a target before the brain has finished deciding. That's **muscle
+memory**, and it's what we're teaching Mickey.
+
+Today Mickey is the careful kind of helper: every step it reads the whole screen, finds the button *by meaning*, then
+clicks. That's right for a new app. For a button that has sat in the same corner a thousand times it's wasteful. So Mickey now
+notices which plain controls it clicks again and again, in the same place and with the same look, and can use them with a
+**glance**: grab one small patch of screen, check it looks exactly as always, click, then check the result.
+
+On Windows Calculator, on one laptop, that took a click from about **2.9 s with 3 full screen reads** to about **0.67 s with
+none**. One laptop and one app, so treat it as a promising first result, not a promise.
+
+It's **experimental and off by default** (`MICKEY_REFLEX=1` turns it on), and built to give up rather than guess: it never
+touches delete, send or pay, text fields, or toggles; it hands back to the careful path at the first doubt; and after it
+clicks it never retries on its own. Try it with `python -m mickey reflex`, and read the full story, numbers and safety
+rules in [docs/MUSCLE_MEMORY.md](docs/MUSCLE_MEMORY.md). Next up: short sequences that fire as one reflex, and *you* testing
+it on the apps you use.
+
+</details>
+
+<details>
+<summary><b>Where to look in the code, and the measurements</b></summary>
+
+New here? Start with `docs/DESIGN.md` (the architecture), then `mickey/agent/loop.py` (the observe → decide → gate →
+act → verify loop). Each folder has one job:
+
+```
+mickey/
+  core/        types, config, logging, the LLM client
+  platform/    base adapter, windows (UIA + SendInput), linux (AT-SPI + X11/uinput/portal), fake desktop
+  perception/  observer, OCR, widget detector, merge, element ids/locators, pixel-to-stroke primitives
+  grounding/   local text-to-element scorer
+  agent/       loop, planner, checked-program interpreter, safety gate, kill switch, verification, audit log
+  memory/      transition store, nearest-neighbour memory, slot transfer, record and replay, button cards, app map
+  world/       JEPA features, predictor, planner
+  decide/      quick typed decisions: options, local decision head, logit reader, calibration and trust
+  ui/          Tk overlay (command bar, pill, ring, cards, toasts, lock box), terminal shell
+  mcp/         MCP stdio server
+  bench/       simulated scenarios and benchmarks
+tests/         unit tests: MICKEY_PLATFORM=fake python -m unittest discover -s tests -t .
+packaging/     build scripts for a wheel or a Windows bundle
+phase0/, phase1/  the earlier measurement study and Windows prototype (kept as history)
+```
+
+**Good first reads:** `mickey/platform/fake.py` (a tiny scripted desktop used by the tests) and `tests/test_program.py`
+(how a drawing program is checked). They show how the pieces fit without needing any real app.
+
+### Measured, on the simulated desktop
+
+- Grounding top-1: 100% at OCR noise 0, 0.15 and 0.3. Local answers (no model): 100% / 79% / 36%, all correct.
+- Next action, leave-one-episode-out: memory 100% (~1 ms per step); world model 83% coverage at 100% precision (~2 ms).
+- End to end with no LLM, after one demonstration: 100% of the benchmark tasks, including different invoice numbers.
+- Quick decisions (`head`, held out by task): ERP 86% accuracy at 100% precision, about 0.2 ms per decision.
+
+The earlier Windows study (1,545 events over 13 real apps) found 64% of interactions resolve from cursor shape and
+accessibility alone, and only 17% for a very old dialog (Character Map). That's the case Mickey is built for.
+
+</details>
 
 <h2 id="deep-dive-how-it-works">Deep dive: how it works</h2>
 
@@ -260,11 +430,11 @@ privately.
 3. **See the plan.** Mickey shows its steps first. Press Enter to go or Esc to cancel. For each target, a ring pulses
    on the element before it's clicked.
 4. **Stay in control.** Move the mouse or click Stop, and Mickey stops. Esc also stops it where Mickey can see the
-   keyboard. During long drawings a small glass box in the corner shows 🔒 **Mouse locked**: your mouse can't disturb
+   keyboard. During long drawings a small glass box in the corner shows **Mouse locked**: your mouse can't disturb
    the drawing, and **pressing any key unlocks it and stops the run**.
 5. **Risky steps ask first.** Delete, send, pay and submit always need an explicit yes. Password managers are blocked.
    Card numbers, Aadhaar numbers and passwords are redacted before anything leaves your machine.
-6. **It learns.** Give a 👍 at the end and the run becomes a memory. Next time, Mickey replays it, adapting the details
+6. **It learns.** Give a thumbs up at the end and the run becomes a memory. Next time, Mickey replays it, adapting the details
    ("INV-1001" becomes "INV-1003"), and shows "from memory" instead of "thinking".
 7. **It decides on its own.** Mickey picks the most likely option and acts. It asks you only when something could be
    irreversible, or when it needs a fact only you know.
@@ -345,160 +515,6 @@ Try the isolated simulation: `python -m mickey program-demo`. It uses two fake w
 tests the plumbing; it does **not** demonstrate photo understanding or realistic watercolor.
 
 </details>
-
----
-
-## Install
-
-Once the first release is published, one line installs it, checks its SHA-256 before anything runs, and needs no admin
-rights (Python 3.10+):
-
-```bash
-curl -fsSL https://github.com/Shankaraa/mickey/releases/latest/download/install.sh | sh        # Linux
-irm https://github.com/Shankaraa/mickey/releases/latest/download/install.ps1 | iex            # Windows PowerShell
-```
-
-Then run `mickey setup`: it asks which model to use, says plainly what leaves your computer, and offers a dry run. Until
-the first release exists, install from source:
-
-```bash
-git clone https://github.com/Shankaraa/mickey && cd mickey
-pip install -e .                 # core: numpy, Pillow, scipy
-pip install -e ".[windows]"      # + uiautomation (Windows accessibility)
-pip install -e ".[ocr]"          # + rapidocr-onnxruntime (recommended for legacy apps)
-```
-
-**Linux:** accessibility goes through the system Python's `gi` (`python3-gi`, `gir1.2-atspi-2.0`), so Mickey works from
-a venv or conda too. On Wayland, Mickey acts through accessibility actions. For apps that need real clicks, enable
-uinput (`MICKEY_UINPUT=1`, user in the `input` group) or run under XWayland (`MICKEY_XWAYLAND=1`).
-`mickey doctor` explains what's missing, and `mickey doctor --setup-hotkey` adds a GNOME shortcut for the hotkey.
-
-**Model:** Mickey talks to any OpenAI-compatible server. Pick one with a single command (see
-[Pick a model](#pick-a-model-cloud-or-your-own-machine)).
-
-## Use
-
-```bash
-mickey                         # start in the background, then press Ctrl+Shift+Space
-mickey use vllm --model <name> # switch model server (also: ollama, llamacpp, lmstudio, deepseek, openai, openrouter)
-mickey models                  # list the models your server offers
-mickey setup                   # first run: pick a model, see what leaves your computer, try a dry run
-mickey dry-run "click Save"    # plan on your real screen and show the first action; clicks nothing
-mickey do "click Save"         # run one task in the foreground window
-mickey languages               # the languages you can speak in (ui.language)
-mickey voice-check             # a short microphone check to paste into an issue (needs the voice extras)
-mickey update                  # is there a newer release? links only, never installs (ui.check_updates=true to check at start)
-mickey listen                  # (experimental) say it out loud; needs: pip install -e ".[voice]"
-mickey guide "where is Export" # only point, never click
-mickey record invoice-export   # demonstrate a task; Ctrl+Shift+Space again to finish
-mickey replay invoice-export
-mickey train                   # retrain memory and the world model from confirmed runs
-mickey demo                    # a 1-minute tour on the simulated desktop (no model needed; --slow for recordings)
-mickey bench                   # grounding and next-action benchmarks on the simulated desktop
-mickey mcp                     # expose observe/find/act tools to any MCP client (Claude Desktop, IDEs…)
-mickey doctor                  # check the platform: accessibility, input, hotkey, OCR, model
-mickey toggle | stop | status  # control a running instance (bind `mickey toggle` to a key on Wayland)
-mickey release                 # release any stuck keys or buttons
-mickey memory                  # what has been learned, per app
-mickey forget <app>            # delete one app's memory (asks first)
-mickey map | cards             # learned screens and skills; button cards (export/import as local files)
-```
-
-Building a wheel or a Windows bundle: see `packaging/README.md`.
-
-### Configuration
-
-The config lives in `~/.config/mickey/config.json` (`%APPDATA%\mickey\config.json` on Windows). Change it with
-`mickey config key=value`. Useful keys:
-
-| Key | Default | Meaning |
-|---|---|---|
-| `ui.hotkey` | `ctrl+shift+space` | Summon key |
-| `ui.theme` / `ui.reduce_motion` | `auto` / `false` | Look and motion |
-| `safety.auto_run_safe_plans` | `false` | Skip the plan confirmation and pre-approve low-risk steps |
-| `safety.auto_approve_programs` | `false` | Skip the separate consent card for long drawing programs |
-| `safety.lock_mouse` | `true` | Block physical mouse input during long drawings (any key unlocks and stops) |
-| `safety.max_steps_per_task` | `0` | Step limit for one task. `0` means no cap (the kill switch, the stuck-loop guard and the safety gate still apply) |
-| `safety.send_screenshots_to_cloud` | `false` | Allow the vision tier to upload screenshots |
-| `safety.blocked_apps` / `safety.guide_only_apps` | password managers / none | Apps Mickey must never touch, or must only point at |
-| `perception.ocr` | `auto` | `rapidocr`, `tesseract`, or `off` |
-| `llm.tool_calling` | `auto` | Use the model's native function calling for actions (`auto` falls back to JSON replies if the server can't; `on`, `off`) |
-| `llm.vision_model` | empty | A vision-capable model, used only if screenshots are allowed |
-| `world.enabled` | `true` | Train and evaluate the world model |
-| `decide.enabled` / `decide.backends` | `true` / `head,logits` | Quick typed decisions, and which backends to use |
-| `decide.base_url` / `decide.model` | empty | An OpenAI-compatible server with logprobs |
-| `decide.threshold` | `0.85` | Calibrated confidence needed to act |
-
-Environment variables: `MICKEY_PLATFORM` (`windows`, `linux`, `fake`), `MICKEY_HOME` (data directory),
-`MICKEY_CONFIG`, `MICKEY_LLM_BASE_URL`, `MICKEY_LLM_MODEL`, `MICKEY_FAST_MODEL`, `MICKEY_VISION_MODEL`,
-`MICKEY_SEND_SCREENSHOTS`, `MICKEY_DECIDE_BASE_URL`, `MICKEY_DECIDE_MODEL`, `MICKEY_DECIDE_BACKENDS`, `MICKEY_LEAN`,
-`MICKEY_UINPUT`, `MICKEY_XWAYLAND`, `MICKEY_ATSPI_PYTHON`, `MICKEY_MCP_ALLOW_DO`, `MICKEY_MCP_ALLOW_CONFIRM`.
-
-## Where to look in the code
-
-New here? Start with `docs/DESIGN.md` (the architecture), then `mickey/agent/loop.py` (the observe → decide → gate →
-act → verify loop). Each folder has one job:
-
-```
-mickey/
-  core/        types, config, logging, the LLM client
-  platform/    base adapter, windows (UIA + SendInput), linux (AT-SPI + X11/uinput/portal), fake desktop
-  perception/  observer, OCR, widget detector, merge, element ids/locators, pixel-to-stroke primitives
-  grounding/   local text-to-element scorer
-  agent/       loop, planner, checked-program interpreter, safety gate, kill switch, verification, audit log
-  memory/      transition store, nearest-neighbour memory, slot transfer, record and replay, button cards, app map
-  world/       JEPA features, predictor, planner
-  decide/      quick typed decisions: options, local decision head, logit reader, calibration and trust
-  ui/          Tk overlay (command bar, pill, ring, cards, toasts, lock box), terminal shell
-  mcp/         MCP stdio server
-  bench/       simulated scenarios and benchmarks
-tests/         unit tests: MICKEY_PLATFORM=fake python -m unittest discover -s tests -t .
-packaging/     build scripts for a wheel or a Windows bundle
-phase0/, phase1/  the earlier measurement study and Windows prototype (kept as history)
-```
-
-**Good first reads:** `mickey/platform/fake.py` (a tiny scripted desktop used by the tests) and `tests/test_program.py`
-(how a drawing program is checked). They show how the pieces fit without needing any real app.
-
-## Measured, on the simulated desktop
-
-- Grounding top-1: 100% at OCR noise 0, 0.15 and 0.3. Local answers (no model): 100% / 79% / 36%, all correct.
-- Next action, leave-one-episode-out: memory 100% (~1 ms per step); world model 83% coverage at 100% precision (~2 ms).
-- End to end with no LLM, after one demonstration: 100% of the benchmark tasks, including different invoice numbers.
-- Quick decisions (`head`, held out by task): ERP 86% accuracy at 100% precision, about 0.2 ms per decision.
-
-The earlier Windows study (1,545 events over 13 real apps) found 64% of interactions resolve from cursor shape and
-accessibility alone, and only 17% for a very old dialog (Character Map). That's the case Mickey is built for.
-
-## How Mickey is different, and where it isn't
-
-Computer-using agents are a busy field: big labs and other open-source projects are building them too, and that's
-a good sign. Mickey is not the first, and doesn't claim to be. What it aims to be is a **friendly, local-first,
-voice-first** one that you can read and help build: it runs on a normal laptop, with a model on your machine if you
-like; it asks before it acts, with a kill switch and a lock box; and it's written in plain Python. If an app has an API,
-use that: it's better. Mickey is for the apps that don't. Read the longer story in [docs/STORY.md](docs/STORY.md).
-
-## Honest limits
-
-- It has run on a handful of real apps, not hundreds. The simulated numbers say the logic works, not that every real
-  app cooperates. **App reports from real use are the best contribution you can make.**
-- Chromium and Electron apps expose accessibility lazily on Linux; Mickey falls back to OCR there.
-- On Wayland, screenshots need the portal permission prompt once, and real input needs uinput.
-- Apps running as administrator can't be controlled unless Mickey also runs as administrator (Windows).
-- The mouse lock works on Windows. On Linux it is experimental and X11-only (it uses `xinput`, and has only been tested
-  against a simulated `xinput`). If it ever leaves your mouse off, run `mickey release`, or `xinput enable <id>`.
-- Painting is rough: it traces outlines and hatches colour washes. It does not yet produce a recognisable watercolor.
-- The world model needs roughly 40+ transitions per app before it can be trusted.
-- The `logits` backend is tested against a simulated server only. Real latency and accuracy depend on your model.
-- Quick decisions only choose clicks. Typing, keys, drags and "done" stay with memory, the world model and the LLM.
-
-## Safety, in one paragraph
-
-Mickey controls a real mouse and keyboard, so safety comes first. Every action from every source (memory, models,
-programs) passes one gate that allows, asks or blocks. Delete, send, pay, submit and overwrite always ask. Secrets are
-redacted before anything leaves your machine. Screenshots stay local unless you turn on the vision tier. Moving the mouse
-or pressing Esc stops a normal task, and any key stops a locked drawing. Details and how to report a problem privately
-are in [SECURITY.md](SECURITY.md).
 
 ## License
 

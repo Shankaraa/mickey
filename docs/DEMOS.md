@@ -16,7 +16,8 @@ The README's animated demo and screenshots are generated from the real program, 
 
 ```bash
 python assets/build/make_demo.py   # assets/demo.gif and demo.png, from the real `mickey demo` output
-python assets/build/make_lockbox.py    # assets/lockbox.png, drawn by the real lock-box code
+python assets/build/make_gallery.py    # assets/brand/ui-*.png: real screenshots of the real overlay (Windows, needs a display)
+python assets/build/make_faces.py      # assets/brand/faces-*.png: the pick's faces, drawn by the app's own code
 ```
 
 `--slow` pauses between parts so each point has time to land. Run each clip from a clean terminal with a large font.
