@@ -33,6 +33,19 @@ def still(name: str) -> Image.Image:
     return sq
 
 
+def edged(src: Image.Image, px: int) -> Image.Image:
+    """src at px, with a crisp 1 px white line round the pick drawn at that size, so the black glass shows on a dark
+    taskbar (a line drawn at full size shrinks to nothing at 16 px)."""
+    from PIL import ImageChops, ImageFilter
+    im = src.resize((px, px), Image.LANCZOS)
+    shape = im.getchannel("A").point(lambda a: 255 if a > 170 else 0)       # the glass, not its soft shadow
+    edge = ImageChops.subtract(shape, shape.filter(ImageFilter.MinFilter(3)))
+    line = Image.new("RGBA", im.size, (255, 255, 255, 0))
+    line.putalpha(edge.point(lambda p: int(p * (0.55 if px <= 32 else 0.45))))
+    im.alpha_composite(line)
+    return im
+
+
 def main() -> None:
     for icon, state in STATE.items():
         src = still(state)
@@ -40,9 +53,12 @@ def main() -> None:
             src.resize((px, px), Image.LANCZOS).save(ICONS / f"{icon}_{px}.png", optimize=True)
     for state in GLASS:
         still(state).resize((128, 128), Image.LANCZOS).save(ICONS / "glass" / f"{state}_128.png", optimize=True)
-    app = still("awake")
-    app.resize((256, 256), Image.LANCZOS).save(ICONS / "mickey_256.png", optimize=True)
-    app.save(ICONS / "mickey.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    # the app's face is our M (the pick at rest), not the microphone: the taskbar, the tray, the exe and the installer
+    app = still("off")
+    sizes = (16, 20, 24, 32, 40, 48, 64, 128, 256)
+    frames = [edged(app, s) for s in sizes]
+    frames[-1].save(ICONS / "mickey_256.png", optimize=True)
+    frames[-1].save(ICONS / "mickey.ico", sizes=[(s, s) for s in sizes], append_images=frames[:-1])
     intro()
     print("app icons written to", ICONS)
 
