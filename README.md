@@ -26,7 +26,7 @@
 <br>
 
 <p align="center">
-  <img src="assets/brand/wake.png" alt="The Mickey pick, a piece of black glass, waking up: light blooms from the middle of the lens, then a thin edge light runs from the tip round the pick." width="230">
+  <img src="assets/brand/wake.png" alt="The Mickey pick, a piece of black glass, waking up: the white M melts like liquid into a microphone, then light blooms from the middle of the lens and a thin edge light runs from the tip round the pick." width="230">
 </p>
 
 <br>
@@ -65,7 +65,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/states-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="assets/brand/states-light.png">
-    <img src="assets/brand/states-light.png" alt="The glow tells you what it is doing. The Mickey pick in ten states: off (a white M on a dark lens), awake (a dark M on a white lens), listening (four bars), thinking (a turning ring), asking you (orange), done (a green tick), went wrong (a red cross), stopped (a square), mouse locked (an orange padlock) and fast mode (a white bolt on a blue lens)." width="100%">
+    <img src="assets/brand/states-light.png" alt="The glow tells you what it is doing. The Mickey pick in ten states: off (a white M on a dark lens), awake (a dark microphone on a white lens), listening (four bars), thinking (a turning ring), asking you (orange), done (a green tick), went wrong (a red cross), stopped (a square), mouse locked (an orange padlock) and fast mode (a white bolt on a blue lens)." width="100%">
   </picture>
 </p>
 

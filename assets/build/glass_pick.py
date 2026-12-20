@@ -66,16 +66,58 @@ def _disc_mask(k: float = 1.0) -> Image.Image:
     return m.resize((N, N), Image.LANCZOS)
 
 
-def _symbol(face: str) -> Image.Image:
+@functools.lru_cache(maxsize=1)
+def _letter() -> Image.Image:
+    """The M, white = ink, centred on the lens."""
+    cx, cy, r = DISC
+    mw = int(2 * r * M_RATIO)
+    src = _m_mask()
+    mm = src.resize((mw, max(1, int(mw * src.height / src.width))), Image.LANCZOS)
+    m = Image.new("L", (N, N), 0)
+    m.paste(mm, (int(cx - mm.width / 2), int(cy + 0.035 * r - mm.height / 2)))
+    return m
+
+
+@functools.lru_cache(maxsize=1)
+def _mic() -> Image.Image:
+    """A microphone, white = ink, centred on the lens: the awake face (Mickey is listening for you)."""
+    cx, cy, r = DISC
+    k = 4
+    m = Image.new("L", (N * k, N * k), 0)
+    d = ImageDraw.Draw(m)
+    s_ = lambda v: v * k
+    r = r * 1.2                      # sized to sit in the lens like the M does
+    d.rounded_rectangle((s_(cx - 0.21 * r), s_(cy - 0.62 * r), s_(cx + 0.21 * r), s_(cy + 0.10 * r)), s_(0.21 * r), fill=255)
+    d.arc((s_(cx - 0.40 * r), s_(cy - 0.42 * r), s_(cx + 0.40 * r), s_(cy + 0.32 * r)), 8, 172, fill=255, width=int(s_(0.12 * r)))
+    d.rectangle((s_(cx - 0.06 * r), s_(cy + 0.30 * r), s_(cx + 0.06 * r), s_(cy + 0.56 * r)), fill=255)
+    d.rounded_rectangle((s_(cx - 0.27 * r), s_(cy + 0.52 * r), s_(cx + 0.27 * r), s_(cy + 0.65 * r)), s_(0.06 * r), fill=255)
+    return m.resize((N, N), Image.LANCZOS)
+
+
+def _liquid(a: Image.Image, b: Image.Image, t: float) -> Image.Image:
+    """A liquid morph from mask a to mask b: both are blurred (more in the middle of the move), blended, and cut back to a sharp
+    edge, so the strokes melt into one another instead of cross-fading."""
+    if t <= 0:
+        return a
+    if t >= 1:
+        return b
+    import math
+    e = t * t * (3 - 2 * t)
+    sigma = 2 + 15 * math.sin(math.pi * t)
+    A = np.asarray(a.filter(ImageFilter.GaussianBlur(sigma)), dtype=float) / 255
+    B = np.asarray(b.filter(ImageFilter.GaussianBlur(sigma)), dtype=float) / 255
+    m = A * (1 - e) + B * e
+    thr = 0.5 * m.max()
+    return _L(np.clip((m - thr) / 0.06 + 0.5, 0, 1) * 255)
+
+
+def _symbol(face: str, liquid: float | None = None) -> Image.Image:
     """The symbol for a face as an L mask (white = ink), drawn by the same code as the on-screen pointer."""
     cx, cy, r = DISC
-    if face in LETTER:
-        mw = int(2 * r * M_RATIO)
-        src = _m_mask()
-        mm = src.resize((mw, max(1, int(mw * src.height / src.width))), Image.LANCZOS)
-        m = Image.new("L", (N, N), 0)
-        m.paste(mm, (int(cx - mm.width / 2), int(cy + 0.035 * r - mm.height / 2)))
-        return m
+    if face == "off":
+        return _letter()
+    if face in ("idle", "acting"):
+        return _mic() if liquid is None else _liquid(_letter(), _mic(), liquid)
     k = 4
     lay = Image.new("RGBA", (N * k, N * k), (0, 0, 0, 0))
     if face == "heart":
@@ -93,7 +135,7 @@ def _symbol(face: str) -> Image.Image:
 
 
 def render(face: str = "idle", power: float = 1.0, lens: float | None = None, edge: float | None = None, bloom: float = 1.0,
-           sweep: float | None = None, shadow: bool = True) -> Image.Image:
+           sweep: float | None = None, shadow: bool = True, liquid: float | None = None) -> Image.Image:
     """The pick showing `face`, 512 px square, transparent. `power` 0 is switched off, 1 fully lit. `lens` and `edge` set those two
     separately, `bloom` (0..1) is how far the light has spread from the middle of the lens and `sweep` (0..1) how far the edge
     light has run from the tip down the pick (None = all of it). The wake-up animation is these four moving together."""
@@ -154,7 +196,7 @@ def render(face: str = "idle", power: float = 1.0, lens: float | None = None, ed
     ImageDraw.Draw(spec).ellipse([cx - r * 0.7, cy - r * 0.92, cx + r * 0.5, cy - r * 0.25], fill=int(40 + 30 * (1 - lp)))
     out.paste(Image.new("RGBA", (N, N), (255, 255, 255, 255)), (0, 0), ImageChops.multiply(spec.filter(ImageFilter.GaussianBlur(6)), _disc_mask(0.97)))
     # the symbol: white on tinted glass; dark on the white lens; the M goes from white to dark as the lens turns white
-    sym = _symbol(face)
+    sym = _symbol(face, liquid)
     if face in LETTER:
         t = float(np.clip((lp - 0.4) / 0.3, 0, 1))
         out = Image.alpha_composite(out, _flat((246, 246, 250), sym.point(lambda p: int(p * 0.92 * (1 - t)))))
@@ -166,16 +208,22 @@ def render(face: str = "idle", power: float = 1.0, lens: float | None = None, ed
     return out
 
 
-def wake_frames(n: int = 44) -> list[dict]:
-    """Keyword arguments for render(), one per frame of the wake-up: bloom from the middle, then an edge light from the tip."""
+def wake_frames(n: int = 66) -> list[dict]:
+    """Keyword arguments for render("idle"), one per frame of the wake-up. First the white M melts like liquid into a microphone on
+    the dark lens; then the light blooms from the middle of the lens and an edge light runs from the tip round the pick."""
     def ease(t):
         return t * t * (3 - 2 * t)
+    split = 0.42
     out = []
     for i in range(n):
         t = i / (n - 1)
-        sw = ease(min(1, max(0, (t - 0.25) / 0.55)))
-        out.append(dict(lens=ease(min(1, t / 0.45)), edge=1.0 if t > 0.25 else 0.0, bloom=1 - (1 - min(1, t / 0.45)) ** 3,
-                        sweep=sw if sw < 0.999 else None))
+        if t < split:
+            out.append(dict(lens=0.0, edge=0.0, liquid=ease(t / split)))
+            continue
+        u = (t - split) / (1 - split)
+        sw = ease(min(1, max(0, (u - 0.25) / 0.55)))
+        out.append(dict(lens=ease(min(1, u / 0.45)), edge=1.0 if u > 0.25 else 0.0, bloom=1 - (1 - min(1, u / 0.45)) ** 3,
+                        sweep=sw if sw < 0.999 else None, liquid=None))
     return out
 
 
