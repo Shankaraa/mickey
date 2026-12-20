@@ -48,7 +48,7 @@ class SiteTest(unittest.TestCase):
             if v.startswith(("http://", "https://", "mailto:", "#")):
                 continue
             for part in v.split(","):
-                path = part.strip().split(" ")[0]
+                path = part.strip().split(" ")[0].split("?")[0]
                 if path:
                     self.assertTrue((SITE / path).is_file() or (SITE / path / "index.html").is_file(), f"<{tag} {k}={v!r}> is missing")
 
@@ -111,7 +111,7 @@ class SiteTest(unittest.TestCase):
             for tag, k, v in p.refs:
                 if v.startswith(("http://", "https://", "mailto:", "#")):
                     continue
-                self.assertTrue((f.parent / v.split("#")[0]).resolve().exists(), f"{f.parent.name}: {v}")
+                self.assertTrue((f.parent / v.split("#")[0].split("?")[0]).resolve().exists(), f"{f.parent.name}: {v}")
             low = re.sub(r"<[^>]+>", " ", html).lower()
             for hype in ("fastest", "best-in-class", "#1", "beats", "trusted by"):
                 self.assertNotIn(hype, low, f"{f.parent.name}: {hype}")

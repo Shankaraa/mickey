@@ -13,7 +13,7 @@ BASE = "https://shankaraa.github.io/mickey/"
 GH = "https://github.com/Shankaraa/mickey"
 ASOF = "17 Dec 2026"
 
-STAR = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5 6.1 20.8l1.3-6.7L2.5 9.5l6.6-.8z" fill="currentColor"/></svg>'
+STAR = '<svg class="ico" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5 6.1 20.8l1.3-6.7L2.5 9.5l6.6-.8z" fill="currentColor"/></svg>'
 E = html.escape
 
 
@@ -241,7 +241,7 @@ def page(p):
   <meta property="og:url" content="{url}">
   <meta property="og:image" content="{BASE}assets/social-preview.png">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="{base}style.css">
+  <link rel="stylesheet" href="{base}style.css?v=20261220b">
   <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
 </head>
 <body>
@@ -274,7 +274,7 @@ def page(p):
   </div>
 </main>
 {foot(base)}
-<script src="{base}app.js"></script>
+<script src="{base}app.js?v=20261220b"></script>
 </body>
 </html>
 '''
