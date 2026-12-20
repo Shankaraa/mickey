@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Meet Mickey. Say it. Mickey does it.</title>
+  <meta name="description" content="Mickey is an open-source voice and screen agent for any app. Any model. You stay in charge. For Windows and Linux.">
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="apple-touch-icon" href="assets/icon-256.png">
+  <meta property="og:title" content="Meet Mickey">
+  <meta property="og:description" content="Say it. Mickey does it. The open-source voice and screen agent for any app.">
+  <meta property="og:image" content="assets/social-preview.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="#top" aria-label="Mickey">
+      <img class="mark" src="assets/icon-256.png" alt="" width="36" height="36">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/mickey-word-cream.png">
+        <img class="word" src="assets/mickey-word-ink.png" alt="Mickey" height="34">
+      </picture>
+    </a>
+    <nav aria-label="Main">
+      <a href="#download">Download</a>
+      <a href="#how">How it works</a>
+      <a href="#models">Models</a>
+      <a href="#safety">Safety</a>
+      <a class="pill" href="https://github.com/Shankaraa/mickey">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero wrap" id="top">
+    <p class="eyebrow">Open source &nbsp;·&nbsp; Windows and Linux &nbsp;·&nbsp; Apache-2.0</p>
+    <h1>
+      <span class="meet">Meet</span>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/mickey-word-cream.png">
+        <img class="h1-word" src="assets/mickey-word-ink.png" alt="Mickey">
+      </picture>
+    </h1>
+    <p class="sub">Say it. Mickey does it.</p>
+    <p class="lead">The open-source voice and screen agent for any app. Any model. You stay in charge.</p>
+    <div class="cta">
+      <a class="btn primary" id="cta-main" href="#download">Download</a>
+      <a class="btn ghost" id="cta-ghost" href="https://github.com/Shankaraa/mickey">See the code</a>
+    </div>
+    <p class="fine" id="cta-note">Early alpha. It will meet apps it can't handle yet.</p>
+  </section>
+
+  <section class="stage wrap" aria-label="How a request flows">
+    <figure class="frame">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/flow-dark.webp">
+        <img src="assets/flow-light.webp" alt="An illustration: an invoice list slides in, a brown guitar-pick pointer flies to a row with a label reading Export INV-1003 as PDF, and a note says Exported INV-1003.pdf." width="780" height="570">
+      </picture>
+      <figcaption>An illustration of how a request flows, drawn from code. It is not a screen recording.</figcaption>
+    </figure>
+  </section>
+
+  <section class="wrap block" id="download">
+    <h2>Download</h2>
+    <p class="intro">Every file comes with a checksum, and the build is signed with provenance you can verify. Mickey never installs an update by itself.</p>
+    <div class="cards" id="downloads">
+      <article class="card" data-os="windows">
+        <h3>Windows</h3>
+        <p class="meta" data-meta>Windows 10 or 11, 64-bit</p>
+        <a class="btn primary" data-link href="https://github.com/Shankaraa/mickey/releases">Releases page</a>
+        <p class="small" data-note>The installer is for your user only: no administrator rights.</p>
+      </article>
+      <article class="card" data-os="linux">
+        <h3>Linux</h3>
+        <p class="meta" data-meta>x86-64. Works best on X11; Wayland is limited.</p>
+        <a class="btn primary" data-link href="https://github.com/Shankaraa/mickey/releases">Releases page</a>
+        <p class="small" data-note>An AppImage. Run it, no install.</p>
+      </article>
+      <article class="card off">
+        <h3>macOS</h3>
+        <p class="meta">Not yet</p>
+        <span class="btn disabled" aria-disabled="true">Not available</span>
+        <p class="small">The code is in review, but nobody on the team has run it on a real Mac. A download is listed only after someone has, and has written down what they saw.</p>
+      </article>
+    </div>
+    <p class="release" id="release-line">Looking for the latest release…</p>
+    <details class="verify">
+      <summary>How to check a download</summary>
+      <p>Each release has a <code>SHA256SUMS</code> file. On Windows run <code>Get-FileHash &lt;file&gt;</code> in PowerShell; on Linux run <code>sha256sum &lt;file&gt;</code>. The result must match the line for that file. Builds are also attested:
+        <code>gh attestation verify &lt;file&gt; --repo Shankaraa/mickey</code>. The Windows installer is unsigned unless the release notes say otherwise, so Windows may warn about an unknown publisher.</p>
+    </details>
+    <p class="small">Prefer Python? <code>pip install -e .</code> from <a href="https://github.com/Shankaraa/mickey#get-started">the repository</a>, then <code>mickey setup</code>.</p>
+  </section>
+
+  <section class="wrap block" id="how">
+    <h2 class="sr-only">How it works</h2>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-dark.png">
+      <img class="wide" src="assets/how-it-works-light.png" alt="Five steps: hear you, see the screen, decide, the safety gate, click and type. You stay in charge." width="1600" height="900">
+    </picture>
+  </section>
+
+  <section class="wrap block" id="models">
+    <h2>Models</h2>
+    <p class="intro">Mickey talks to any OpenAI-compatible server, hosted or on your own machine. Pick one with <code>mickey use</code>.</p>
+    <div class="table" role="table" aria-label="Models and servers">
+      <div class="row head" role="row"><span role="columnheader">Model or server</span><span role="columnheader">How</span><span role="columnheader">Where it runs</span><span role="columnheader">Tested?</span></div>
+      <div class="row" role="row"><span>DeepSeek</span><span><code>mickey use deepseek</code></span><span>Their cloud. Bring your own key.</span><span class="nt">Not tested by a report yet</span></div>
+      <div class="row" role="row"><span>OpenAI</span><span><code>mickey use openai</code></span><span>Their cloud. Bring your own key.</span><span class="nt">Not tested by a report yet</span></div>
+      <div class="row" role="row"><span>OpenRouter</span><span><code>mickey use openrouter</code></span><span>Their cloud. One key, many models.</span><span class="nt">Not tested by a report yet</span></div>
+      <div class="row" role="row"><span>Ollama</span><span><code>mickey use ollama</code></span><span>Your computer. Nothing leaves it.</span><span class="nt">Not tested by a report yet</span></div>
+      <div class="row" role="row"><span>vLLM</span><span><code>mickey use vllm</code></span><span>Your computer or server.</span><span class="nt">Not tested by a report yet</span></div>
+      <div class="row" role="row"><span>llama.cpp</span><span><code>mickey use llamacpp</code></span><span>Your computer, CPU is enough.</span><span class="nt">Not tested by a report yet</span></div>
+      <div class="row" role="row"><span>LM Studio</span><span><code>mickey use lmstudio</code></span><span>Your computer.</span><span class="nt">Not tested by a report yet</span></div>
+    </div>
+    <p class="small"><strong>Honest status:</strong> these are supported by the code, because they speak the same protocol. "Tested" means someone has sent a report of a real run, with the model name and what happened. Nobody has yet, so every row says so. <a href="https://github.com/Shankaraa/mickey/blob/main/docs/LOCAL_MODELS.md">Send a report</a> and the row changes.</p>
+  </section>
+
+  <section class="wrap block" id="safety">
+    <h2>Safety</h2>
+    <div class="grid2">
+      <div><h3>It asks before anything risky</h3><p>One gate allows, asks or blocks every action. Delete, send, pay and submit always ask first, and nothing acts without passing it.</p></div>
+      <div><h3>You can always stop it</h3><p>Move the mouse or press Esc and everything stops. Long drawings lock your mouse behind a visible box, and any key unlocks it.</p></div>
+      <div><h3>What stays on your computer</h3><p>Voice is turned into text on your computer. With a local model nothing leaves it. With a hosted model, your request and the names of controls go to that provider; screenshots only if you turn that on.</p></div>
+      <div><h3>It learns locally</h3><p>What Mickey learns about your apps stays in its folder on your machine, and <code>mickey forget &lt;app&gt;</code> deletes it. Checking for updates is off unless you switch it on.</p></div>
+    </div>
+    <p class="small">The full detail is in <a href="https://github.com/Shankaraa/mickey/blob/main/SECURITY.md">SECURITY.md</a> and the <a href="https://github.com/Shankaraa/mickey#honest-limits">honest limits</a>.</p>
+  </section>
+
+  <section class="wrap block last" id="code">
+    <h2>Open, and still early</h2>
+    <p class="intro">Mickey is Apache-2.0 and built in the open. It has run on real Windows and Linux desktops and on a simulated one for its tests. It is an alpha, and the README says what does not work yet.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/Shankaraa/mickey">See the code</a>
+      <a class="btn ghost" href="https://github.com/Shankaraa/mickey/blob/main/ROADMAP.md">Read the roadmap</a>
+      <a class="btn ghost" href="https://github.com/Shankaraa/mickey/issues/new/choose">Report a problem</a>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>Mickey, Apache-2.0. This page sets no cookies, has no tracking, and loads nothing from other sites. The download buttons ask GitHub for the latest release from your own browser.</p>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -280,11 +280,13 @@ def lockup(dark_bg: bool) -> Image.Image:
 
 # ------------------------------------------------------------------------------------------ the animation
 DUR = 6.8
+SHOW_WORDS = True            # the site shows the headline as real text, so its animation leaves the left column out
 
 
 def scene(t: float) -> Image.Image:
     img = bg().copy()
-    img.alpha_composite(alpha(words(brush_progress=ease_io((t - 0.25) / 1.25)), ease(t / 0.7)))
+    if SHOW_WORDS:
+        img.alpha_composite(alpha(words(brush_progress=ease_io((t - 0.25) / 1.25)), ease(t / 0.7)))
     slide = (1 - ease((t - 0.5) / 1.0)) * 260
     img.alpha_composite(alpha(panel_layer(t >= 4.95), ease((t - 0.5) / 0.6)), (int(slide), 0))
     if t < 1.7:
@@ -339,9 +341,44 @@ def build():
             small = [f.resize((640, 320), Image.LANCZOS).quantize(colors=120, method=Image.MEDIANCUT, dither=Image.NONE) for f in frames]
             p = OUT / "hook-light.gif"
             small[0].save(p, save_all=True, append_images=small[1:], duration=durs, loop=0, optimize=True, disposal=1); out.append(p)
+    out += site_assets()
+    return out
+
+
+def site_assets():
+    """The few images the website (site/) needs: the lettering as a transparent PNG, the lit pick, and copies of the pictures."""
+    import shutil
+    dst = ROOT / "site" / "assets"
+    dst.mkdir(parents=True, exist_ok=True)
+    out = []
+    for name, col in (("mickey-word-ink.png", (30, 22, 17)), ("mickey-word-cream.png", (246, 240, 233))):
+        p = dst / name; wm.word(420, col).save(p); out.append(p)
+    p = dst / "pick.png"; st.pick_rich(720).save(p); out.append(p)
+    for name in ("how-it-works-light.png", "how-it-works-dark.png", "social-preview.png"):
+        shutil.copy(OUT / name, dst / name); out.append(dst / name)
+    # the site's own animation: the same scene without the left column (the page has that as text), cropped to the product
+    global SHOW_WORDS
+    SHOW_WORDS = False
+    try:
+        for theme in ("light", "dark"):
+            use(theme)
+            t0 = 1.6                                   # start with the list already in place, so the first frame is a picture, not an empty box
+            frames = [scene(t0 + i / 15).crop((560, 40, 1600, 800)).resize((780, 570), Image.LANCZOS) for i in range(int((DUR - t0) * 15))]
+            durs = [66] * len(frames); durs[-1] = 2200
+            p = dst / f"flow-{theme}.webp"
+            frames[0].save(p, save_all=True, append_images=frames[1:], duration=durs, loop=0, quality=78, method=4); out.append(p)
+    finally:
+        SHOW_WORDS = True
+    shutil.copy(ROOT / "mickey" / "ui" / "icons" / "mickey.ico", dst / "favicon.ico")
+    shutil.copy(ROOT / "mickey" / "ui" / "icons" / "mickey_256.png", dst / "icon-256.png")
+    out += [dst / "favicon.ico", dst / "icon-256.png"]
     return out
 
 
 if __name__ == "__main__":
+    if "--site" in sys.argv:
+        for p in site_assets():
+            print("wrote", p.relative_to(ROOT), f"{p.stat().st_size / 1e6:.2f} MB")
+        sys.exit(0)
     for p in build():
         print("wrote", p.relative_to(ROOT), f"{p.stat().st_size / 1e6:.2f} MB")

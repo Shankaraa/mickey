@@ -1,0 +1,56 @@
+# Publishes the website (site/) to GitHub Pages whenever it changes on main.
+#
+# One-time setup, by a maintainer: Settings > Pages > Build and deployment > Source: "GitHub Actions". Until that is switched on, this
+# workflow's deploy step fails harmlessly and nothing is published. The page is plain HTML, CSS and one small script: no build step,
+# no tracking, nothing loaded from other sites (a test checks that).
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The page loads nothing from other sites
+        run: |
+          if grep -nE '(src|href)="https?://' site/index.html | grep -vE '<a |rel="canonical"' | grep -E '<(script|img|link|source)'; then
+            echo "::error::site/index.html loads a resource from another site"; exit 1
+          fi
+          if grep -nEi 'googletagmanager|google-analytics|gtag\(|plausible|segment\.com|hotjar|facebook\.net' site/*.html site/*.js; then
+            echo "::error::a tracker is referenced"; exit 1
+          fi
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d  # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+        with:
+          path: site
+
+  deploy:
+    name: deploy
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write            # publish to Pages
+      id-token: write         # prove the deploy comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
