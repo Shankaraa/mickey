@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="Mickey. The AI Mouse." width="100%">
+  <img src="assets/brand/banner.png" alt="Mickey: a brown guitar pick with an M. See it, hear you, click for you." width="100%">
 </p>
 
 <p align="center">
@@ -58,6 +58,16 @@ Smart TVs, and, if all that goes well, iOS. Only Windows and Linux exist right n
 with honest caveats in the [roadmap](ROADMAP.md#where-mickey-will-live).
 
 ## Meet Mickey
+
+<p align="center">
+  <img src="assets/brand/mickey-in-action.gif" alt="Mickey in action: a request typed into the bar, a pick-shaped pointer flying to each button, three real clicks, and 'Exported INV-1003.pdf'." width="720">
+  <br>
+  <sub>Recorded on a real Windows 11 screen against a small demo app. The planner in this recording was scripted, so it
+  shows the interface and the real clicking, not a language model's judgment. The brand is in <a href="docs/BRAND.md">docs/BRAND.md</a>.</sub>
+</p>
+
+Mickey's mark is a guitar pick with an M: the thing you hold to play, and the pointer that flies to where it is about
+to act. The little pixel mouse below is his mascot.
 
 <p align="center">
   <img src="assets/mascot-states.gif" alt="Mickey the pixel mouse: saying hello, singing, listening to music with headphones, running, wandering, tired, dizzy, and in love." width="720">

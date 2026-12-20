@@ -1,7 +1,11 @@
 # Mickey's icons (and how designers can add more)
 
-Mickey is a little pixel-art mouse, and the app uses him everywhere: the command bar, the status pill, the lock box,
-the window and taskbar icon. **We would love more Mickey art from people who draw.** You do not need to write any code.
+Mickey's mark is a brown guitar pick with an M (see [`BRAND.md`](BRAND.md)). The app's state icons, the window icon and
+the on-screen pointer are the pick with a small badge, built from one design by
+[`assets/build/make_brand.py`](../assets/build/make_brand.py). **Mickey the pixel mouse is the mascot**, and his art is
+kept in [`assets/mascot/`](../assets/mascot) (his old state icons are in `assets/mascot/states/`).
+**We would love more Mickey-the-mouse art from people who draw** (moods, seasons, stickers). You do not need to write
+any code. Note that the mouse is no longer what the app's own icons show.
 
 ## What exists today
 
