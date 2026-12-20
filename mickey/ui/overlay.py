@@ -40,6 +40,8 @@ log = get_logger("ui.overlay")
 try:
     import tkinter as tk
     from tkinter import font as tkfont
+
+    from . import glassui, glasswin
     TK_OK = True
 except Exception:  # noqa: BLE001 -- the terminal shell is used instead
     tk = None
@@ -192,6 +194,8 @@ class Overlay:
         self.cfg = cfg_ui
         self.p = platform
         self.t = th.pick(cfg_ui.theme)
+        self.look_name = "light" if self.t is th.LIGHT else "dark"
+        self.lk = glassui.look(self.look_name)
         self.reduce_motion = bool(cfg_ui.reduce_motion)
         self.on_submit = on_submit or (lambda s: None)
         self.on_answer = on_answer or (lambda a: None)
@@ -206,9 +210,15 @@ class Overlay:
         self.font_family = next((f for f in (self.t.font, "SF Pro Text", "Segoe UI Variable", "Segoe UI", "Cantarell",
                                              "Noto Sans", "DejaVu Sans") if f in fams), "TkDefaultFont")
         self.f_body = (self.font_family, 11)
-        self.f_bar = (self.font_family, 14)
+        self.f_bar = (self.font_family, 15)
         self.f_small = (self.font_family, 9)
         self.f_badge = (self.font_family, 12, "bold")
+        self.f_title = (self.font_family, 12, "bold")
+        self.f_tiny = (self.font_family, 8, "bold")
+        try:                                       # pixels per design pixel: 1.0 at 100 % display scaling, 1.5 at 150 %
+            self.u = max(1.0, float(self.root.winfo_fpixels("1i")) / 96.0)
+        except Exception:  # noqa: BLE001
+            self.u = 1.0
         self._history: list[str] = []
         self._hist_i = 0
         self._toast_after = None
@@ -257,56 +267,88 @@ class Overlay:
             label.configure(image="", text=glyph, fg=fg)
 
     # ===================================================================================================== building
+    # Every surface is one frosted glass panel (glasswin.GlassWindow): the screen behind it, blurred and tinted, a light rim,
+    # round corners and a soft shadow. What sits on it is drawn on its canvas, laid out when it is shown.
+    BAR_W, CARD_W, PLAN_W, TOAST_W = 600, 400, 440, 400
+    PLACEHOLDER = "Ask Mickey to do something…"
+
+    def _glass(self, win):
+        g = glasswin.GlassWindow(win, self.look_name)
+        g.c.bind("<Escape>", lambda e: None)
+        return g
+
     def _build_bar(self):
-        t = self.t
+        lk = self.lk
         self.bar = _make_overlay(self.root, focus=True)
-        outer = tk.Frame(self.bar, bg=t.border, padx=1, pady=1)
-        outer.pack(fill="both", expand=True)
-        inner = tk.Frame(outer, bg=t.surface, padx=14, pady=10)
-        inner.pack(fill="both", expand=True)
-        self.bar_ctx = tk.Label(inner, text="", font=self.f_small, fg=t.subtle, bg=t.surface, anchor="w")
-        self.bar_ctx.pack(fill="x")
-        row = tk.Frame(inner, bg=t.surface)
-        row.pack(fill="x", pady=(4, 0))
-        self.bar_icon = tk.Label(row, text="◉", font=self.f_bar, fg=t.accent, bg=t.surface)
-        self._set_icon(self.bar_icon, "listening", 32, "◉", t.accent)
-        self.bar_icon.pack(side="left", padx=(0, 8))
-        self.entry = tk.Entry(row, font=self.f_bar, bg=t.surface, fg=t.text, insertbackground=t.accent,
-                              relief="flat", highlightthickness=0, width=38)
-        self.entry.pack(side="left", fill="x", expand=True)
-        self.bar_hint = tk.Label(inner, text="Enter to go  ·  Esc to close  ·  ↑ for recent", font=self.f_small,
-                                 fg=t.subtle, bg=t.surface, anchor="w")
-        self.bar_hint.pack(fill="x", pady=(6, 0))
-        self.suggest = tk.Frame(inner, bg=t.surface)
-        self.suggest.pack(fill="x")
+        self.bar_g = self._glass(self.bar)
+        self.entry = tk.Entry(self.bar_g.c, font=self.f_bar, relief="flat", bd=0, highlightthickness=0, fg=lk.text,
+                              insertbackground=lk.accent, insertwidth=2, selectbackground=lk.accent, selectforeground="#ffffff")
+        self._placeholder = False
+        self._reveal_after = None
+        self._shine_after = None
         self.entry.bind("<Return>", lambda e: self._submit())
         self.entry.bind("<Escape>", lambda e: self.hide_bar())
         self.entry.bind("<Up>", lambda e: self._hist(-1))
         self.entry.bind("<Down>", lambda e: self._hist(1))
-        self.entry.bind("<KeyRelease>", lambda e: self._live_hint())
+        self.entry.bind("<Key>", self._on_key, add="+")
+        self.entry.bind("<KeyRelease>", lambda e: (self._live_hint(), self._shine()))
         self.bar.bind("<FocusOut>", lambda e: self.root.after(150, self._maybe_hide_on_blur))
 
     def _build_pill(self):
-        t = self.t
         self.pill = _make_overlay(self.root)
-        self.pill_frame = tk.Frame(self.pill, bg=t.surface, padx=12, pady=6, highlightthickness=1,
-                                   highlightbackground=t.border)
-        self.pill_frame.pack()
-        self.pill_dot = tk.Label(self.pill_frame, text="●", font=self.f_small, fg=t.accent, bg=t.surface)
-        self._set_icon(self.pill_dot, "acting", 32, "●", t.accent)
-        self.pill_dot.pack(side="left", padx=(0, 6))
-        self.pill_text = tk.Label(self.pill_frame, text="", font=self.f_body, fg=t.text, bg=t.surface)
-        self.pill_text.pack(side="left")
-        # the level meter, shown only while listening: a slim bar that follows your voice
-        self.meter = tk.Canvas(self.pill_frame, width=METER_W, height=8, bg=t.surface, highlightthickness=0)
-        self.meter_bg = self.meter.create_rectangle(0, 2, METER_W, 6, fill=t.border, width=0)
-        self.meter_fg = self.meter.create_rectangle(0, 2, 0, 6, fill=t.accent, width=0)
+        self.pill_g = self._glass(self.pill)
+        self._level = 0.0
         self._meter_on = False
-        self.pill_stop = tk.Label(self.pill_frame, text="  Stop", font=self.f_small, fg=t.subtle, bg=t.surface,
-                                  cursor="hand2")
-        self.pill_stop.pack(side="left")
-        self.pill_stop.bind("<Button-1>", lambda e: self.on_stop())
-        _rgba_alpha(self.pill, 0.96)
+        self._wave_after = None
+        self._wave_items: list = []
+
+    def _build_card(self):
+        self.card = _make_overlay(self.root, focus=True)
+        self.card_g = self._glass(self.card)
+        self.card_entry = tk.Entry(self.card_g.c, font=self.f_body, relief="flat", bd=0, highlightthickness=0,
+                                   fg=self.lk.text, insertbackground=self.lk.accent, insertwidth=2)
+        self._card_ask = False
+        self._card_has_ok = False
+        self.card.bind("<Return>", lambda e: self._card_enter())
+        self.card.bind("<Escape>", lambda e: self._answer(None))
+        for i in range(1, 10):
+            self.card.bind(str(i), lambda e, i=i: self._pick(i))
+
+    def _build_toast(self):
+        self.toast = _make_overlay(self.root)
+        self.toast_g = self._glass(self.toast)
+        self.toast.bind("<Enter>", lambda e: self._hold_toast())
+        self.toast.bind("<Leave>", lambda e: self._release_toast())
+
+    def _build_plan(self):
+        self.plan = _make_overlay(self.root, focus=True)
+        self.plan_g = self._glass(self.plan)
+        self.plan.bind("<Return>", lambda e: self._plan_answer(True))
+        self.plan.bind("<Escape>", lambda e: self._plan_answer(None))
+
+    def _spot(self, x: int, y: int, w: int, h: int, dx: int = 16, dy: int = 20) -> tuple[int, int]:
+        """Where a w x h panel goes near (x, y): below-right like a tooltip, flipped to stay on the screen."""
+        s = self._screen()
+        m = glasswin.S
+        px = x + dx if x + dx + w < s.right - m else x - dx - w
+        py = y + dy if y + dy + h < s.bottom - m else y - dy - h
+        return int(max(m, px)), int(max(m, py))
+
+    def _u(self, v: float) -> int:
+        """Design pixels to screen pixels (fonts scale with the display by themselves; sizes in pixels don't)."""
+        return int(round(v * self.u))
+
+    def _line(self, font) -> int:
+        try:
+            return int(tkfont.Font(root=self.root, font=font).metrics("linespace"))
+        except Exception:  # noqa: BLE001
+            return self._u(20)
+
+    def _measure(self, font, s: str) -> int:
+        try:
+            return tkfont.Font(root=self.root, font=font).measure(s)
+        except Exception:  # noqa: BLE001
+            return 8 * len(s)
 
     def _build_lockbox(self):
         """A small always-on-top box in the top-right corner: 🔒 while physical mouse input is blocked, 🔓 briefly
@@ -392,7 +434,7 @@ class Overlay:
         """A thin accent outline around the window being driven, made from four slim click-through strips."""
         self.edges = [_make_overlay(self.root) for _ in range(4)]
         for e in self.edges:
-            e.configure(bg=self.t.accent)
+            e.configure(bg=self.lk.accent)
             _rgba_alpha(e, 0.85)
 
     def _build_ring(self):
@@ -406,83 +448,6 @@ class Overlay:
         self.ring_canvas = tk.Canvas(self.ring, width=64, height=64, bg=key, highlightthickness=0)
         self.ring_canvas.pack()
         _rgba_alpha(self.ring, 0.9)
-
-    def _build_card(self):
-        t = self.t
-        self.card = _make_overlay(self.root, focus=True)
-        f = tk.Frame(self.card, bg=t.surface, padx=14, pady=12, highlightthickness=1, highlightbackground=t.warn)
-        f.pack()
-        self.card_title = tk.Label(f, text="", font=(self.font_family, 12, "bold"), fg=t.text, bg=t.surface,
-                                   anchor="w", justify="left", wraplength=340)
-        self.card_title.pack(fill="x")
-        self.card_body = tk.Label(f, text="", font=self.f_body, fg=t.subtle, bg=t.surface, anchor="w",
-                                  justify="left", wraplength=340)
-        self.card_body.pack(fill="x", pady=(4, 10))
-        self.card_entry = tk.Entry(f, font=self.f_body, bg=t.bg, fg=t.text, insertbackground=t.accent, relief="flat",
-                                   highlightthickness=1, highlightbackground=t.border, width=40)
-        btns = tk.Frame(f, bg=t.surface)
-        btns.pack(fill="x")
-        self.card_btns = btns
-        self.card_ok = tk.Button(btns, text="Do it  ⏎", font=self.f_body, bg=t.accent, fg=t.on_accent, relief="flat",
-                                 activebackground=t.accent, padx=12, pady=4, command=self._card_enter)
-        self.card_cancel = tk.Button(btns, text="Cancel  Esc", font=self.f_body, bg=t.bg, fg=t.text, relief="flat",
-                                     padx=12, pady=4, command=lambda: self._answer(None))
-        self.card_ok.pack(side="right")
-        self.card_cancel.pack(side="right", padx=(0, 8))
-        self.card.bind("<Return>", lambda e: self._card_enter())
-        self.card.bind("<Escape>", lambda e: self._answer(None))
-        for i in range(1, 10):
-            self.card.bind(str(i), lambda e, i=i: self._pick(i))
-
-    def _build_toast(self):
-        t = self.t
-        self.toast = _make_overlay(self.root)
-        f = tk.Frame(self.toast, bg=t.surface, padx=14, pady=10, highlightthickness=1, highlightbackground=t.border)
-        f.pack()
-        self.toast_icon = tk.Label(f, text="✓", font=(self.font_family, 13, "bold"), fg=t.ok, bg=t.surface)
-        self.toast_icon.pack(side="left", padx=(0, 8))
-        col = tk.Frame(f, bg=t.surface)
-        col.pack(side="left")
-        self.toast_text = tk.Label(col, text="", font=self.f_body, fg=t.text, bg=t.surface, anchor="w",
-                                   justify="left", wraplength=360)
-        self.toast_text.pack(fill="x")
-        self.toast_meta = tk.Label(col, text="", font=self.f_small, fg=t.subtle, bg=t.surface, anchor="w")
-        self.toast_meta.pack(fill="x")
-        self.toast_fb = tk.Frame(f, bg=t.surface)
-        self.toast_fb.pack(side="left", padx=(12, 0))
-        up = tk.Label(self.toast_fb, text="👍", font=self.f_bar, bg=t.surface, cursor="hand2")
-        dn = tk.Label(self.toast_fb, text="👎", font=self.f_bar, bg=t.surface, cursor="hand2")
-        up.pack(side="left")
-        dn.pack(side="left", padx=(6, 0))
-        up.bind("<Button-1>", lambda e: self._feedback(True))
-        dn.bind("<Button-1>", lambda e: self._feedback(False))
-        self.toast_thanks = tk.Label(self.toast_fb, text="", font=self.f_small, fg=t.subtle, bg=t.surface)
-        self.toast_thanks.pack(side="left", padx=(8, 0))
-        self.toast.bind("<Enter>", lambda e: self._hold_toast())
-        self.toast.bind("<Leave>", lambda e: self._release_toast())
-
-    def _build_plan(self):
-        t = self.t
-        self.plan = _make_overlay(self.root, focus=True)
-        f = tk.Frame(self.plan, bg=t.surface, padx=16, pady=14, highlightthickness=1, highlightbackground=t.border)
-        f.pack()
-        self.plan_title = tk.Label(f, text="", font=(self.font_family, 12, "bold"), fg=t.text, bg=t.surface,
-                                   anchor="w", justify="left", wraplength=380)
-        self.plan_title.pack(fill="x")
-        self.plan_list = tk.Frame(f, bg=t.surface)
-        self.plan_list.pack(fill="x", pady=(8, 10))
-        self.plan_note = tk.Label(f, text="", font=self.f_small, fg=t.subtle, bg=t.surface, anchor="w",
-                                  justify="left", wraplength=380)
-        self.plan_note.pack(fill="x", pady=(0, 8))
-        b = tk.Frame(f, bg=t.surface)
-        b.pack(fill="x")
-        tk.Button(b, text="Go  ⏎", font=self.f_body, bg=t.accent, fg=t.on_accent, relief="flat", padx=14, pady=4,
-                  activebackground=t.accent, command=lambda: self._plan_answer(True)).pack(side="right")
-        tk.Button(b, text="Cancel  Esc", font=self.f_body, bg=t.bg, fg=t.text, relief="flat", padx=12, pady=4,
-                  command=lambda: self._plan_answer(None)).pack(side="right", padx=(0, 8))
-        self.plan.bind("<Return>", lambda e: self._plan_answer(True))
-        self.plan.bind("<Escape>", lambda e: self._plan_answer(None))
-        self._plan_rows: list = []
 
     # ===================================================================================================== geometry
     def _screen(self) -> Rect:
@@ -572,23 +537,139 @@ class Overlay:
     # ===================================================================================================== the bar
     def show_bar(self, x: int, y: int, context_label: str = "", suggestions: Optional[list[str]] = None,
                  text: str = ""):
+        """The glass bar at the pointer. Typed text sits on the glass with a blue caret, and a thin light runs along under it
+        as you type. What was heard by voice flows in word by word."""
         self.pill_hide()
-        self.entry.delete(0, "end")
-        if text:
-            self.entry.insert(0, text)          # what was heard: check it, fix it, or press Enter
-        self.bar_ctx.configure(text=context_label or "Ask mickey to do something here")
-        for c in self.suggest.winfo_children():
-            c.destroy()
+        lk, g, c = self.lk, self.bar_g, self.bar_g.c
+        U = self._u
+        S, W, pad = glasswin.S, U(self.BAR_W), U(22)
+        self._cancel_reveal()
+        g.clear()
+        heard = bool(text)
+        label = context_label or "Ask Mickey to do something here"
+        y0 = S + U(16)
+        g.text(S + pad, y0, label, self.f_small, lk.subtle, width=W - 2 * pad)
+        row = y0 + self._line(self.f_small) + U(8)
+        ico = U(44)
+        eh = self._line(self.f_bar) + U(10)
+        g.image(S + pad, row + eh / 2, iconset.glass("listening" if heard else "idle", ico), anchor="w", tags=("baricon",))
+        ex = S + pad + ico + U(12)
+        ew = W - pad - (ex - S)
+        line_y = row + eh + U(4)
+        c.create_line(ex, line_y, ex + ew, line_y, fill=lk.chip_line, width=1, tags=("ui",))
+        c.create_line(ex, line_y, ex, line_y, fill=lk.accent, width=2, capstyle="round", tags=("ui", "shine"))
+        self._shine_span = (ex, ex + ew, line_y)
+        self.bar_hint = g.text(S + pad, line_y + U(12), "", self.f_small, lk.faint, width=W - 2 * pad)
+        ly = line_y + U(12) + self._line(self.f_small) + U(12)
+        chips_x = S + pad
+        chh = self._line(self.f_small) + U(10)
         for s in (suggestions or [])[:3]:
-            lb = tk.Label(self.suggest, text=f"↵  {s}", font=self.f_small, fg=self.t.accent, bg=self.t.surface,
-                          anchor="w", cursor="hand2")
-            lb.pack(fill="x", pady=(4, 0))
-            lb.bind("<Button-1>", lambda e, s=s: (self.entry.delete(0, "end"), self.entry.insert(0, s), self._submit()))
+            lab = f"↵  {s if len(s) <= 34 else s[:33] + '…'}"
+            cw = self._measure(self.f_small, lab) + U(26)
+            if chips_x + cw > S + W - pad:
+                chips_x, ly = S + pad, ly + chh + U(8)
+            tag = f"sug{chips_x}_{ly}"
+            g.image(chips_x, ly, glassui.pill_button(cw, chh, self.look_name, False), tags=(tag,))
+            g.text(chips_x + cw / 2, ly + chh / 2, lab, self.f_small, lk.accent, anchor="center", tags=(tag,))
+            c.tag_bind(tag, "<Button-1>", lambda e, s=s: self._run_suggestion(s))
+            chips_x += cw + U(8)
+        h = (ly + chh + U(18) if suggestions else ly + U(2)) - S
+        px, py = self._spot(x, y, W, h, U(12), U(18))
+        g.paint(px, py, W, h)
+        self.entry.configure(bg=g.colour_at(ex, row, ex + ew, row + eh), fg=lk.text, disabledbackground=g.colour_at(ex, row, ex + ew, row + eh))
+        c.delete("entry")
+        c.create_window(ex, row + U(3), window=self.entry, anchor="nw", width=ew, height=eh - U(6), tags=("ui", "entry"))
+        self.entry.delete(0, "end")
+        self._placeholder = False
         self._mode = "bar"
         self._bar_shown_at = time.monotonic()
-        self._place_near(self.bar, x, y, 12, 18)
         self._show(self.bar)
         self.bar.after(30, self._grab_focus)
+        if heard:
+            self._reveal(text)
+        else:
+            self._set_placeholder()
+        self._live_hint()
+
+    def _run_suggestion(self, s: str):
+        self._clear_placeholder()
+        self.entry.delete(0, "end")
+        self.entry.insert(0, s)
+        self._submit()
+
+    # the placeholder: Tk has none, so the hint is the entry's own text in a faint colour until the first key
+    def _set_placeholder(self):
+        self.entry.delete(0, "end")
+        self.entry.insert(0, self.PLACEHOLDER)
+        self.entry.configure(fg=self.lk.faint)
+        self.entry.icursor(0)
+        self._placeholder = True
+
+    def _clear_placeholder(self):
+        if self._placeholder:
+            self.entry.delete(0, "end")
+            self.entry.configure(fg=self.lk.text)
+            self._placeholder = False
+
+    def _on_key(self, e):
+        if self._placeholder and e.keysym not in ("Up", "Down", "Escape", "Return", "Shift_L", "Shift_R", "Control_L",
+                                                  "Control_R", "Alt_L", "Alt_R", "Left", "Right", "Home", "End"):
+            self._clear_placeholder()
+
+    def _entry_text(self) -> str:
+        return "" if self._placeholder else self.entry.get().strip()
+
+    def _reveal(self, text: str, step: int = 0):
+        """What was heard flows into the bar a word at a time, with the light running under it, then the caret waits at the end."""
+        self._reveal_after = None
+        self.entry.configure(fg=self.lk.text)
+        n = len(text.split(" "))
+        if self.reduce_motion or step >= n:
+            self.entry.delete(0, "end")
+            self.entry.insert(0, text)
+            self.entry.icursor("end")
+            self._swap_bar_icon("idle")
+            return
+        self.entry.delete(0, "end")
+        self.entry.insert(0, glassui.reveal(text, step + 1))
+        self.entry.icursor("end")
+        self._shine()
+        self._reveal_after = self.root.after(70, lambda: self._reveal(text, step + 1))
+
+    def _cancel_reveal(self):
+        if getattr(self, "_reveal_after", None):
+            self.root.after_cancel(self._reveal_after)
+            self._reveal_after = None
+
+    def _swap_bar_icon(self, state: str):
+        c = self.bar_g.c
+        img = iconset.glass(state, self._u(44))
+        if img is not None:
+            for it in c.find_withtag("baricon"):
+                c.itemconfigure(it, image=img)
+
+    def _shine(self, i: int = 0):
+        """A short light that runs along the line under the text: it says "got it" for each key without a sound."""
+        span = getattr(self, "_shine_span", None)
+        if span is None:
+            return
+        x0, x1, ly = span
+        c = self.bar_g.c
+        if self.reduce_motion:
+            return
+        if i == 0 and self._shine_after:
+            self.root.after_cancel(self._shine_after)
+        steps = 14
+        if i > steps:
+            c.coords("shine", x0, ly, x0, ly)
+            self._shine_after = None
+            return
+        t = i / steps
+        e = t * t * (3 - 2 * t)
+        head = x0 + (x1 - x0) * e
+        tail = x0 + (x1 - x0) * max(0.0, e - 0.35)
+        c.coords("shine", tail, ly, head, ly)
+        self._shine_after = self.root.after(16, lambda: self._shine(i + 1))
 
     def _grab_focus(self, win=None, widget=None):
         """Puts the keyboard in `win` (the bar by default): Tk's focus, plus the real X focus on X11, where neither
@@ -602,6 +683,7 @@ class Overlay:
         _x11_focus(win)
 
     def hide_bar(self):
+        self._cancel_reveal()
         if self._mode == "bar":
             self._mode = "idle"
         self._hide(self.bar)
@@ -615,7 +697,8 @@ class Overlay:
             self.hide_bar()
 
     def _submit(self):
-        text = self.entry.get().strip()
+        self._cancel_reveal()
+        text = self._entry_text() if not self._reveal_after else self.entry.get().strip()
         if not text:
             return
         if not self._history or self._history[-1] != text:
@@ -627,29 +710,61 @@ class Overlay:
     def _hist(self, d: int):
         if not self._history:
             return
+        self._clear_placeholder()
         self._hist_i = max(0, min(len(self._history), self._hist_i + d))
         self.entry.delete(0, "end")
         if self._hist_i < len(self._history):
             self.entry.insert(0, self._history[self._hist_i])
+        else:
+            self._set_placeholder()
 
     def _live_hint(self):
-        s = self.entry.get().strip().lower()
+        s = self._entry_text().lower()
         if s.startswith(("where", "how do", "show me", "which")):
-            self.bar_hint.configure(text="I'll point at it. I won't click.")
+            hint = "I'll point at it. I won't click."
         elif s.startswith(("record", "teach", "watch me")):
-            self.bar_hint.configure(text="I'll watch and learn. Press Ctrl+Shift+Space again to finish.")
+            hint = "I'll watch and learn. Press Ctrl+Shift+Space again to finish."
         elif s:
-            self.bar_hint.configure(text="Enter to go  ·  you'll see the plan before anything risky")
+            hint = "Enter to go  ·  you'll see the plan before anything risky"
         else:
-            self.bar_hint.configure(text="Enter to go  ·  Esc to close  ·  ↑ for recent")
+            hint = "Enter to go  ·  Esc to close  ·  ↑ for recent"
+        try:
+            self.bar_g.c.itemconfigure(self.bar_hint, text=hint)
+        except Exception:  # noqa: BLE001
+            pass
 
     # ===================================================================================================== status pill
     def pill_show(self, text: str, state: str = "acting", near: Optional[tuple[int, int]] = None):
-        label, colour = th.STATES.get(state, ("", "accent"))
-        self._set_icon(self.pill_dot, iconset.FOR_STATE.get(state, "acting"), 32, "●", getattr(self.t, colour))
-        self.pill_text.configure(text=text if len(text) <= 70 else text[:67] + "…")
-        self.pill_stop.configure(text="  Stop" if state in ("acting", "thinking") else "")
-        self._meter_show(state == "listening")
+        """A glass capsule near the pointer: the pick showing the state, a few words, the voice bars while it listens, and Stop
+        while it works."""
+        lk, g, c = self.lk, self.pill_g, self.pill_g.c
+        U = self._u
+        S = glasswin.S
+        h = max(U(46), self._line(self.f_body) + U(20))
+        self._pill_h = h
+        text = text if len(text) <= 70 else text[:67] + "…"
+        listening = state == "listening"
+        stop = state in ("acting", "thinking")
+        g.clear()
+        x = S + U(10)
+        g.image(x, S + h / 2, iconset.glass(state, U(30)), anchor="w")
+        x += U(30) + U(10)
+        colour = {"asking": lk.warn, "done": lk.ok, "error": lk.danger}.get(state, lk.text)
+        g.text(x, S + h / 2, text, self.f_body, colour, anchor="w")
+        x += self._measure(self.f_body, text)
+        self._wave_items = []
+        if listening:
+            x += U(14)
+            for i in range(5):
+                bx = x + i * U(8)
+                self._wave_items.append(c.create_line(bx, S + h / 2 - 3, bx, S + h / 2 + 3, fill=lk.accent, width=U(4),
+                                                      capstyle="round", tags=("ui",)))
+            x += 5 * U(8) - U(4)
+        if stop:
+            x += U(14)
+            bw, bh = self._measure(self.f_small, "Stop") + U(28), self._line(self.f_small) + U(10)
+            x = g.button(x + bw, S + (h - bh) / 2, bw, bh, "Stop", self.f_small, self.on_stop) + bw
+        w = int(x - S + U(16))
         if near is None and self.p is not None:
             try:
                 near = self.p.cursor_pos()
@@ -657,41 +772,42 @@ class Overlay:
                 near = None
         if near is None:
             s = self._screen()
-            near = (s.width // 2, s.bottom - 120)
-        self._place_near(self.pill, near[0], near[1], 22, 26)
+            near = (s.width // 2 - w // 2, s.bottom - 120)
+        px, py = self._spot(near[0], near[1], w, h, U(22), U(26))
+        g.paint(px, py, w, h, radius=h // 2)
+        self._meter_on = listening
         if not self.pill.winfo_viewable():
             self._show(self.pill)
-        if not self.reduce_motion and state in ("acting", "thinking") and self.pill_dot.cget("image") in ("", None):
-            self._pulse()   # the dot pulses only when there is no icon to show instead
+        if listening:
+            self._wave()
 
     def _meter_show(self, on: bool) -> None:
-        if on and not self._meter_on:
-            self.meter.pack(side="left", padx=(8, 0), before=self.pill_stop)
-            self.meter_set(0.0)
-        elif not on and self._meter_on:
-            self.meter.pack_forget()
         self._meter_on = on
 
     def meter_set(self, level: float) -> None:
-        w = int(max(0.0, min(1.0, level)) * METER_W)
-        self.meter.coords(self.meter_fg, 0, 2, w, 6)
-        self.meter.itemconfigure(self.meter_fg, fill=self.t.warn if level > 0.92 else self.t.accent)
+        self._level = max(0.0, min(1.0, float(level)))
 
-    def _pulse(self, i: int = 0):
-        if self._pill_after:
-            self.root.after_cancel(self._pill_after)
-            self._pill_after = None
-        if not self.pill.winfo_viewable():
+    def _wave(self):
+        """The voice bars follow the microphone level, about 30 times a second, while the pill is listening."""
+        if self._wave_after:
+            self.root.after_cancel(self._wave_after)
+            self._wave_after = None
+        if not self._meter_on or not self._wave_items:
             return
-        shades = [self.t.accent, self.t.subtle]
-        self.pill_dot.configure(fg=shades[i % 2])
-        self._pill_after = self.root.after(520, lambda: self._pulse(i + 1))
+        c, S, h = self.pill_g.c, glasswin.S, getattr(self, "_pill_h", 46)
+        hs = glassui.wave(self._level, time.monotonic()) if not self.reduce_motion else [0.4 + 0.6 * self._level] * 5
+        for it, v in zip(self._wave_items, hs):
+            x0, _, _, _ = c.coords(it)
+            half = self._u(3) + v * (h * 0.26)
+            c.coords(it, x0, S + h / 2 - half, x0, S + h / 2 + half)
+            c.itemconfigure(it, fill=self.lk.warn if self._level > 0.92 else self.lk.accent)
+        self._wave_after = self.root.after(33, self._wave)
 
     def pill_hide(self):
-        self._meter_show(False)
-        if self._pill_after:
-            self.root.after_cancel(self._pill_after)
-            self._pill_after = None
+        self._meter_on = False
+        if self._wave_after:
+            self.root.after_cancel(self._wave_after)
+            self._wave_after = None
         self._hide(self.pill)
 
     # ===================================================================================================== frame + ring
@@ -719,7 +835,7 @@ class Overlay:
         self.ring.geometry(f"{size}x{size}+{cx - size // 2}+{cy - size // 2}")
         self.ring.deiconify()
         self.ring.lift()
-        col = colour or self.t.accent
+        col = colour or self.lk.accent
         c = self.ring_canvas
         frames = [28, 22, 16, 12] if not self.reduce_motion else [12]
 
@@ -741,7 +857,7 @@ class Overlay:
         for o in options[:9]:
             r = Rect.from_list(o["rect"])
             b = _make_overlay(self.root)
-            lb = tk.Label(b, text=str(o["mark"]), font=self.f_badge, fg=self.t.on_accent, bg=self.t.accent, padx=6, pady=0,
+            lb = tk.Label(b, text=str(o["mark"]), font=self.f_badge, fg="#ffffff", bg=self.lk.accent, padx=7, pady=1,
                           cursor="hand2")
             lb.pack()
             lb.bind("<Button-1>", lambda e, m=o["mark"]: self._pick(m))
@@ -771,26 +887,48 @@ class Overlay:
 
     # ===================================================================================================== confirm / ask
     def _card(self, title: str, body: str, ok_text: Optional[str] = "Do it  ⏎", near=None, ask: bool = False,
-              danger: bool = False):
-        self.card_title.configure(text=title)
-        self.card_body.configure(text=body)
-        self.card_entry.pack_forget()
+              danger: bool = False, state: str = "asking"):
+        lk, g, c = self.lk, self.card_g, self.card_g.c
+        U = self._u
+        S, W, pad = glasswin.S, U(self.CARD_W), U(20)
+        ic = U(30)
+        bh = self._line(self.f_body) + U(12)
+        g.clear()
+        g.image(S + pad, S + pad - U(2), iconset.glass(state, ic))
+        tx = S + pad + ic + U(10)
+        t = g.text(tx, S + pad, title, self.f_title, lk.text, width=W - (tx - S) - pad)
+        y = max(g.bottom(t), S + pad + ic) + U(6)
+        if body:
+            b = g.text(tx, y, body, self.f_body, lk.subtle, width=W - (tx - S) - pad)
+            y = g.bottom(b) + U(14)
+        else:
+            y += U(8)
         self._card_ask = ask
+        c.delete("cardentry")
         if ask:
+            ew = W - 2 * pad
+            eh = self._line(self.f_body) + U(14)
+            g.image(S + pad, y, glassui.pill_button(ew, eh, self.look_name, False))
+            self.card_entry.configure(bg=lk.chip, fg=lk.text)
             self.card_entry.delete(0, "end")
-            self.card_entry.pack(fill="x", pady=(0, 10), before=self.card_btns)
+            c.create_window(S + pad + U(16), y + U(7), window=self.card_entry, anchor="nw", width=ew - U(32), height=eh - U(14),
+                            tags=("ui", "cardentry"))
             self.card_entry.bind("<Return>", lambda e: self._card_enter())
             self.card_entry.bind("<Escape>", lambda e: self._answer(None))
+            y += eh + U(14)
+        right = S + W - pad
+        self._card_has_ok = bool(ok_text)
         if ok_text:
-            self.card_ok.configure(text=ok_text, bg=self.t.danger if danger else self.t.accent,
-                                   fg="#ffffff" if danger else self.t.on_accent)
-            self.card_ok.pack(side="right")
-        else:
-            self.card_ok.pack_forget()
+            right = g.button(right, y, max(U(96), self._measure(self.f_body, ok_text) + U(32)), bh, ok_text, self.f_body,
+                             self._card_enter, primary=True, danger=danger) - U(8)
+        g.button(right, y, max(U(96), self._measure(self.f_body, "Cancel  Esc") + U(28)), bh, "Cancel  Esc", self.f_body,
+                 lambda: self._answer(None))
+        h = y + bh + pad - S
         if near is None and self.p is not None:
             near = self.p.cursor_pos()
         near = near or (self._screen().width // 2, self._screen().height // 2)
-        self._place_near(self.card, near[0], near[1], 24, 24)
+        px, py = self._spot(near[0], near[1], W, h, U(24), U(24))
+        g.paint(px, py, W, h, tint=(46, 28, 22) if danger and self.look_name == "dark" else None)
         self._show(self.card)
         self.card.after(30, lambda: self._grab_focus(self.card, self.card_entry if ask else None))
 
@@ -798,7 +936,7 @@ class Overlay:
         if self._card_ask:
             v = self.card_entry.get().strip()
             self._answer(v if v else None)
-        elif self.card_ok.winfo_ismapped():
+        elif self._card_has_ok:
             self._answer(True)
 
     def _answer(self, v):
@@ -828,7 +966,7 @@ class Overlay:
     def confirm(self, desc: str, reason: str, target_rect=None):
         near = Rect.from_list(target_rect).center if target_rect else None
         if target_rect:
-            self.ring_at(target_rect, self.t.warn)
+            self.ring_at(target_rect, self.lk.warn)
         danger = any(w in (reason or "").lower() for w in ("delete", "destructive", "can't be undone", "payment"))
         self._card(desc, reason, ok_text="Do it  ⏎", near=near, danger=danger)
 
@@ -837,21 +975,31 @@ class Overlay:
 
     # ===================================================================================================== plan
     def show_plan(self, summary: str, steps: list[str], risky: bool):
-        for r in self._plan_rows:
-            r.destroy()
-        self._plan_rows = []
-        self.plan_title.configure(text=summary[:1].upper() + summary[1:] if summary else "Here's my plan")
+        lk, g = self.lk, self.plan_g
+        U = self._u
+        S, W, pad = glasswin.S, U(self.PLAN_W), U(22)
+        bh = self._line(self.f_body) + U(12)
+        nd = self._line(self.f_body) + U(2)
+        g.clear()
+        g.text(S + pad, S + pad, "THE PLAN", self.f_tiny, lk.accent)
+        t = g.text(S + pad, S + pad + self._line(self.f_tiny) + U(4), summary[:1].upper() + summary[1:] if summary else "Here's my plan", self.f_title,
+                   lk.text, width=W - 2 * pad)
+        y = g.bottom(t) + U(14)
         for i, s in enumerate(steps[:8], 1):
-            row = tk.Label(self.plan_list, text=f"{i}.  {s}", font=self.f_body, fg=self.t.text, bg=self.t.surface,
-                           anchor="w", justify="left", wraplength=380)
-            row.pack(fill="x", pady=1)
-            self._plan_rows.append(row)
-        self.plan_note.configure(text=("⚠  This includes a step that's hard to undo. I'll ask again right before it."
-                                       if risky else "Move the mouse at any time to stop me."),
-                                 fg=self.t.warn if risky else self.t.subtle)
+            g.image(S + pad, y, glassui.number_chip(i, nd, self.look_name))
+            row = g.text(S + pad + nd + U(12), y, s, self.f_body, lk.text, width=W - 2 * pad - nd - U(12))
+            y = max(g.bottom(row), y + nd) + U(8)
+        note = ("This includes a step that's hard to undo. I'll ask again right before it." if risky
+                else "Move the mouse at any time to stop me.")
+        n = g.text(S + pad, y + U(6), note, self.f_small, lk.warn if risky else lk.subtle, width=W - 2 * pad)
+        y = g.bottom(n) + U(16)
+        right = g.button(S + W - pad, y, U(96), bh, "Go  ⏎", self.f_body, lambda: self._plan_answer(True), primary=True) - U(8)
+        g.button(right, y, max(U(116), self._measure(self.f_body, "Cancel  Esc") + U(28)), bh, "Cancel  Esc", self.f_body, lambda: self._plan_answer(None))
+        h = y + bh + pad - S
         near = self.p.cursor_pos() if self.p is not None else None
         near = near or (self._screen().width // 2, self._screen().height // 2)
-        self._place_near(self.plan, near[0], near[1], 24, 24)
+        px, py = self._spot(near[0], near[1], W, h, U(24), U(24))
+        g.paint(px, py, W, h)
         self._show(self.plan)
         self.plan.after(30, lambda: self._grab_focus(self.plan))
 
@@ -861,18 +1009,27 @@ class Overlay:
 
     # ===================================================================================================== toast
     def toast_show(self, text: str, meta: str = "", ok: bool = True, feedback: bool = True, ms: int = 6000):
-        self.toast_icon.configure(text="✓" if ok else "!", fg=self.t.ok if ok else self.t.warn)
-        self.toast_text.configure(text=text)
-        self.toast_meta.configure(text=meta)
-        self.toast_thanks.configure(text="")
+        lk, g = self.lk, self.toast_g
+        U = self._u
+        S, W, pad = glasswin.S, U(self.TOAST_W), U(18)
+        ic = U(30)
+        fw, fh = U(44), self._line(self.f_body) + U(10)
+        g.clear()
+        g.image(S + pad, S + pad - U(2), iconset.glass("done" if ok else "asking", ic))
+        tx = S + pad + ic + U(12)
+        tw = W - (tx - S) - pad - (2 * fw + U(16) if feedback else 0)
+        t = g.text(tx, S + pad, text, self.f_body, lk.text, width=tw)
+        y = g.bottom(t)
+        if meta:
+            y = g.bottom(g.text(tx, y + U(3), meta, self.f_small, lk.faint, width=tw))
         if feedback:
-            self.toast_fb.pack(side="left", padx=(12, 0))
-        else:
-            self.toast_fb.pack_forget()
+            bx = S + W - pad
+            bx = g.button(bx, S + pad - U(2), fw, fh, "👎", self.f_body, lambda: self._feedback(False)) - U(6)
+            g.button(bx, S + pad - U(2), fw, fh, "👍", self.f_body, lambda: self._feedback(True))
+        self._toast_thanks = g.text(tx, y + U(4), "", self.f_small, lk.subtle, width=tw)
+        h = max(y, S + pad + max(ic, fh)) + pad - S
         s = self._screen()
-        self.toast.update_idletasks()
-        w, h = self.toast.winfo_reqwidth(), self.toast.winfo_reqheight()
-        self.toast.geometry(f"+{s.right - w - 24}+{s.bottom - h - 64}")
+        g.paint(s.right - W - U(24), s.bottom - h - U(64), W, h)
         self._show(self.toast)
         self._toast_ms = ms
         self._release_toast()
@@ -887,7 +1044,11 @@ class Overlay:
         self._toast_after = self.root.after(getattr(self, "_toast_ms", 6000), lambda: self._hide(self.toast))
 
     def _feedback(self, ok: bool):
-        self.toast_thanks.configure(text="Thanks. I'll remember this." if ok else "Got it. I won't learn from this one.")
+        try:
+            self.toast_g.c.itemconfigure(self._toast_thanks, text="Thanks. I'll remember this." if ok
+                                         else "Got it. I won't learn from this one.")
+        except Exception:  # noqa: BLE001
+            pass
         self.on_feedback(ok)
         self._hold_toast()
         self._toast_after = self.root.after(1400, lambda: self._hide(self.toast))

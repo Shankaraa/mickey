@@ -35,6 +35,34 @@ def path(name: str, px: int = 32) -> Optional[Path]:
     return p if p.is_file() else None
 
 
+# the black glass pick (assets/build/make_animations.py writes these): the overlay's glass surfaces use it
+GLASS_SIZES = (28, 40, 48, 64)
+GLASS_FOR_STATE = {
+    "idle": "awake", "acting": "awake", "listening": "listening", "thinking": "thinking", "previewing": "thinking",
+    "asking": "asking", "confirm": "asking", "done": "done", "stopped": "stopped", "error": "error", "locked": "locked",
+    "fast": "fast", "off": "off",
+}
+
+
+def glass(state: str, px: int = 28):
+    """The black glass pick showing `state`, as a Tk image (cached), or None."""
+    name = GLASS_FOR_STATE.get(state, "awake")
+    size = min(GLASS_SIZES, key=lambda s: abs(s - px))
+    key = (_root_id(), "glass", name, size)
+    if key in _cache:
+        return _cache[key]
+    img = None
+    try:
+        import tkinter as tk
+        p = DIR / "glass" / f"{name}_{size}.png"
+        if p.is_file():
+            img = tk.PhotoImage(file=str(p))
+    except Exception as e:  # noqa: BLE001
+        log.debug("glass icon %s unavailable: %s", name, e)
+    _cache[key] = img
+    return img
+
+
 def app_icon_ico() -> Optional[Path]:
     p = DIR / "mickey.ico"
     return p if p.is_file() else None
