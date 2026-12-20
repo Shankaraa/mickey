@@ -1,6 +1,6 @@
 """Mickey's pick by the clock (the Windows notification area).
 
-Click it to call Mickey. Right-click it for the menu: Ask Mickey, Voice on/off, Show me around again, Quit.
+Click it to call Mickey. Right-click it for the menu: Ask Mickey, Voice on/off, Settings, Show me around again, Quit.
 Windows only (plain ctypes, no extra package); elsewhere `start` returns None and nothing changes.
 Every menu action is handed to a callback on a fresh thread, so the tray never waits on the app.
 """
@@ -14,14 +14,15 @@ from ..core.log import get_logger
 
 log = get_logger("ui.tray")
 
-ASK, VOICE, TOUR, QUIT = 1, 2, 3, 4
+ASK, VOICE, TOUR, QUIT, SETTINGS = 1, 2, 3, 4, 5
 
 
 class Tray:
     def __init__(self, on_ask: Callable[[], None], on_quit: Callable[[], None],
                  on_voice: Optional[Callable[[bool], None]] = None, voice_on: Callable[[], bool] = lambda: False,
-                 on_tour: Optional[Callable[[], None]] = None):
+                 on_tour: Optional[Callable[[], None]] = None, on_settings: Optional[Callable[[], None]] = None):
         self.on_ask, self.on_quit, self.on_voice, self.voice_on, self.on_tour = on_ask, on_quit, on_voice, voice_on, on_tour
+        self.on_settings = on_settings
         self._tid = 0
         self._thread: Optional[threading.Thread] = None
 
@@ -30,13 +31,15 @@ class Tray:
         items = [(ASK, "Ask Mickey\tCtrl, Ctrl")]
         if self.on_voice is not None:
             items.append((VOICE, "Stop listening for “Mickey”" if self.voice_on() else "Listen for “Mickey”"))
+        if self.on_settings is not None:
+            items.append((SETTINGS, "Settings"))
         if self.on_tour is not None:
             items.append((TOUR, "Show me around again"))
         items += [(0, ""), (QUIT, "Quit Mickey")]
         return items
 
     def choose(self, item: int) -> None:
-        fn = {ASK: self.on_ask, QUIT: self.on_quit, TOUR: self.on_tour,
+        fn = {ASK: self.on_ask, QUIT: self.on_quit, TOUR: self.on_tour, SETTINGS: self.on_settings,
               VOICE: (lambda: self.on_voice(not self.voice_on())) if self.on_voice else None}.get(item)
         if fn is not None:
             threading.Thread(target=fn, daemon=True).start()

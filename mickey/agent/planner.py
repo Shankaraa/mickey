@@ -213,6 +213,14 @@ class Planner:
         self._no_tools: set[int] = set()      # clients (by id) whose server turned out not to support function calling
         self.multi = multi_enabled()
         self.followups: list[tuple[Action, Optional[tuple]]] = []   # extra actions from the last reply (see parse_followups)
+        self.save_dir = ""                     # Settings > Folders: where new files go when the user names no folder
+
+    def notes(self) -> str:
+        """The user's standing preferences, added to the instructions."""
+        if self.save_dir:
+            return (f"\nWhen a new file is saved and the user named no folder, save it in this folder: {self.save_dir}. "
+                    "Type the full path in the file name box of the Save dialog.")
+        return ""
 
     def _act_by_tool(self, client, msgs: list[dict]) -> Optional[dict]:
         """The model's next action as a native function call, or None to use the JSON-reply path instead."""
@@ -247,7 +255,7 @@ class Planner:
                 pass
 
     def preview(self, task: str, obs: Observation, context: str = "") -> Plan:
-        msgs = [{"role": "system", "content": PLAN_SYSTEM},
+        msgs = [{"role": "system", "content": PLAN_SYSTEM + self.notes()},
                 {"role": "user", "content": f"TASK: {redact(task)}\n{redact(context)}\n{screen_text(obs, 100)}"}]
         try:
             d = self.llm.chat_json(msgs, max_tokens=500)
@@ -283,7 +291,7 @@ class Planner:
             content = [{"type": "text", "text": user + "\nThe screenshot has the same element numbers drawn as marks "
                         "(mark N = element eN)."}, image_part(img)]
             client = self.vision
-        msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}]
+        msgs = [{"role": "system", "content": SYSTEM + self.notes()}, {"role": "user", "content": content}]
         last_err = ""
         for attempt in range(2):
             try:

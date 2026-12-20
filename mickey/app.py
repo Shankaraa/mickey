@@ -179,6 +179,7 @@ class App:
         self.store = Store()
         self.agent = build_agent(self.cfg, self.p, emit=self._on_agent_event, llm=llm, store=self.store,
                                  world_shadow=True)
+        self.agent.planner.save_dir = self.cfg.files.save_dir
         self.observer = self.agent.observer
         self.planner = self.agent.planner
         self.audit = self.agent.audit
@@ -351,6 +352,28 @@ class App:
                 self.tour = None
         self.ui.post("call", {"fn": make})
 
+    def reload_settings(self) -> None:
+        """Settings were saved (the settings page, the first-request setup): use them now, no restart."""
+        try:
+            from .core.config import load_config
+            from .core.llm import build_clients
+            self.cfg = load_config()
+            main, fast, vision = build_clients(self.cfg)
+            pl = self.agent.planner
+            pl.llm, pl.fast, pl.vision = main, fast, vision
+            pl.save_dir = self.cfg.files.save_dir
+        except Exception as e:  # noqa: BLE001
+            log.warning("could not apply the new settings: %s", e)
+
+    def show_settings(self) -> None:
+        def make(root=None):
+            from .ui import settings
+            try:
+                settings.open(self.ui.root, on_saved=self.reload_settings)
+            except Exception as e:  # noqa: BLE001
+                log.warning("settings window failed: %s", e)
+        self.ui.post("call", {"fn": make})
+
     def _start_tray(self) -> None:
         if not (self.cfg.ui.tray and self.tk_ui):
             return
@@ -358,7 +381,7 @@ class App:
             from .ui.tray import Tray
             t = Tray(on_ask=self._summon_threadsafe, on_quit=lambda: self.ui.post("quit", {}),
                      on_voice=self._tray_voice, voice_on=lambda: bool(self.talk is not None and self.talk.always),
-                     on_tour=self.show_tour)
+                     on_tour=self.show_tour, on_settings=self.show_settings)
             if t.start():
                 self.tray = t
         except Exception as e:  # noqa: BLE001
@@ -397,15 +420,7 @@ class App:
 
     def _setup_done(self, _saved) -> None:
         """Setup closed: use the model just chosen, then run the request that was waiting."""
-        try:
-            from .core.config import load_config
-            from .core.llm import build_clients
-            self.cfg = load_config()
-            main, fast, vision = build_clients(self.cfg)
-            pl = self.agent.planner
-            pl.llm, pl.fast, pl.vision = main, fast, vision
-        except Exception as e:  # noqa: BLE001
-            log.warning("could not switch to the new model: %s", e)
+        self.reload_settings()
         text, self._pending = self._pending, None
         if text:
             threading.Thread(target=self.submit, args=(text,), daemon=True).start()
@@ -825,6 +840,8 @@ class App:
             self.set_voice(bool(msg.get("on")))
         elif op == "tour":
             self.show_tour()
+        elif op == "settings":
+            self.show_settings()
         elif op == "forget":
             return self.forget_app(str(msg.get("app", "")), bool(msg.get("keep_recordings")))
         else:

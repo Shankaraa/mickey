@@ -122,6 +122,11 @@ class VoiceConfig:
 
 
 @dataclass
+class FilesConfig:
+    save_dir: str = ""                   # where Mickey saves a new file when you don't name a folder; "" = the app's own choice
+
+
+@dataclass
 class Config:
     llm: LLMConfig = field(default_factory=LLMConfig)
     safety: SafetyConfig = field(default_factory=SafetyConfig)
@@ -131,6 +136,7 @@ class Config:
     speed: SpeedConfig = field(default_factory=SpeedConfig)
     ui: UIConfig = field(default_factory=UIConfig)
     voice: VoiceConfig = field(default_factory=VoiceConfig)
+    files: FilesConfig = field(default_factory=FilesConfig)
     platform: str = "auto"               # auto | windows | linux | fake
     log_level: str = "INFO"
 

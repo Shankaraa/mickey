@@ -144,6 +144,30 @@ def cmd_ask(a) -> int:
     return cmd_run(a, summon=True)
 
 
+def cmd_settings(a) -> int:
+    """The settings page (in the running app, or on its own)."""
+    from .app import send_control
+    if send_control({"op": "settings"}, timeout=1.0) is not None:
+        return 0
+    try:
+        import ctypes
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except Exception:  # noqa: BLE001
+        pass
+    import tkinter as tk
+    from .ui import settings
+    try:
+        root = tk.Tk()
+    except Exception:  # noqa: BLE001 -- no display
+        print("No display here. `mickey config` lists and changes every setting.")
+        return 1
+    root.withdraw()
+    s = settings.open(root)
+    s.top.bind("<Destroy>", lambda e: root.quit() if e.widget is s.top else None)
+    root.mainloop()
+    return 0
+
+
 def cmd_tour(a) -> int:
     """Shows the first-run intro again (in the running app, or by starting it)."""
     from .app import send_control
@@ -1206,6 +1230,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("welcome", help="open the welcome and setup window")
     sub.add_parser("ask", help="open the chat (starts Mickey first if it is not running)")
     sub.add_parser("tour", help="show the first-run intro again")
+    sub.add_parser("settings", help="open the settings page")
     for n in ("toggle", "stop", "status", "release", "recordings", "mcp", "mcp-resume"):
         sub.add_parser(n)
     sp = sub.add_parser("use", help="switch model server: deepseek, openai, openrouter, vllm, ollama, llamacpp, lmstudio")
@@ -1300,7 +1325,7 @@ def main(argv=None) -> int:
         return cmd_run(a)
     if cmd in ("toggle", "stop", "status"):
         return _forward(cmd)
-    table = {"do": cmd_do, "guide": lambda x: cmd_do(x, "guide"), "dry-run": cmd_dry_run, "setup": cmd_setup, "welcome": cmd_welcome, "ask": cmd_ask, "tour": cmd_tour, "languages": cmd_languages, "voice-check": cmd_voice_check, "update": cmd_update, "listen": cmd_listen, "wake": cmd_wake, "voice": cmd_voice, "autostart": cmd_autostart, "use": cmd_use, "models": cmd_models, "feedback": cmd_feedback, "record": cmd_record,
+    table = {"do": cmd_do, "guide": lambda x: cmd_do(x, "guide"), "dry-run": cmd_dry_run, "setup": cmd_setup, "welcome": cmd_welcome, "ask": cmd_ask, "tour": cmd_tour, "settings": cmd_settings, "languages": cmd_languages, "voice-check": cmd_voice_check, "update": cmd_update, "listen": cmd_listen, "wake": cmd_wake, "voice": cmd_voice, "autostart": cmd_autostart, "use": cmd_use, "models": cmd_models, "feedback": cmd_feedback, "record": cmd_record,
              "replay": cmd_replay, "recordings": cmd_recordings, "train": cmd_train, "map": cmd_map, "reflex": cmd_reflex, "cards": cmd_cards, "bench": cmd_bench,
              "demo": cmd_demo, "program-demo": cmd_program_demo, "mcp": cmd_mcp,
              "doctor": cmd_doctor, "release": cmd_release, "config": cmd_config,
