@@ -356,19 +356,10 @@ def site_assets():
     p = dst / "pick.png"; st.pick_rich(720).save(p); out.append(p)
     for name in ("how-it-works-light.png", "how-it-works-dark.png", "social-preview.png"):
         shutil.copy(OUT / name, dst / name); out.append(dst / name)
-    # the site's own animation: the same scene without the left column (the page has that as text), cropped to the product
-    global SHOW_WORDS
-    SHOW_WORDS = False
-    try:
-        for theme in ("light", "dark"):
-            use(theme)
-            t0 = 1.6                                   # start with the list already in place, so the first frame is a picture, not an empty box
-            frames = [scene(t0 + i / 15).crop((560, 40, 1600, 800)).resize((780, 570), Image.LANCZOS) for i in range(int((DUR - t0) * 15))]
-            durs = [66] * len(frames); durs[-1] = 2200
-            p = dst / f"flow-{theme}.webp"
-            frames[0].save(p, save_all=True, append_images=frames[1:], duration=durs, loop=0, quality=78, method=4); out.append(p)
-    finally:
-        SHOW_WORDS = True
+    shutil.copy(ROOT / "mickey" / "ui" / "icons" / "pick_base.png", dst / "pick_base.png"); out.append(dst / "pick_base.png")
+    m = Image.open(ROOT / "mickey" / "ui" / "icons" / "pick_m.png").convert("L")        # the M as dark ink on a transparent background, for the page's CSS faces
+    ink = Image.new("RGBA", m.size, (42, 32, 20, 0)); ink.putalpha(m)
+    ink.crop(ink.getbbox()).save(dst / "m-ink.png"); out.append(dst / "m-ink.png")
     shutil.copy(ROOT / "mickey" / "ui" / "icons" / "mickey.ico", dst / "favicon.ico")
     shutil.copy(ROOT / "mickey" / "ui" / "icons" / "mickey_256.png", dst / "icon-256.png")
     out += [dst / "favicon.ico", dst / "icon-256.png"]

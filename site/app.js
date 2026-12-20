@@ -26,14 +26,6 @@
 
   function none(why) {
     if (line) line.textContent = why;
-    var os = platform();
-    if (main) {
-      main.textContent = "Install from source";
-      main.href = "https://github.com/" + REPO + "#get-started";
-    }
-    var ghost = document.getElementById("cta-ghost");
-    if (ghost) ghost.style.display = "none";
-    if (note) note.textContent = "There is no download yet: " + why.toLowerCase().replace(/\.$/, "") + ". Early alpha.";
   }
 
   fetch("https://api.github.com/repos/" + REPO + "/releases/latest", { headers: { Accept: "application/vnd.github+json" }, referrerPolicy: "no-referrer", credentials: "omit" })
@@ -44,6 +36,8 @@
       var lin = pick(assets, [/\.AppImage$/i]);
       var sums = pick(assets, [/^SHA256SUMS$/]);
       var cards = document.querySelectorAll("#downloads .card[data-os]");
+      var box = document.getElementById("downloads");
+      if (box) box.hidden = false;
       for (var i = 0; i < cards.length; i++) {
         var os = cards[i].getAttribute("data-os");
         var a = os === "windows" ? win : os === "linux" ? lin : null;
@@ -68,11 +62,31 @@
       var os = platform(), best = os === "windows" ? win : os === "linux" ? lin : null;
       if (main) {
         if (best) { main.href = best.browser_download_url; main.textContent = "Download for " + (os === "windows" ? "Windows" : "Linux"); }
-        else { main.href = "#download"; main.textContent = os === "macos" ? "Not on Mac yet" : "Download"; }
+        else { main.href = "#start"; main.textContent = os === "macos" ? "Not on Mac yet" : "Get started"; }
       }
       if (note) note.textContent = rel.tag_name + (rel.prerelease ? " (pre-release)" : "") + ". Early alpha. It will meet apps it can't handle yet.";
     })
     .catch(function (e) {
-      none(String(e && e.message) === "404" ? "No release has been published yet." : "The latest release could not be read just now.");
+      if (String(e && e.message) !== "404") none("The latest release could not be read just now. The releases page has it.");
     });
+
+  // Small touches. None of them stores anything or sends anything.
+  var theme = document.getElementById("theme");
+  if (theme) theme.addEventListener("click", function () {
+    var root = document.documentElement;
+    var dark = root.getAttribute("data-theme") === "dark" || (!root.getAttribute("data-theme") && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    root.setAttribute("data-theme", dark ? "light" : "dark");
+  });
+  var copy = document.querySelector("[data-copy]");
+  if (copy) copy.addEventListener("click", function () {
+    var text = copy.parentNode.querySelector("code").innerText.replace(/\s+#.*$/gm, "");
+    var done = function () { copy.textContent = "Copied"; setTimeout(function () { copy.textContent = "Copy"; }, 1600); };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {}); else done();
+  });
+  if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.12 });
+    document.querySelectorAll(".tile, .steps li, .faces figure, .shots, .table, .code").forEach(function (el) { el.classList.add("reveal"); io.observe(el); });
+  }
 })();

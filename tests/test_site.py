@@ -76,7 +76,8 @@ class SiteTest(unittest.TestCase):
 
     def test_it_says_only_what_is_true_today(self):
         html = (SITE / "index.html").read_text(encoding="utf-8")
-        text = re.sub(r"<[^>]+>", " ", html)
+        import html as _h
+        text = _h.unescape(re.sub(r"<[^>]+>", " ", html))
         # no model is called tested until someone sends a report
         for cell in re.findall(r'<span class="nt">([^<]+)</span>', html):
             self.assertTrue(cell.lower().startswith("not tested"), cell)
