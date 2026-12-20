@@ -129,7 +129,7 @@ h3 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.005em; font-weight: 600
 .faces figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 20px 20px 16px; text-align: center; }
 .faces .pk { width: min(112px, 70%); margin: 0 auto 6px; }
 .faces figcaption { font-weight: 600; font-size: 16px; }
-@media (max-width: 640px) { .faces { grid-template-columns: repeat(2, 1fr); } }
+
 .shots { margin: 0; }
 .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
 .shots figure { margin: 0; }
@@ -333,3 +333,17 @@ h3 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.005em; font-weight: 600
   .shots figure { flex: 0 0 84%; scroll-snap-align: center; }
 }
 .block { padding: clamp(32px, 5vw, 56px) 0; }
+
+/* one small row of eight faces; on a phone the row scrolls sideways */
+.faces { grid-template-columns: repeat(8, 1fr); gap: 8px; }
+.faces figure { padding: 12px 4px 10px; border-radius: 18px; }
+.faces .pk { width: min(76px, 82%); margin: 0 auto 4px; }
+.faces figcaption { font-size: 13px; }
+@media (max-width: 900px) {
+  .faces { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; margin-inline: -20px; padding: 0 20px 8px; scrollbar-width: none; }
+  .faces::-webkit-scrollbar { display: none; }
+  .faces figure { flex: 0 0 92px; scroll-snap-align: start; }
+}
+.matrix tr.dates th, .matrix tr.dates td { font-size: 15px; line-height: 1.35; vertical-align: top; }
+.matrix tr.dates td small { display: block; color: var(--faint); font-size: 12.5px; margin-top: 2px; }
+.matrix tr.dates td { border-top: 2px solid var(--line); }
