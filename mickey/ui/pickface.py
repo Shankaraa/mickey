@@ -35,6 +35,8 @@ _PHASE = (0.0, 1.7, 3.4, 5.1)
 
 
 def available() -> bool:
+    if (DIR / "glass" / "awake_128.png").is_file():
+        return True
     return all((DIR / n).is_file() for n in ("pick_base.png", "pick_m.png", "pickface.json"))
 
 
@@ -107,12 +109,40 @@ def _glyph(face: str, d: ImageDraw.ImageDraw, cx: float, cy: float, r: float, t:
         d.arc((cx - 0.25 * r, cy - 0.52 * r, cx + 0.25 * r, cy + 0.20 * r), 180, 360, fill=ink, width=int(r * 0.13))
 
 
+GLASS_FACE = {"idle": "awake", "acting": "awake", "listening": "listening", "thinking": "thinking", "asking": "asking",
+              "done": "done", "stopped": "stopped", "error": "error", "locked": "locked", "fast": "fast"}
+
+
+@functools.lru_cache(maxsize=16)
+def _glass(face: str) -> Optional[Image.Image]:
+    p = DIR / "glass" / f"{GLASS_FACE.get(face, 'awake')}_128.png"
+    return Image.open(p).convert("RGBA") if p.is_file() else None
+
+
 def render(face: str = "idle", size: int = 64, t: float = 0.0, level: float = 0.5, scale: float = 1.0,
            shadow: bool = False) -> Image.Image:
-    """The pick showing `face`, as an RGBA image `size` px square. `t` (seconds) turns the ring and moves the bars; `level` (0..1) is
-    how loud the voice is. `scale` < 1 leaves a margin round the pick (the pointer uses it so the shadow fits). The pick leans left."""
+    """The pick showing `face`, as an RGBA image `size` px square: the black glass pick, its lens lit in the state's colour.
+    `t` (seconds) and `level` (0..1, how loud the voice is) make it breathe while listening and thinking. `scale` < 1 leaves a
+    margin round the pick (the pointer uses it so the shadow fits)."""
     if face not in FACES:
         face = "idle"
+    g = _glass(face)
+    if g is not None:
+        k = scale
+        if face == "listening":
+            k *= 0.94 + 0.06 * clamp01(level) * (0.5 + 0.5 * math.sin(t * 9.0))
+        elif face == "thinking":
+            k *= 0.97 + 0.03 * math.sin(t * 4.0)
+        big = size * SS
+        bs = max(8, int(big * k))
+        canvas = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+        canvas.alpha_composite(g.resize((bs, bs), Image.LANCZOS), ((big - bs) // 2, (big - bs) // 2))
+        if shadow:
+            sh = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+            sh.putalpha(canvas.getchannel("A").point(lambda v: int(v * 0.35)))
+            sh = ImageChops.offset(sh, 0, int(size * 0.035 * SS)).filter(ImageFilter.GaussianBlur(size * 0.03 * SS))
+            canvas = Image.alpha_composite(sh, canvas)
+        return canvas.resize((size, size), Image.LANCZOS)
     base_img, _m, info = _assets()
     big = size * SS
     bs = max(8, int(big * scale))

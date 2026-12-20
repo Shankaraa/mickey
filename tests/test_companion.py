@@ -79,14 +79,9 @@ class DrawTest(unittest.TestCase):
         self.assertLessEqual(abs(top - c.TIP[1]), 3)
         self.assertLessEqual(abs(sum(xs) / len(xs) - c.TIP[0]), 3)
 
-    def test_ask_and_done_show_in_the_disc_and_busy_shows_the_m(self):
-        from mickey.ui import pickface
-        cx, cy, r = pickface.disc_of(c.SIZE, c.FACE_SCALE)
-        probe = (int(cx), int(cy - r * 0.6))                          # inside the disc, clear of the glyph
-        near = lambda got, want: all(abs(g - w) <= 16 for g, w in zip(got[:3], want))      # a 64 px image is anti-aliased
-        self.assertTrue(near(c.render("", "ask").getpixel(probe), (255, 138, 76)), c.render("", "ask").getpixel(probe))
-        self.assertTrue(near(c.render("", "happy").getpixel(probe), (76, 195, 138)), c.render("", "happy").getpixel(probe))
-        self.assertTrue(near(c.render("", "busy").getpixel(probe), (255, 206, 84)), c.render("", "busy").getpixel(probe))
+    def test_ask_done_and_busy_each_look_different(self):
+        imgs = [c.render("", m).tobytes() for m in ("ask", "happy", "busy")]
+        self.assertEqual(len(set(imgs)), 3)
 
     def test_listening_and_thinking_are_animated_faces(self):
         a = c.face_image("listening", 0.0, 0.9)
@@ -97,12 +92,10 @@ class DrawTest(unittest.TestCase):
         for st in ("listening", "thinking", "acting", "confirm", "done", "error", "stopped", "guide"):
             self.assertIn(c.FACE_FOR_STATE[st], __import__("mickey.ui.pickface", fromlist=["FACES"]).FACES)
 
-    def test_the_pick_keeps_its_brown_in_every_state(self):
-        from mickey.ui import pickface
-        cx, cy, r = pickface.disc_of(c.SIZE, c.FACE_SCALE)
+    def test_the_pick_is_the_black_glass_pick_in_every_state(self):
         for mood in ("busy", "ask", "happy"):
-            px = c.render("", mood).getpixel((int(cx - 1.35 * r), int(cy + 0.2 * r)))       # on the pick, beside the disc
-            self.assertTrue(px[0] > px[1] > px[2], (mood, px))        # brown: red > green > blue
+            px = c.render("", mood).getpixel((c.SIZE // 2 - 12, c.SIZE // 2))    # on the glass, beside the lens
+            self.assertTrue(max(px[:3]) < 90, (mood, px))
 
     def test_missing_face_files_fall_back_to_a_plain_pick(self):
         saved = dict(c._STATIC)

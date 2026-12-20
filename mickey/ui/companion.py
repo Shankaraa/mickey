@@ -29,7 +29,7 @@ from typing import Optional
 from PIL import Image, ImageDraw
 
 SIZE = 64              # the window, in pixels (the pick plus room for its shadow)
-TIP = (27, 5)          # where the pick's point is inside the window: top, a little left of centre (it leans left). It rests on the target.
+TIP = (29, 6)          # where the glass pick's top is inside the window, as on the website's cursor. It rests on the target.
 PARK_OFFSET = 6        # how far below-right of the target's centre the tip rests
 
 TRAVEL_MIN_MS, TRAVEL_MAX_MS = 140, 340
