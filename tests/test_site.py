@@ -103,7 +103,8 @@ class SiteTest(unittest.TestCase):
         cards = re.findall(r'<article class="card" data-os="(\w+)">.*?data-link href="([^"]+)"', html, re.S)
         self.assertEqual({o for o, _ in cards}, {"windows", "linux"})
         for _, href in cards:
-            self.assertEqual(href, "https://github.com/Shankaraa/mickey/releases")
+            self.assertEqual(href, "https://github.com/Shankaraa/mickey/releases/latest")
+        self.assertEqual(html.count('href="https://github.com/Shankaraa/mickey/releases">All releases</a>'), 2)
 
     def test_every_extra_page_is_dated_links_home_loads_nothing_external_and_never_says_no_when_it_means_not_checked(self):
         pages = sorted(SITE.glob("*/index.html"))

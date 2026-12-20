@@ -46,7 +46,7 @@
         var meta = cards[i].querySelector("[data-meta]");
         if (a && link) {
           link.href = a.browser_download_url;
-          link.textContent = "Download" + size(a.size);
+          link.textContent = "Download latest stable" + size(a.size);
           if (meta) meta.textContent = a.name;
         } else if (link) {
           link.href = rel.html_url || RELEASES;
