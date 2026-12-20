@@ -62,36 +62,48 @@ class FlightTest(unittest.TestCase):
 
 
 class DrawTest(unittest.TestCase):
-    def test_every_mood_draws_a_transparent_square_image(self):
-        for mood in ("busy", "ask", "happy"):
-            img = c.render("#7c9cff", mood)
+    def test_every_mood_is_a_transparent_square_pick(self):
+        for mood in ("busy", "ask", "happy", "done"):
+            img = c.render("", mood)
             self.assertEqual(img.size, (c.SIZE, c.SIZE))
             self.assertEqual(img.mode, "RGBA")
             alpha = img.getchannel("A")
-            self.assertEqual(alpha.getpixel((c.SIZE - 1, 0)), 0, "the corner away from the arrow is see-through")
-            self.assertEqual(alpha.getpixel((10, 18)), 255, "the body is solid")
+            self.assertEqual(alpha.getpixel((0, 0)), 0, "the corners are see-through")
+            self.assertEqual(alpha.getpixel((c.SIZE // 2, c.SIZE // 2)), 255, "the middle of the pick is solid")
 
-    def test_mickey_keeps_his_own_fur_in_every_state(self):
-        fur = c._hex(c.PALETTE["F"])
-        x, y = c.MARGIN + 6 * c.PX, c.MARGIN + 9 * c.PX         # an art pixel inside the body
-        for colour, mood in (("#7c9cff", "busy"), ("#f5b14c", "ask"), ("#4cc38a", "happy")):
-            self.assertEqual(c.render(colour, mood).getpixel((x, y)), fur, mood)
+    def test_the_point_is_at_the_top_centre_where_TIP_says(self):
+        img = c.render("", "busy")
+        alpha = img.getchannel("A")
+        top = next(y for y in range(c.SIZE) if max(alpha.getpixel((x, y)) for x in range(c.SIZE)) > 128)
+        xs = [x for x in range(c.SIZE) if alpha.getpixel((x, top + 1)) > 128]
+        self.assertLessEqual(abs(top - c.TIP[1]), 3)
+        self.assertLessEqual(abs(sum(xs) / len(xs) - c.TIP[0]), 3)
 
-    def test_the_badge_carries_the_state_colour_and_busy_has_none(self):
-        def has(img, colour):
-            return c._hex(colour) in set(img.getdata())
-        self.assertTrue(has(c.render("#f5b14c", "ask"), "#f5b14c"))
-        self.assertTrue(has(c.render("#4cc38a", "happy"), "#4cc38a"))
-        self.assertFalse(has(c.render("#7c9cff", "busy"), "#7c9cff"))
+    def test_ask_and_done_carry_a_badge_and_busy_does_not(self):
+        def corner(mood):                                            # the bottom-right quarter, where the badge sits
+            im = c.render("", mood).crop((c.SIZE * 3 // 5, c.SIZE * 3 // 5, c.SIZE, c.SIZE))
+            return set(im.getdata())
+        amber, green = (255, 138, 76, 255), (76, 195, 138, 255)
+        self.assertIn(amber, corner("ask"))
+        self.assertIn(green, corner("happy"))
+        self.assertNotIn(amber, corner("busy"))
+        self.assertNotIn(green, corner("busy"))
 
-    def test_art_uses_only_mickeys_palette_and_fits_the_window(self):
+    def test_the_pick_keeps_its_brown_in_every_state(self):
         for mood in ("busy", "ask", "happy"):
-            grid = c.art(mood)
-            self.assertTrue(set("".join(grid)) <= set(c.PALETTE) | {"."}, mood)
-            self.assertLessEqual(c.MARGIN + (max(map(len, grid)) + 1) * c.PX, c.SIZE)
-            self.assertLessEqual(c.MARGIN + (len(grid) + 1) * c.PX, c.SIZE)
-        self.assertEqual(c.art()[0][0], "O", "the tip is the top-left art pixel, which TIP points at")
-        self.assertEqual(c.TIP, (c.MARGIN, c.MARGIN))
+            px = c.render("", mood).getpixel((c.SIZE // 2 - 12, c.SIZE // 2 + 6))
+            self.assertTrue(px[0] > px[1] > px[2], (mood, px))        # brown: red > green > blue
+
+    def test_a_missing_sprite_falls_back_to_a_plain_pick(self):
+        saved = dict(c._SPRITES)
+        c._SPRITES.clear()
+        try:
+            with mock.patch("mickey.ui.iconset.DIR", __import__("pathlib").Path("/nonexistent")):
+                img = c.render("", "busy")
+            self.assertEqual(img.size, (c.SIZE, c.SIZE))
+            self.assertIsNotNone(img.getbbox())
+        finally:
+            c._SPRITES.clear(); c._SPRITES.update(saved)
 
     def test_every_state_maps_to_a_theme_colour_and_a_mood(self):
         from mickey.ui import theme

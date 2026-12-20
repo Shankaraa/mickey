@@ -20,14 +20,16 @@ class Theme:
     warn: str
     danger: str
     border: str
+    on_accent: str = "#ffffff"       # text on an accent-coloured button or badge
     font: str = "Inter"
     mono: str = "JetBrains Mono"
 
 
-DARK = Theme(bg="#111214", surface="#1b1d21", text="#f2f3f5", subtle="#9aa0a8", accent="#7c9cff",
-             ok="#4cc38a", warn="#f5b14c", danger="#ff6b6b", border="#2a2d33")
-LIGHT = Theme(bg="#ffffff", surface="#f5f6f8", text="#15171a", subtle="#5f6670", accent="#3a63f0",
-              ok="#1f9d63", warn="#b7791f", danger="#d64545", border="#e3e5e8")
+# The palette is the pick's (docs/BRAND.md): gold on dark surfaces, the pick's own brown on light ones, with warm greys.
+DARK = Theme(bg="#151316", surface="#201d21", text="#f6f1eb", subtle="#a8a19a", accent="#ffce54",
+             ok="#4cc38a", warn="#ff8a4c", danger="#ff6b6b", border="#332f34", on_accent="#2a2420")
+LIGHT = Theme(bg="#ffffff", surface="#f7f3ee", text="#1d1a17", subtle="#6b645d", accent="#8a5a3c",
+              ok="#1f9d63", warn="#c2521f", danger="#d64545", border="#e6dfd7", on_accent="#ffffff")
 
 # state → (label, colour attribute). The label is what the HUD says; the colour reinforces it.
 STATES = {

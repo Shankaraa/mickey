@@ -26,6 +26,20 @@ class IconFiles(unittest.TestCase):
         with Image.open(iconset.DIR / "mickey_256.png") as im:
             self.assertEqual(im.size, (256, 256))
 
+    def test_the_pointer_sprites_and_app_icon_are_the_pick(self):
+        from mickey.ui import companion
+        for mood in ("busy", "ask", "done"):
+            with Image.open(iconset.DIR / f"cursor_{mood}.png") as im:
+                self.assertEqual(im.size, (companion.SIZE, companion.SIZE), mood)
+                self.assertEqual(im.mode, "RGBA")
+        with Image.open(iconset.app_icon_ico()) as ico:
+            self.assertTrue({(16, 16), (32, 32), (256, 256)} <= set(ico.info.get("sizes", {(256, 256)})))
+
+    def test_the_brand_sources_the_build_script_needs_are_in_the_repo(self):
+        root = Path(__file__).resolve().parents[1]
+        for rel in ("assets/brand/pick.svg", "assets/brand/m-source.png", "assets/build/make_brand.py", "docs/BRAND.md"):
+            self.assertTrue((root / rel).is_file(), rel)
+
     def test_unknown_names_are_safe(self):
         self.assertIsNone(iconset.path("nope", 32))
         self.assertIsNone(iconset.load("nope", 32))

@@ -423,7 +423,7 @@ class Overlay:
         btns = tk.Frame(f, bg=t.surface)
         btns.pack(fill="x")
         self.card_btns = btns
-        self.card_ok = tk.Button(btns, text="Do it  ⏎", font=self.f_body, bg=t.accent, fg="#ffffff", relief="flat",
+        self.card_ok = tk.Button(btns, text="Do it  ⏎", font=self.f_body, bg=t.accent, fg=t.on_accent, relief="flat",
                                  activebackground=t.accent, padx=12, pady=4, command=self._card_enter)
         self.card_cancel = tk.Button(btns, text="Cancel  Esc", font=self.f_body, bg=t.bg, fg=t.text, relief="flat",
                                      padx=12, pady=4, command=lambda: self._answer(None))
@@ -476,7 +476,7 @@ class Overlay:
         self.plan_note.pack(fill="x", pady=(0, 8))
         b = tk.Frame(f, bg=t.surface)
         b.pack(fill="x")
-        tk.Button(b, text="Go  ⏎", font=self.f_body, bg=t.accent, fg="#ffffff", relief="flat", padx=14, pady=4,
+        tk.Button(b, text="Go  ⏎", font=self.f_body, bg=t.accent, fg=t.on_accent, relief="flat", padx=14, pady=4,
                   activebackground=t.accent, command=lambda: self._plan_answer(True)).pack(side="right")
         tk.Button(b, text="Cancel  Esc", font=self.f_body, bg=t.bg, fg=t.text, relief="flat", padx=12, pady=4,
                   command=lambda: self._plan_answer(None)).pack(side="right", padx=(0, 8))
@@ -741,7 +741,7 @@ class Overlay:
         for o in options[:9]:
             r = Rect.from_list(o["rect"])
             b = _make_overlay(self.root)
-            lb = tk.Label(b, text=str(o["mark"]), font=self.f_badge, fg="#ffffff", bg=self.t.accent, padx=6, pady=0,
+            lb = tk.Label(b, text=str(o["mark"]), font=self.f_badge, fg=self.t.on_accent, bg=self.t.accent, padx=6, pady=0,
                           cursor="hand2")
             lb.pack()
             lb.bind("<Button-1>", lambda e, m=o["mark"]: self._pick(m))
@@ -782,7 +782,8 @@ class Overlay:
             self.card_entry.bind("<Return>", lambda e: self._card_enter())
             self.card_entry.bind("<Escape>", lambda e: self._answer(None))
         if ok_text:
-            self.card_ok.configure(text=ok_text, bg=self.t.danger if danger else self.t.accent)
+            self.card_ok.configure(text=ok_text, bg=self.t.danger if danger else self.t.accent,
+                                   fg="#ffffff" if danger else self.t.on_accent)
             self.card_ok.pack(side="right")
         else:
             self.card_ok.pack_forget()

@@ -11,8 +11,9 @@ Rules it keeps:
   * It is masked out of Mickey's own screenshots, like every other overlay surface (the overlay registers it).
   * `reduce_motion` makes it jump instead of fly. `MICKEY_COMPANION=0` turns it off.
   * It parks a little below-right of the target, so it points at the control without covering its label.
-  * It is Mickey: the same pixel-art mouse and palette as the app's icons, shaped as a pointer. He keeps his colours in
-    every state; a small badge ("!" for "needs your OK", a sparkle for "done") and his face say what is going on.
+  * It is the Mickey pick, the same mark as the app icon (docs/BRAND.md). The pick keeps its look in every state; a
+    small round badge ("!" for "needs your OK", a tick for "done") says what is going on, so colour is never the only
+    signal. The sprites are built by assets/build/make_brand.py and shipped in ui/icons.
 
 The geometry and the drawing are plain functions with no display, so they are unit tested; the Tk part is thin.
 """
@@ -26,8 +27,8 @@ from typing import Optional
 
 from PIL import Image, ImageDraw
 
-SIZE = 44              # the window, in pixels (art plus room for the shadow)
-TIP = (2, 2)           # where the arrow's tip is inside the window (MARGIN, MARGIN)
+SIZE = 64              # the window, in pixels (the pick plus room for its shadow)
+TIP = (32, 4)          # where the pick's point is inside the window: top centre. It rests on the target.
 PARK_OFFSET = 6        # how far below-right of the target's centre the tip rests
 
 TRAVEL_MIN_MS, TRAVEL_MAX_MS = 140, 340
@@ -101,114 +102,39 @@ def flight_path(start: tuple[int, int], end: tuple[int, int], ms: int, frame_ms:
 
 # ------------------------------------------------------------------------------------------------ drawing
 # Mickey's own palette (docs/ICONS.md): cocoa fur, dark outline, cream belly, pink ears and blush, teal cable tail.
-PALETTE = {
-    "O": "#3c221e",   # outline
-    "F": "#b07e60",   # fur
-    "S": "#92624a",   # fur shade
-    "C": "#f4e2ce",   # cream belly
-    "P": "#fa8c96",   # pink: inner ear, nose
-    "L": "#ffbec4",   # light pink: blush
-    "W": "#ffffff",   # eye shine
-    "E": "#28223a",   # eyes
-    "T": "#3cd2be",   # teal cable
-    "D": "#1e968c",   # teal shade (the plug)
-}
-
-# The pointer, drawn as Mickey: an arrow-shaped little mouse with a round ear on its back, a face, a cream belly and
-# his teal cable tail. One character per pixel; "." is see-through. Drawn at PX screen pixels per art pixel, with no
-# smoothing, so it matches the pixel-art icons. The face rows are filled in per mood by `_face`.
-_ART = [
-    "O...............",
-    "OO..............",
-    "OFO....OOO......",
-    "OFFO..OPPPO.....",
-    "OFFFO.OPPPO.....",
-    "OFFFFOOPPO......",
-    "OFFFFFFOO.......",
-    "OFFFFFFFO.......",
-    "OFFFFFFFFO......",
-    "OFFFFFFFFFO.....",
-    "OSFCCCFFFFFO....",
-    "OSFCCCFFOOOOO...",
-    "OSFFCFFFO.......",
-    "OSSOOSFFFO......",
-    "OSO..OSFFO......",
-    "OO....OSFFO.....",
-    "OTT...OSFFO.....",
-    ".TT....OSSO.....",
-    "..TDD...OO......",
-    "...DD...........",
-]
-PX = 2                 # screen pixels per art pixel
-MARGIN = 2             # room for the 1-pixel drop shadow
+_SPRITES: dict = {}
 
 
-def _face(rows: list[str], mood: str) -> list[str]:
-    g = [list(r) for r in rows]
-
-    def put(x, y, c):
-        g[y][x] = c
-    if mood == "happy":                    # closed, smiling eyes: ^ ^
-        for x in (2, 5):
-            put(x, 7, "E"), put(x + 1, 6, "E")
-    elif mood == "ask":                    # wide eyes, with shine
-        for x in (2, 5):
-            put(x, 6, "W"), put(x, 7, "E"), put(x + 1, 7, "E"), put(x + 1, 6, "E")
-    else:                                  # busy: tall bean eyes, focused
-        for x in (2, 5):
-            put(x, 6, "E"), put(x, 7, "E")
-    put(4, 8, "P")                         # nose
-    put(1, 8, "L"), put(7, 8, "L")         # blush
-    return ["".join(r) for r in g]
+def _sprite_name(mood: str) -> str:
+    return {"happy": "done", "done": "done", "ask": "ask"}.get(mood, "busy")
 
 
-def art(mood: str = "busy") -> list[str]:
-    """The pixel grid for a mood (for tests and previews)."""
-    return _face(_ART, mood)
+def _fallback() -> Image.Image:
+    """If the sprite file is missing (a broken install), a plain brown pick, so the companion still shows."""
+    img = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+    d.polygon([(32, 4), (52, 46), (44, 58), (20, 58), (12, 46)], fill=(176, 122, 88, 255), outline=(60, 34, 30, 255))
+    d.ellipse([24, 36, 40, 52], fill=(255, 206, 84, 255))
+    return img
+
+
+def render(colour: str = "", mood: str = "busy") -> Image.Image:
+    """The companion as an RGBA image of SIZE x SIZE: the Mickey pick for `mood` ("busy", "ask" or "happy"/"done").
+    `colour` is kept for callers of the old pixel-art companion and is ignored: the badge colours are in the sprite."""
+    name = _sprite_name(mood)
+    if name not in _SPRITES:
+        try:
+            from . import iconset
+            p = iconset.DIR / f"cursor_{name}.png"
+            im = Image.open(p).convert("RGBA")
+            _SPRITES[name] = im if im.size == (SIZE, SIZE) else im.resize((SIZE, SIZE), Image.LANCZOS)
+        except Exception:  # noqa: BLE001 -- never let a missing file stop the flight
+            _SPRITES[name] = _fallback()
+    return _SPRITES[name].copy()
 
 
 def _hex(c: str, a: int = 255) -> tuple[int, int, int, int]:
     c = c.lstrip("#")
     return int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16), a
-
-
-def render(colour: str = "#7c9cff", mood: str = "busy") -> Image.Image:
-    """The companion as an RGBA image of SIZE x SIZE: pixel-art Mickey as a pointer, with a hard 1-pixel shadow.
-    Mickey keeps his own colours in every state; `colour` (the state's theme colour) only paints the small badge:
-    "!" when he needs your OK (mood "ask") and a sparkle when he is done (mood "happy")."""
-    img = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    grid = art(mood)
-    for y, row in enumerate(grid):                     # shadow first, one art pixel down-right
-        for x, ch in enumerate(row):
-            if ch != ".":
-                x0, y0 = MARGIN + (x + 1) * PX, MARGIN + (y + 1) * PX
-                d.rectangle([x0, y0, x0 + PX - 1, y0 + PX - 1], fill=(0, 0, 0, 70))
-    for y, row in enumerate(grid):
-        for x, ch in enumerate(row):
-            if ch != ".":
-                x0, y0 = MARGIN + x * PX, MARGIN + y * PX
-                d.rectangle([x0, y0, x0 + PX - 1, y0 + PX - 1], fill=_hex(PALETTE[ch]))
-    if mood in ("ask", "happy"):
-        _badge(d, colour, mood)
-    return img
-
-
-# The badge sits top-right, clear of the art, so the target under the tip stays visible.
-_BANG = ["OOOO", "OXXO", "OXXO", "OXXO", "OOOO", "OXXO", "OOOO"]
-_SPARK = ["..O..", ".OXO.", "OXXXO", ".OXO.", "..O.."]
-
-
-def _badge(d: ImageDraw.ImageDraw, colour: str, mood: str) -> None:
-    shape = _BANG if mood == "ask" else _SPARK
-    bx, by = SIZE - MARGIN - len(shape[0]) * PX - 2, MARGIN
-    for y, row in enumerate(shape):
-        for x, ch in enumerate(row):
-            if ch == ".":
-                continue
-            fill = _hex(PALETTE["O"]) if ch == "O" else _hex(colour)
-            x0, y0 = bx + x * PX, by + y * PX
-            d.rectangle([x0, y0, x0 + PX - 1, y0 + PX - 1], fill=fill)
 
 
 MOOD_FOR_STATE = {"acting": "busy", "step": "busy", "guide": "busy", "confirm": "ask", "asking": "ask",
