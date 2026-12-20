@@ -33,6 +33,7 @@ Windows and Linux installers, checked with a SHA-256 file and a build attestatio
 | **Talks back** *(opt-in)* | `mickey config ui.narrate_voice=true`: a short spoken line when it is done, needs your OK, or stops |
 | **Speaks to you** *(experimental)* | Hold `Ctrl+Shift+M` and talk: a level meter shows it hears you, it is transcribed on your machine, and the words wait in the bar for your Enter. Not yet tried with a real microphone ([hardware tests](../docs/HARDWARE_TESTS.md)) |
 | **Your language** *(experimental)* | Hindi, Tamil and 12 more: `mickey languages`. Accuracy with real speakers is not measured yet ([details](../docs/LANGUAGES.md)) |
+| **Knows the everyday shortcuts** | Built-in muscle memory: say "copy", "paste", "save", "new folder", "rename", "show the desktop", "snap this window left", "take a screenshot" or "right click here" and it is done at once, with no model and no screen read, only where the shortcut means that (Ctrl+B is bold in Word, not in a browser; terminals never get copy or paste). After a right-click, "copy" or "rename" closes the menu first. Anything that closes, deletes or locks still asks. The full list: `mickey shortcuts` |
 | **Gets faster with practice** *(experimental)* | Muscle memory: controls it clicks again and again become reflexes. Opt-in with `MICKEY_REFLEX=1` |
 
 ## Five steps and a gate

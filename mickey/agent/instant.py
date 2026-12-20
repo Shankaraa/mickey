@@ -8,8 +8,15 @@
     zoom in | zoom out                     -> press ctrl+= | ctrl+-
     find | go back | go forward | reload | new tab
                                            -> press ctrl+f | alt+left | alt+right | ctrl+r | ctrl+t   (browsers only)
-    undo                                   -> press ctrl+z
+    undo | redo                            -> press ctrl+z | ctrl+y (Linux: ctrl+shift+z)
+    right click [here]                     -> a right-click where the pointer is
+    copy | paste | save | rename | show the desktop | maximize | take a screenshot | ...
+                                           -> the everyday shortcut for it, where it means that (agent/shortcuts.py)
     press <key chord>                      -> press that chord
+
+Built-in muscle memory: agent/shortcuts.py is a table of the shortcuts everybody knows, by app type and desktop, so
+"copy", "new folder" or "snap this window left" never wait for a model. After a right-click, "copy", "rename" and the
+like close the menu first (Esc), then use the shortcut for the same command.
 
 A match runs through the same safety gate as everything else (it must say ALLOW, otherwise the normal path takes over
 and asks), the same kill switch, and the same audit log. Nothing here ever clicks or types text. Anything that only
@@ -33,6 +40,7 @@ from typing import Optional
 from ..core.log import get_logger
 from ..core.types import Action, Observation
 from .killswitch import Stopped
+from . import shortcuts
 from .safety import ALLOW, BROWSER_APPS, RISKY_KEYS, GateContext
 
 log = get_logger("instant")
@@ -66,6 +74,8 @@ _AGAIN = re.compile(r"^(again|once more|one more time|more|a little more|a bit m
 _TAB = re.compile(r"^(?:(?:go|switch)\s+to\s+)?(?:the\s+)?(next|previous|prev)\s+tab$", re.I)
 _ZOOM = re.compile(r"^zoom\s+(in|out)$", re.I)
 _UNDO = re.compile(r"^undo(?:\s+that)?$", re.I)
+_REDO = re.compile(r"^redo(?:\s+that)?$", re.I)
+MENU_WINDOW_S = 10.0             # "copy" within this long after a right-click closes the context menu first
 _PRESS = re.compile(r"^press\s+([A-Za-z0-9+\-= ]{1,30})$", re.I)
 _BROWSER_PHRASES = (
     (re.compile(r"^(?:find|find\s+(?:on|in)\s+(?:this\s+|the\s+)?page|(?:open|show)\s+(?:the\s+)?find(?:\s+bar)?)$", re.I),
@@ -99,8 +109,11 @@ class Parsed:
         self.scroll = scroll          # the signed notches, to remember for "again"
 
 
-def parse(text: str, is_browser: bool = False, last_scroll: Optional[int] = None) -> Optional[Parsed]:
-    """The instant meaning of `text`, or None when it is anything else (so the normal path handles it)."""
+def parse(text: str, is_browser: bool = False, last_scroll: Optional[int] = None, app: str = "",
+          osn: Optional[str] = None, menu_open: bool = False) -> Optional[Parsed]:
+    """The instant meaning of `text`, or None when it is anything else (so the normal path handles it). `app` is the
+    window's app (picks the shortcuts that mean the request there), `osn` "windows" or "linux", and `menu_open` says a
+    context menu from our own right-click may still be open."""
     if len(text or "") > 200:
         return None              # cleaning a very long string is slow, and no command is this long
     t = clean(text)
@@ -140,10 +153,22 @@ def parse(text: str, is_browser: bool = False, last_scroll: Optional[int] = None
         return Parsed([("key", "ctrl+=" if zin else "ctrl+-")], "Zoom in" if zin else "Zoom out")
     if _UNDO.match(t):
         return Parsed([("key", "ctrl+z")], "Undo")
+    osn = osn or shortcuts.os_name()
+    if _REDO.match(t):
+        return Parsed([("key", "ctrl+y" if osn == "windows" else "ctrl+shift+z")], "Redo")
     if is_browser:
         for rx, combo, caption in _BROWSER_PHRASES:
             if rx.match(t):
                 return Parsed([("key", combo)], caption)
+    if shortcuts.RIGHT_CLICK.match(t):
+        return Parsed([("right_click", None)], "Right-click")
+    hit = shortcuts.lookup(t, app=app, osn=osn, is_browser=is_browser if not app else None)
+    if hit is not None:
+        combo, caption = hit
+        steps = [("key", combo)]
+        if menu_open and combo in shortcuts.MENU_FOLLOWUPS:
+            steps = [("key", "esc")] + steps            # close the context menu, keep the selection, then the shortcut
+        return Parsed(steps, caption)
     m = _PRESS.match(t)
     if m:
         from ..platform.base import parse_combo
@@ -198,7 +223,9 @@ def try_instant(agent, task, win, t_start: float) -> Optional[dict]:
     is_browser = bool(BROWSER_APPS.search(win.app or ""))
     if len(task.text or "") > 200:
         return None                                        # no spoken command is this long; don't spend time cleaning it
-    parsed = parse(task.text, is_browser=is_browser, last_scroll=last_scroll)
+    menu_t = getattr(agent, "_instant_menu", None)
+    menu_open = bool(menu_t is not None and time.monotonic() - menu_t <= MENU_WINDOW_S)
+    parsed = parse(task.text, is_browser=is_browser, last_scroll=last_scroll, app=win.app or "", menu_open=menu_open)
     if parsed is None:
         return None
     if any(k == "key" and _may_answer_dialog(p) for k, p in parsed.steps):
@@ -218,6 +245,9 @@ def try_instant(agent, task, win, t_start: float) -> Optional[dict]:
         if kind == "scroll":
             pt = (cx, cy) if win.rect.contains(cx, cy) else None
             actions.append(Action("scroll", point=pt, dy=payload, reason=parsed.caption, source="instant", confidence=1.0))
+        elif kind == "right_click":
+            # where the pointer is; outside the window the gate asks, and this path hands back
+            actions.append(Action("right_click", point=(cx, cy), reason=parsed.caption, source="instant", confidence=1.0))
         else:
             actions.append(Action("key", text=payload, reason=parsed.caption, source="instant", confidence=1.0))
     unique = {(a.type, a.text, a.dy): a for a in actions}.values()      # a repeated key is checked once
@@ -243,6 +273,7 @@ def try_instant(agent, task, win, t_start: float) -> Optional[dict]:
         agent.observer.invalidate(win)
         if parsed.scroll is not None:
             agent._instant_last = (time.monotonic(), parsed.scroll)
+        agent._instant_menu = time.monotonic() if any(a.type == "right_click" for a in actions) else None
         ms = round((time.perf_counter() - t0) * 1000, 1)
         agent.audit.write("result", step=0, ok=True, how="instant (not verified)", path="instant")
         agent.emit("result", {"ok": True, "desc": parsed.caption, "how": "instant"})

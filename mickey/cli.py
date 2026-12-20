@@ -407,6 +407,19 @@ def cmd_languages(a) -> int:
     return 0
 
 
+def cmd_shortcuts(a) -> int:
+    """Built-in muscle memory: the everyday shortcuts Mickey uses at once, with no model and no screen read."""
+    from .agent.shortcuts import os_name, table
+    rows = table(a.os or os_name())
+    print("Say any of these on its own (\"copy\", \"show the desktop\") and Mickey presses the shortcut at once.")
+    print("Longer requests, and anything that closes, deletes or locks, still show a plan and ask.\n")
+    w = max(len(r[0]) for r in rows)
+    k = max(len(r[1]) for r in rows)
+    for where, keys, what in rows:
+        print(f"  {where:<{w}}  {keys:<{k}}  {what}")
+    return 0
+
+
 def cmd_welcome(a) -> int:
     from .ui import welcome
     if not welcome.show():
@@ -1226,6 +1239,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--seconds", type=float, default=8.0, help="how long to record")
     sub.add_parser("update", help="check for a newer release (links only; never installs)")
     sub.add_parser("languages", help="the languages you can speak to Mickey in, and what each needs")
+    sp = sub.add_parser("shortcuts", help="the everyday shortcuts and right-click Mickey does at once (built-in muscle memory)")
+    sp.add_argument("--os", choices=["windows", "linux"], help="show another desktop's list")
     sub.add_parser("setup", help="first run: pick a model, see what leaves this computer, try a dry run")
     sub.add_parser("welcome", help="open the welcome and setup window")
     sub.add_parser("ask", help="open the chat (starts Mickey first if it is not running)")
@@ -1325,7 +1340,7 @@ def main(argv=None) -> int:
         return cmd_run(a)
     if cmd in ("toggle", "stop", "status"):
         return _forward(cmd)
-    table = {"do": cmd_do, "guide": lambda x: cmd_do(x, "guide"), "dry-run": cmd_dry_run, "setup": cmd_setup, "welcome": cmd_welcome, "ask": cmd_ask, "tour": cmd_tour, "settings": cmd_settings, "languages": cmd_languages, "voice-check": cmd_voice_check, "update": cmd_update, "listen": cmd_listen, "wake": cmd_wake, "voice": cmd_voice, "autostart": cmd_autostart, "use": cmd_use, "models": cmd_models, "feedback": cmd_feedback, "record": cmd_record,
+    table = {"do": cmd_do, "guide": lambda x: cmd_do(x, "guide"), "dry-run": cmd_dry_run, "setup": cmd_setup, "welcome": cmd_welcome, "ask": cmd_ask, "tour": cmd_tour, "settings": cmd_settings, "languages": cmd_languages, "shortcuts": cmd_shortcuts, "voice-check": cmd_voice_check, "update": cmd_update, "listen": cmd_listen, "wake": cmd_wake, "voice": cmd_voice, "autostart": cmd_autostart, "use": cmd_use, "models": cmd_models, "feedback": cmd_feedback, "record": cmd_record,
              "replay": cmd_replay, "recordings": cmd_recordings, "train": cmd_train, "map": cmd_map, "reflex": cmd_reflex, "cards": cmd_cards, "bench": cmd_bench,
              "demo": cmd_demo, "program-demo": cmd_program_demo, "mcp": cmd_mcp,
              "doctor": cmd_doctor, "release": cmd_release, "config": cmd_config,
