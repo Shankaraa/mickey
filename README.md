@@ -30,7 +30,8 @@
 <p align="center"><a href="https://shankaraa.github.io/mickey/"><b>shankaraa.github.io/mickey</b></a> · <a href="https://shankaraa.github.io/mickey/demo/"><b>See it in action</b></a></p>
 
 <p align="center"><b>The open-source AI mouse, built for Windows and Linux.</b><br>
-Say or type what you want. Mickey shows you the plan, moves the real mouse in any app, and asks before anything risky.</p>
+Say or type what you want. Mickey shows you the plan, moves the real mouse in any app, and asks before anything risky.<br>
+<sub>An open-source alternative to OpenAI Skydive, for the computers Skydive doesn't run on. <a href="https://shankaraa.github.io/mickey/vs-openai-skydive/">Compare</a> · Not affiliated with OpenAI.</sub></p>
 
 <p align="center">
   Your voice is turned into text on your computer &nbsp;·&nbsp; A plan you approve before it acts &nbsp;·&nbsp; Delete, send and pay always ask first<br>
