@@ -4,320 +4,311 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Meet Mickey. Say it. Mickey does it.</title>
-  <meta name="description" content="Mickey is an open-source voice and screen agent for any app. Any model. It asks before anything risky. For Windows and Linux.">
+  <title>Meet Mickey: the open-source AI mouse for your computer</title>
+  <meta name="description" content="Mickey is a free, open-source AI mouse for your computer. Hold a key, say what you want, and watch it happen in any app. Any model. It asks before anything risky. Windows and Linux; macOS coming soon.">
   <link rel="icon" href="assets/favicon.ico">
   <link rel="apple-touch-icon" href="assets/icon-256.png">
   <meta property="og:title" content="Meet Mickey">
-  <meta property="og:description" content="Say it. Mickey does it. The open-source voice and screen agent for any app.">
+  <meta property="og:description" content="The open-source AI mouse for your computer. Windows and Linux; macOS coming soon.">
   <link rel="canonical" href="https://shankaraa.github.io/mickey/">
   <meta name="twitter:card" content="summary_large_image">
   <meta property="og:image" content="https://shankaraa.github.io/mickey/assets/social-preview.png">
-  <link rel="stylesheet" href="style.css?v=20261220n">
+  <link rel="stylesheet" href="home.css?v=20261220a">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-<defs>
-<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
-<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
-<symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></symbol>
-<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
-<symbol id="i-stop" viewBox="0 0 24 24"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M8.5 12h7"/></symbol>
-<symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
-<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
-<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
-<symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3L3 10.5l7 2.5 2.5 7z"/><path d="M10 13L21 3"/></symbol>
-<symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></symbol>
-<symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 21h8M12 16v5"/></symbol>
-<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.5-9 6 6 0 0 1 11.5 1.5A3.5 3.5 0 0 1 17.5 18z"/></symbol>
-<symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6z"/></symbol>
-<symbol id="i-book" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
-<symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></symbol>
-<symbol id="i-apps" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5"/></symbol>
-<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
-<symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
-<symbol id="i-help" viewBox="0 0 24 24"><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17v.5"/></symbol>
-<symbol id="i-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 5a7 7 0 0 1 0 14z" fill="currentColor"/></symbol>
-<symbol id="i-code" viewBox="0 0 24 24"><path d="M8 8l-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/></symbol>
-<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4.5 13.5H11L10 22l9-12h-6.5z"/></symbol>
-<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.500S3.500 15 3.500 9.200A4.500 4.500 0 0 1 12 7.300a4.500 4.500 0 0 1 8.500 1.900C20.500 15 12 20.500 12 20.500z"/></symbol>
-<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></symbol>
-</defs></svg>
+  <defs>
+    <!-- the liquid: symbols are blurred together, then cut back to a sharp edge, so one melts into the next -->
+    <filter id="goo" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="3" result="b"/>
+      <feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8"/>
+    </filter>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></symbol>
+    <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17v.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/></symbol>
+    <symbol id="i-esc" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M8 10h3M8 12h2.5M8 14h3M14.5 10h3M14.5 14h3"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5 6.1 20.8l1.3-6.7L2.5 9.5l6.6-.8z"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.640-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></symbol>
+  </defs>
+</svg>
 <a class="skip" href="#main">Skip to the content</a>
 
 <header class="top">
   <div class="wrap bar">
-    <a class="brand" href="#top" aria-label="Mickey">
-      <img class="mark" src="assets/icon-256.png" alt="" width="36" height="36">
-      <img class="word only-light" src="assets/mickey-word-ink.png" alt="Mickey" height="34">
-      <img class="word only-dark" src="assets/mickey-word-cream.png" alt="" height="34">
+    <a class="brand" href="#top" aria-label="Mickey, back to the top">
+      <img class="mark" src="assets/icon-256.png" alt="" width="34" height="34">
+      <span class="wordmark" role="img" aria-label="Mickey"></span>
     </a>
     <nav aria-label="Main">
-      <a href="#features">Features</a>
       <a href="#how">How it works</a>
+      <a href="#pointer">The pointer</a>
+      <a href="#ask">What you can ask</a>
       <a href="#safety">Safety</a>
-      <a href="#models">Models</a>
-      <a href="#compare">Compare</a>
       <a href="#faq">FAQ</a>
-      <a class="pill gh" href="https://github.com/Shankaraa/mickey" aria-label="Mickey on GitHub: star the repository"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>GitHub<span class="stars" data-stars></span></a>
-      <button class="theme" id="theme" type="button" aria-label="Switch between light and dark"><span aria-hidden="true"></span></button>
     </nav>
+    <div class="actions">
+      <a class="pill gh" href="https://github.com/Shankaraa/mickey" aria-label="Mickey on GitHub: star the repository"><svg class="i" aria-hidden="true"><use href="#i-gh"/></svg><span class="lbl">Star</span><span class="stars" data-stars></span></a>
+      <a class="pill grad-btn" href="#download"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span class="lbl">Download</span></a>
+      <button class="theme" id="theme" type="button" aria-label="Switch between light and dark"><span aria-hidden="true"></span></button>
+    </div>
   </div>
 </header>
 
 <main id="main">
-  <section class="hero wrap" id="top">
-    <p class="eyebrow">Free &nbsp;·&nbsp; Open source &nbsp;·&nbsp; Windows and Linux</p>
-    <h1>
-      <span class="meet">Meet</span>
-      <img class="h1-word only-light" src="assets/mickey-word-ink.png" alt="Mickey">
-      <img class="h1-word only-dark" src="assets/mickey-word-cream.png" alt="">
-    </h1>
-    <p class="sub">Say it. Mickey does it.</p>
-    <p class="lead">A free AI helper that uses your computer for you. Hold a key, say what you want, and watch it happen on your own screen.</p>
-    <ul class="chips">
-      <li><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-apps"/></svg>Any app</li>
-      <li><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cpu"/></svg>Any model</li>
-      <li><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg>You stay in charge</li>
-    </ul>
-    <div class="cta">
-      <a class="btn primary" id="cta-main" href="#start">Get started</a>
-      <a class="btn ghost" href="#downloads">Download</a>
-      <a class="btn ghost" id="cta-ghost" href="https://github.com/Shankaraa/mickey"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5 6.1 20.8l1.3-6.7L2.5 9.5l6.6-.8z" fill="currentColor"/></svg>Star on GitHub<span class="stars" data-stars></span></a>
+  <section class="hero" id="top">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="wrap hero-in">
+      <div class="pick hero-pick" data-pick="off" data-cycle="off idle listening thinking done fast off">
+        <img src="assets/pick.png" alt="" width="220" height="220">
+      </div>
+      <h1 class="title"><span class="grad">Meet</span> <span class="word" role="img" aria-label="Mickey"></span></h1>
+      <p class="tag">The open-source AI mouse for your computer</p>
+      <p class="plat">Windows &nbsp;·&nbsp; Linux &nbsp;·&nbsp; macOS coming soon</p>
+      <div class="cta">
+        <a class="btn grad-btn big" id="cta-main" href="#download"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Download now</a>
+        <a class="btn ghost big" href="https://github.com/Shankaraa/mickey"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg>Star on GitHub<span class="stars" data-stars></span></a>
+      </div>
+      <p class="fine" id="cta-note">Free and open source (Apache-2.0). Early alpha.</p>
     </div>
-    <p class="fine" id="cta-note">Early alpha &middot; Windows and Linux</p>
   </section>
 
-  <section class="stage wrap" aria-label="An illustration of one request">
-    <figure class="frame">
-      <div class="scene" role="img" aria-label="An illustration: a person says Export invoice 1003 as PDF, the pick-shaped pointer listens, thinks, flies to the Export PDF button on that row, clicks it, and shows a tick and Exported INV-1003.pdf.">
-        <div class="app">
-          <div class="app-bar"><i></i><i></i><i></i><span>Acme Billing</span></div>
-          <div class="app-body">
-            <p class="app-h">Invoices</p>
-            <div class="inv"><span>INV-1001</span><span>Northwind</span><span>$1,240.00</span><em>Export PDF</em></div>
-            <div class="inv"><span>INV-1002</span><span>Contoso</span><span>$860.00</span><em>Export PDF</em></div>
-            <div class="inv hit"><span>INV-1003</span><span>Fabrikam</span><span>$2,310.00</span><em id="btn3">Export PDF</em></div>
-            <div class="inv"><span>INV-1004</span><span>Tailwind</span><span>$480.00</span><em>Export PDF</em></div>
+  <section class="wrap stage-wrap" aria-label="An illustration of one request">
+    <div class="stage" id="stage">
+      <div class="glow" aria-hidden="true"></div>
+      <div class="bar-card" aria-hidden="true">
+        <span class="mic-dot"><svg class="i"><use href="#i-mic"/></svg></span>
+        <span class="typed" id="typed">Export invoice INV-1003 as PDF</span><span class="caret"></span>
+        <span class="kbd">Ctrl+Shift+M</span>
+      </div>
+      <div class="app" aria-hidden="true">
+        <div class="app-top"><i></i><i></i><i></i><span>Acme Billing</span></div>
+        <div class="app-body">
+          <div class="app-side">
+            <b>Invoices</b><span>Customers</span><span>Reports</span><span>Settings</span>
+          </div>
+          <div class="app-main">
+            <div class="app-h"><b>Invoices</b><span>4 this week</span></div>
+            <div class="row"><span class="av" style="--a:#7aa7ff">LP</span><span class="who"><b>Lumen Press</b><small>INV-1001</small></span><span class="amt">$1,240.00</span><span class="st paid">Paid</span><span class="exp">Export PDF</span></div>
+            <div class="row"><span class="av" style="--a:#f3a76a">GC</span><span class="who"><b>Globex Corp</b><small>INV-1002</small></span><span class="amt">$860.00</span><span class="st paid">Paid</span><span class="exp">Export PDF</span></div>
+            <div class="row hot"><span class="av" style="--a:#8fd3b6">NW</span><span class="who"><b>Northwind</b><small>INV-1003</small></span><span class="amt">$2,310.00</span><span class="st due">Due</span><span class="exp" id="target">Export PDF</span></div>
+            <div class="row"><span class="av" style="--a:#c9a7f5">CT</span><span class="who"><b>Contoso</b><small>INV-1004</small></span><span class="amt">$480.00</span><span class="st due">Due</span><span class="exp">Export PDF</span></div>
           </div>
         </div>
-        <div class="say"><span class="say-t">Export invoice 1003 as PDF</span></div>
-        <div class="keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>M</kbd></div>
-        <div class="toast"><b>&#10003;</b><span>Exported INV-1003.pdf<small>3 steps &middot; 2.9 s</small></span></div>
-        <div class="pk fly" aria-hidden="true">
-          <img src="assets/pick_base.png" alt="" width="256" height="256">
-          <span class="disc f-idle"></span>
-          <span class="disc f-listen"><i></i><i></i><i></i><i></i></span>
-          <span class="disc f-think"><i></i></span>
-          <span class="disc f-done"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
-        </div>
       </div>
-      <figcaption>An illustration of one request, drawn in HTML and CSS. It is not a screen recording. The <a href="#states">real interface is further down</a>.</figcaption>
-    </figure>
+      <div class="toast" id="toast" aria-hidden="true"><span class="ok"><svg class="i"><use href="#i-file"/></svg></span><span><b>Exported INV-1003.pdf</b><small>3 steps · checked</small></span></div>
+      <div class="pick stage-pick" id="stage-pick" data-pick="off" aria-hidden="true"><img src="assets/pick.png" alt="" width="60" height="60"></div>
+    </div>
+    <p class="caption">An illustration with made-up data, drawn in HTML. It is not a screen recording.</p>
   </section>
 
-  <section class="wrap logos" aria-label="Works with">
+  <section class="wrap logos" aria-label="Works with the model you pick">
+    <p class="eyebrow">Works with the model you pick</p>
     <ul>
-      <li><i style="--l:url(assets/logos/openai.svg)"></i>OpenAI</li>
-      <li><i style="--l:url(assets/logos/deepseek.svg)"></i>DeepSeek</li>
-      <li><i style="--l:url(assets/logos/openrouter.svg)"></i>OpenRouter</li>
-      <li><i style="--l:url(assets/logos/ollama.svg)"></i>Ollama</li>
-      <li><i style="--l:url(assets/logos/claude.svg)"></i>Claude Desktop</li>
+      <li><span class="lg" style="--m:url(assets/logos/openai.svg)"></span>OpenAI</li>
+      <li><span class="lg" style="--m:url(assets/logos/deepseek.svg)"></span>DeepSeek</li>
+      <li><span class="lg" style="--m:url(assets/logos/openrouter.svg)"></span>OpenRouter</li>
+      <li><span class="lg" style="--m:url(assets/logos/ollama.svg)"></span>Ollama</li>
+      <li><span class="lg" style="--m:url(assets/logos/claude.svg)"></span>Claude Desktop</li>
     </ul>
-    <p class="fine">Works with these. Not made, checked or endorsed by them. Logos belong to their owners.</p>
-  </section>
-
-  <section class="wrap block" id="features">
-    <h2>Say it. Watch it.</h2>
-    <div class="tiles">
-      <article class="tile"><span class="ib"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mic"/></svg></span><h3>Hold a key, talk</h3><p>On your computer. <span class="tag">Experimental</span></p></article>
-      <article class="tile"><span class="ib"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg></span><h3>See the plan</h3><p>Before it acts.</p></article>
-      <article class="tile"><span class="ib"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg></span><h3>Asks first</h3><p>Delete, send, pay.</p></article>
-      <article class="tile"><span class="ib"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bolt"/></svg></span><h3>Muscle memory</h3><p>Faster with practice. <span class="tag">Experimental</span></p></article>
-      <article class="tile"><span class="ib"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cpu"/></svg></span><h3>Any model</h3><p>Even your own.</p></article>
-      <article class="tile"><span class="ib"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-book"/></svg></span><h3>Show me how</h3><p>It teaches, too.</p></article>
-    </div>
-  </section>
-
-  <section class="wrap block" id="states">
-    <h2>One disc, every state</h2>
-    
-    <div class="faces">
-      <figure><div class="pk"><img src="assets/pick_base.png" alt="" width="256" height="256"><span class="disc f-idle always"></span></div><figcaption>Working</figcaption></figure>
-      <figure><div class="pk"><img src="assets/pick_base.png" alt="" width="256" height="256"><span class="disc f-listen always"><i></i><i></i><i></i><i></i></span></div><figcaption>Listening</figcaption></figure>
-      <figure><div class="pk"><img src="assets/pick_base.png" alt="" width="256" height="256"><span class="disc f-think always"><i></i></span></div><figcaption>Thinking</figcaption></figure>
-      <figure><div class="pk"><img src="assets/pick_base.png" alt="" width="256" height="256"><span class="disc f-ask always">!</span></div><figcaption>Asking you</figcaption></figure>
-      <figure><div class="pk"><img src="assets/pick_base.png" alt="" width="256" height="256"><span class="disc f-done always"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div><figcaption>Done</figcaption></figure>
-      <figure><div class="pk"><img src="assets/pick_base.png" alt="" width="256" height="256"><span class="disc f-err always"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span></div><figcaption>Went wrong</figcaption></figure>
-      <figure><div class="pk"><img src="assets/pick_base.png" alt="" width="256" height="256"><span class="disc f-stop always"><b></b></span></div><figcaption>Stopped</figcaption></figure>
-      <figure><div class="pk"><img src="assets/pick_base.png" alt="" width="256" height="256"><span class="disc f-lock always"><svg viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/></svg></span></div><figcaption>Mouse locked</figcaption></figure>
-      <figure><div class="pk"><img src="assets/pick_base.png" alt="" width="256" height="256"><span class="disc f-fast always"><svg viewBox="0 0 24 24" fill="#fff" stroke="none"><path d="M13.5 2.5L6 13.2h4.6L9.6 21.500 18 10.300h-4.700z"/></svg></span></div><figcaption>Fast mode</figcaption></figure>
-    </div>
-    <h2 class="sub3" id="real">The real interface</h2>
-    <p class="fine c">Real screenshots, Windows 11.</p>
-    <div class="shots">
-      <figure><img class="only-light" src="assets/ui-light-1.webp" alt="The command bar opened at the pointer with the request export invoice 1003 as pdf typed in." loading="lazy"><img class="only-dark" src="assets/ui-dark-1.webp" alt="" loading="lazy"><figcaption>The command bar, at your pointer</figcaption></figure>
-      <figure><img class="only-light" src="assets/ui-light-2.webp" alt="The pointer listening, with four bars in its disc and the text Listening, release to stop." loading="lazy"><img class="only-dark" src="assets/ui-dark-2.webp" alt="" loading="lazy"><figcaption>Listening: the disc becomes your voice</figcaption></figure>
-      <figure><img class="only-light" src="assets/ui-light-3.webp" alt="The plan: open Invoices, open INV-1003, click Export PDF, with Cancel and Go." loading="lazy"><img class="only-dark" src="assets/ui-dark-3.webp" alt="" loading="lazy"><figcaption>The plan, before anything runs</figcaption></figure>
-      <figure><img class="only-light" src="assets/ui-light-4.webp" alt="A confirmation card for the Delete button that says it looks irreversible, with Cancel and Do it." loading="lazy"><img class="only-dark" src="assets/ui-dark-4.webp" alt="" loading="lazy"><figcaption>It asks first when something is risky</figcaption></figure>
-      <figure><img class="only-light" src="assets/ui-light-5.webp" alt="The result: Exported INV-1003 as PDF, 3 steps, 2.9 seconds, with thumbs up and down." loading="lazy"><img class="only-dark" src="assets/ui-dark-5.webp" alt="" loading="lazy"><figcaption>Done, and you can say how it went</figcaption></figure>
-      <figure><img class="only-light" src="assets/ui-light-6.webp" alt="The glass box that says Mouse locked and Press any key to unlock." loading="lazy"><img class="only-dark" src="assets/ui-dark-6.webp" alt="" loading="lazy"><figcaption>The mouse is locked; any key unlocks it</figcaption></figure>
-    </div>
+    <p class="fine">Any OpenAI-compatible server works. Not made, checked or endorsed by these companies; logos belong to their owners.</p>
   </section>
 
   <section class="wrap block" id="how">
-    <h2>How it works</h2>
-    <ol class="flow">
-      <li class=""><span class="ring"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mic"/></svg></span><b>Hear</b></li>
-      <li class=""><span class="ring"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye"/></svg></span><b>See</b></li>
-      <li class=""><span class="ring"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cpu"/></svg></span><b>Decide</b></li>
-      <li class="gate"><span class="ring"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg></span><b>Gate</b></li>
-      <li class=""><span class="ring"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cursor"/></svg></span><b>Act</b></li>
-    </ol>
+    <span id="features"></span>
+    <p class="eyebrow">How it works</p>
+    <h2>From a sentence to a click</h2>
+    <p class="lead">Every request goes through the same steps, and every action passes one safety gate before it touches your screen.</p>
+    <div class="cols four">
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-mic"/></svg></span><h3>Hearing</h3><p>Hold a key and talk, or type. Your voice becomes text on your computer.</p></div>
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-eye"/></svg></span><h3>Seeing</h3><p>It reads the app's controls through accessibility, OCR and a pixel detector.</p></div>
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-spark"/></svg></span><h3>Deciding</h3><p>Memory of a run you approved first, then a quick local choice, then your model.</p></div>
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-cursor"/></svg></span><h3>Acting</h3><p>The real mouse and keyboard, in any app. Then it checks the result.</p></div>
+    </div>
+    <div class="flow glowbox" aria-label="Hear, see, decide, the safety gate, act">
+      <span>Hear</span><i></i><span>See</span><i></i><span>Decide</span><i></i><span class="gate">Safety gate</span><i></i><span>Act</span>
+    </div>
+  </section>
+
+  <section class="wrap block" id="pointer">
+    <p class="eyebrow">The pointer</p>
+    <h2>Always know what it is doing</h2>
+    <p class="lead">Off, it is black glass with a white M. When Mickey wakes, the M flows into a microphone and the lens lights up. After that the light and the shape tell you everything, without you looking away from your work.</p>
+    <div class="companion">
+      <div class="glowbox big-card">
+        <div class="pick big-pick" id="big-pick" data-pick="off"><img src="assets/pick.png" alt="" width="240" height="240"></div>
+        <p class="now" id="now"><b>Off</b> Black glass, waiting</p>
+      </div>
+      <ul class="states" id="states">
+        <li><button type="button" data-face="off"><span class="dot" style="--c:#2a2a30"><img src="assets/glyph/m.png" alt=""></span><b>Off</b><small>Black glass, waiting</small></button></li>
+        <li><button type="button" data-face="idle"><span class="dot" style="--c:#f2f4f8"><img class="ink" src="assets/glyph/mic.png" alt=""></span><b>Awake</b><small>The M flows into a microphone</small></button></li>
+        <li><button type="button" data-face="listening"><span class="dot" style="--c:#f2f4f8"><img class="ink" src="assets/glyph/bars.png" alt=""></span><b>Listening</b><small>Four bars follow your voice</small></button></li>
+        <li><button type="button" data-face="thinking"><span class="dot" style="--c:#f2f4f8"><img class="ink" src="assets/glyph/ring.png" alt=""></span><b>Thinking</b><small>A ring turns while it plans</small></button></li>
+        <li><button type="button" data-face="asking"><span class="dot" style="--c:#ff8a4c"><img src="assets/glyph/bang.png" alt=""></span><b>Asking you</b><small>Orange: it needs your OK</small></button></li>
+        <li><button type="button" data-face="done"><span class="dot" style="--c:#4cc38a"><img src="assets/glyph/tick.png" alt=""></span><b>Done</b><small>Green: finished and checked</small></button></li>
+        <li><button type="button" data-face="error"><span class="dot" style="--c:#e85a5a"><img src="assets/glyph/cross.png" alt=""></span><b>Went wrong</b><small>Red, with a plain message</small></button></li>
+        <li><button type="button" data-face="stopped"><span class="dot" style="--c:#f2f4f8"><img class="ink" src="assets/glyph/square.png" alt=""></span><b>Stopped</b><small>You pressed Esc or moved the mouse</small></button></li>
+        <li><button type="button" data-face="locked"><span class="dot" style="--c:#ff8a4c"><img src="assets/glyph/lock.png" alt=""></span><b>Mouse locked</b><small>For a long drawing; any key unlocks</small></button></li>
+        <li><button type="button" data-face="fast"><span class="dot" style="--c:#3a86ff"><img src="assets/glyph/bolt.png" alt=""></span><b>Fast mode</b><small>Blue: a practised reflex fired</small></button></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="wrap block" id="ask">
+    <p class="eyebrow">What you can ask</p>
+    <h2>Ask it the way you would ask a colleague</h2>
+    <div class="cols four">
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-file"/></svg></span><h3>Do a task</h3><p>&ldquo;Export invoice INV-1003 as PDF.&rdquo; It plans, shows you the plan, and clicks through it.</p></div>
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-repeat"/></svg></span><h3>Repeat it</h3><p>Ask for INV-1004 next time and it runs from memory, with zero model calls.</p></div>
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-help"/></svg></span><h3>Show me how</h3><p>&ldquo;Where is Export?&rdquo; It points at the control and says why, and never clicks.</p></div>
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-play"/></svg></span><h3>Try it first</h3><p>A dry run plans on your real screen and shows where it would click, without clicking.</p></div>
+    </div>
   </section>
 
   <section class="wrap block" id="reflex">
-    <h2>Gets faster with practice</h2>
-    <div class="reflex">
-      <div class="rbolt"><div class="pk big"><img src="assets/pick_base.png" alt="" width="256" height="256"><span class="disc f-fast always"><svg viewBox="0 0 24 24" fill="#fff" stroke="none"><path d="M13.5 2.5L6 13.2h4.6L9.6 21.500 18 10.300h-4.700z"/></svg></span></div><span class="tag">Experimental · off by default</span></div>
-      <div class="rbars" role="img" aria-label="Clicking Open Navigation in Windows Calculator on one laptop: about 2.9 seconds the careful way, about 0.67 seconds as a reflex.">
-        <div class="rbar"><b>Careful</b><span class="track"><i style="width:100%"></i></span><em>2.9 s</em></div>
-        <div class="rbar fast"><b>Reflex</b><span class="track"><i style="width:23%"></i></span><em>0.67 s</em></div>
+    <div class="split">
+      <div>
+        <p class="eyebrow left">Experimental &middot; off by default</p>
+        <h2 class="left">Faster with practice</h2>
+        <p class="lead left">Controls Mickey clicks again and again become reflexes, and the lens turns blue when one fires.</p>
+        <ul class="ticks">
+          <li>About <b>2.9 s</b> for a careful click</li>
+          <li>About <b>0.67 s</b> once it is a reflex</li>
+          <li>It checks twice before it acts</li>
+        </ul>
+        <p class="fine left">One click, one laptop, one app (Windows Calculator). Turn it on with <code>MICKEY_REFLEX=1</code>. <a href="https://github.com/Shankaraa/mickey/blob/main/docs/MUSCLE_MEMORY.md">How we measured</a></p>
       </div>
-      <p class="small c">One click, one laptop, one app (Windows Calculator). Turn it on with <code>MICKEY_REFLEX=1</code>. It checks twice and never clicks again on its own if it can't confirm. <a href="https://github.com/Shankaraa/mickey/blob/main/docs/MUSCLE_MEMORY.md">How we measured</a></p>
+      <div class="glowbox reflex-card">
+        <div class="pick mid-pick" data-pick="fast"><img src="assets/pick.png" alt="" width="150" height="150"></div>
+        <div class="bars-card">
+          <div class="rb"><span>Careful</span><span class="track"><span class="fill slow" style="width:100%"></span></span><b>2.9 s</b></div>
+          <div class="rb"><span>Reflex</span><span class="track"><span class="fill fast" style="width:23%"></span></span><b>0.67 s</b></div>
+        </div>
+      </div>
     </div>
   </section>
 
   <section class="wrap block" id="safety">
+    <p class="eyebrow">Safety</p>
     <h2>You stay in charge</h2>
-    <div class="risk" aria-label="Always asks first for these">
-      <span><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash"/></svg>Delete</span><span><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-send"/></svg>Send</span><span><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-card"/></svg>Pay</span><span><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>Submit</span><span><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg>Overwrite</span>
-      <b>always ask first</b>
+    <p class="lead">Mickey moves a real mouse, so safety comes first. These always ask you first, and name the exact button.</p>
+    <ul class="chips"><li>Delete</li><li>Send</li><li>Pay</li><li>Submit</li><li>Overwrite</li></ul>
+    <div class="cols four">
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-esc"/></svg></span><h3>Esc stops it</h3><p>Or move the mouse. Any key unlocks a locked drawing.</p></div>
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-mic"/></svg></span><h3>Your voice stays here</h3><p>It is turned into text on your computer.</p></div>
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-eye"/></svg></span><h3>No screenshots</h3><p>Unless you switch them on yourself.</p></div>
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-chip"/></svg></span><h3>Local model</h3><p>With a model on your computer, nothing leaves it.</p></div>
     </div>
-    <div class="scards">
-      <article class="scard"><span class="ib"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-stop"/></svg></span><h3>Esc stops it</h3><p>Or move the mouse.</p></article>
-      <article class="scard"><span class="ib"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mic"/></svg></span><h3>Voice stays here</h3><p>Turned into text on your computer.</p></article>
-      <article class="scard"><span class="ib"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-eye"/></svg></span><h3>No screenshots</h3><p>Unless you turn them on.</p></article>
-      <article class="scard"><span class="ib"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-monitor"/></svg></span><h3>Local model</h3><p>Nothing leaves your computer.</p></article>
-    </div>
-    <p class="small c"><a href="what-leaves-your-computer/">Exactly what leaves your computer</a> &middot; <a href="https://github.com/Shankaraa/mickey/blob/main/SECURITY.md">SECURITY.md</a></p>
+    <p class="fine">Exactly what leaves your computer: <a href="what-leaves-your-computer/">the privacy page</a> and <a href="https://github.com/Shankaraa/mickey/blob/main/SECURITY.md">SECURITY.md</a>.</p>
   </section>
 
   <section class="wrap block" id="models">
-    <h2>Any model</h2>
-    <ul class="mgrid">
-      <li><i style="--l:url(assets/logos/openai.svg)"></i><b>OpenAI</b><span class="chip">Cloud</span><code>mickey use openai</code></li>
-      <li><i style="--l:url(assets/logos/deepseek.svg)"></i><b>DeepSeek</b><span class="chip">Cloud</span><code>mickey use deepseek</code></li>
-      <li><i style="--l:url(assets/logos/openrouter.svg)"></i><b>OpenRouter</b><span class="chip">Cloud</span><code>mickey use openrouter</code></li>
-      <li><i style="--l:url(assets/logos/ollama.svg)"></i><b>Ollama</b><span class="chip">On your computer</span><code>mickey use ollama</code></li>
-      <li><i class="gen"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-code"/></svg></i><b>vLLM</b><span class="chip">On your computer</span><code>mickey use vllm</code></li>
-      <li><i class="gen"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-code"/></svg></i><b>llama.cpp</b><span class="chip">On your computer</span><code>mickey use llamacpp</code></li>
-      <li><i class="gen"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-code"/></svg></i><b>LM Studio</b><span class="chip">On your computer</span><code>mickey use lmstudio</code></li>
-    </ul>
-    <p class="small c"><strong>Not tested by a report yet.</strong> They speak the same protocol; a row is called tested only after someone <a href="https://github.com/Shankaraa/mickey/blob/main/docs/LOCAL_MODELS.md">sends a report</a>.</p>
+    <div class="split">
+      <div>
+        <p class="eyebrow left">Models</p>
+        <h2 class="left">Any model</h2>
+        <p class="lead left">A hosted model with your own key, or one running on your own computer, which needs no key at all. Anything that speaks the OpenAI-compatible protocol works.</p>
+        <p class="fine left">None is marked tested until someone <a href="https://github.com/Shankaraa/mickey/issues/new/choose">sends a report</a>.</p>
+      </div>
+      <div class="glowbox">
+        <ul class="menu">
+          <li><i class="hosted"></i>OpenAI<span class="nt">Not tested by a report yet</span></li>
+          <li><i class="hosted"></i>DeepSeek<span class="nt">Not tested by a report yet</span></li>
+          <li><i class="hosted"></i>OpenRouter<span class="nt">Not tested by a report yet</span></li>
+          <li><i class="local"></i>Ollama<span class="nt">Not tested by a report yet</span></li>
+          <li><i class="local"></i>vLLM<span class="nt">Not tested by a report yet</span></li>
+          <li><i class="local"></i>llama.cpp<span class="nt">Not tested by a report yet</span></li>
+          <li><i class="local"></i>LM Studio<span class="nt">Not tested by a report yet</span></li>
+        </ul>
+        <p class="legend"><i class="hosted"></i>Hosted &nbsp; <i class="local"></i>On your computer</p>
+      </div>
+    </div>
   </section>
 
-  <section class="wrap block" id="start">
-    <h2>Get started</h2>
-    <p class="intro">Try the demo first. It needs no key and no real app.</p>
-    <div class="code" id="install">
-      <button class="copy" type="button" data-copy="install" aria-label="Copy these commands">Copy</button>
-<pre><code>git clone https://github.com/Shankaraa/mickey
-cd mickey
+  <section class="wrap block" id="download">
+    <span id="start"></span>
+    <p class="eyebrow">Download</p>
+    <h2>Try Mickey today</h2>
+    <p class="lead">The demo needs no key and touches nothing on your real screen. Installers, checked with a SHA-256 file, arrive with the first release; until then, it runs from source in a minute.</p>
+    <div class="cards" id="downloads">
+      <article class="card" data-os="windows">
+        <h3>Windows</h3>
+        <p>Windows 10 or 11, 64-bit. Installs for your user only, no administrator rights.</p>
+        <a class="btn primary" data-link href="https://github.com/Shankaraa/mickey/releases">Releases page</a>
+        <p class="meta" data-meta>The installer appears here with the first release.</p>
+      </article>
+      <article class="card" data-os="linux">
+        <h3>Linux</h3>
+        <p>An x86-64 AppImage, best on X11. Run it, no install.</p>
+        <a class="btn primary" data-link href="https://github.com/Shankaraa/mickey/releases">Releases page</a>
+        <p class="meta" data-meta>The AppImage appears here with the first release. Until then, run Mickey from source with the four lines below; it takes about a minute.</p>
+      </article>
+      <article class="card soon">
+        <h3>macOS</h3>
+        <p>No Mac build yet. A Mac port from a contributor is in review, and the download appears here once it is merged and someone has run it on a real Mac.</p>
+        <a class="btn ghost" href="#source">Run from source</a>
+      </article>
+    </div>
+    <p class="fine" id="release-line">No release yet. <a href="https://github.com/Shankaraa/mickey/releases">Watch the releases page</a>.</p>
+    <div class="code" id="source">
+      <button class="copy" type="button" data-copy>Copy</button>
+      <pre><code>git clone https://github.com/Shankaraa/mickey &amp;&amp; cd mickey
 pip install -e .
-python -m mickey demo     # no key, no real app
+python -m mickey demo     # a one-minute tour on a simulated desktop
 python -m mickey setup    # pick a model, once</code></pre>
     </div>
-    <p class="release" id="release-line">Installers arrive with the first release. <a href="https://github.com/Shankaraa/mickey/releases">Watch the releases page</a>.</p>
-    <div id="downloads">
-      <div class="cards">
-        <article class="card" data-os="windows">
-          <h3><svg class="ico os" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.5l7.5-1v7H3zM11.5 4.4L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.4z"/></svg>Windows</h3>
-          <p class="meta" data-meta>Windows 10 or 11, 64-bit. </p>
-          <a class="btn primary" data-link href="https://github.com/Shankaraa/mickey/releases">Releases page</a>
-          <p class="small" data-note>The installer is for your user only: no administrator rights.</p>
-        </article>
-        <article class="card" data-os="linux">
-          <h3><svg class="ico os" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7.5 9.5l3 2.5-3 2.5M13 15h4"/></g></svg>Linux</h3>
-          <p class="meta" data-meta>x86-64 AppImage. Best on X11.</p>
-          <a class="btn primary" data-link href="https://github.com/Shankaraa/mickey/releases">Releases page</a>
-          <p class="small" data-note>An AppImage. Run it, no install.</p>
-        </article>
-        <article class="card">
-          <h3><svg class="ico os" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.700c0-2.300 1.900-3.400 2-3.500-1.100-1.600-2.800-1.800-3.400-1.800-1.400-.1-2.800.9-3.500.9-.7 0-1.900-.8-3.100-.8-1.600 0-3.100.9-3.900 2.400-1.700 2.900-.4 7.200 1.200 9.500.8 1.100 1.700 2.400 3 2.400 1.200 0 1.700-.8 3.100-.8s1.800.8 3.100.8 2.100-1.200 2.900-2.300c.9-1.300 1.300-2.600 1.300-2.700 0 0-2.700-1-2.700-4.100zM14.100 5.800c.6-.8 1.100-1.900 1-3-1 0-2.100.6-2.800 1.400-.6.700-1.100 1.800-1 2.900 1.100.1 2.200-.5 2.800-1.300z"/></svg>macOS</h3>
-          <p class="meta">No Mac build yet. A Mac port from a contributor is in review.</p>
-          <a class="btn ghost" href="#install">Run from source</a>
-          <p class="small">The Mac port is in review and is expected to merge soon. The download appears here once it is merged and someone has run it on a real Mac.</p>
-        </article>
-      </div>
-      <details class="verify">
-        <summary>How to check a download</summary>
-        <p>Each release has a <code>SHA256SUMS</code> file. On Windows run <code>Get-FileHash &lt;file&gt;</code>; on Linux run <code>sha256sum &lt;file&gt;</code>. The result must match the line for that file. Builds are also attested: <code>gh attestation verify &lt;file&gt; --repo Shankaraa/mickey</code>. The Windows installer is unsigned unless the release notes say otherwise, so Windows may warn about an unknown publisher.</p>
-      </details>
-    </div>
-  </section>
-
-  <section class="wrap block" id="compare">
-    <h2>How it compares</h2>
-    <div class="matrix"><table>
-      <thead><tr><th></th><th class="us">Mickey</th><th>Freefall</th><th>OpenAI Skydive</th></tr></thead>
-      <tbody><tr><th scope="row">Windows</th><td class="v-yes"><span class="mk" title="Yes"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg></span><span class="sr-only">Yes</span></td><td class="v-half"><span class="mk" title="Preview"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-half"/></svg></span><span class="sr-only">Preview</span></td><td class="v-no"><span class="mk" title="No"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minus"/></svg></span><span class="sr-only">No</span></td></tr><tr><th scope="row">Linux</th><td class="v-yes"><span class="mk" title="Yes"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg></span><span class="sr-only">Yes</span></td><td class="v-half"><span class="mk" title="Preview"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-half"/></svg></span><span class="sr-only">Preview</span></td><td class="v-no"><span class="mk" title="No"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minus"/></svg></span><span class="sr-only">No</span></td></tr><tr><th scope="row">Mac</th><td class="v-half"><span class="mk" title="In review"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-half"/></svg></span><span class="sr-only">In review</span><small>in review</small></td><td class="v-yes"><span class="mk" title="Yes"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg></span><span class="sr-only">Yes</span></td><td class="v-yes"><span class="mk" title="Yes"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg></span><span class="sr-only">Yes</span></td></tr><tr><th scope="row">Open source</th><td class="v-yes"><span class="mk" title="Yes"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg></span><span class="sr-only">Yes</span></td><td class="v-yes"><span class="mk" title="Yes"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg></span><span class="sr-only">Yes</span></td><td class="v-no"><span class="mk" title="No"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minus"/></svg></span><span class="sr-only">No</span></td></tr><tr><th scope="row">Any model</th><td class="v-yes"><span class="mk" title="Yes"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg></span><span class="sr-only">Yes</span></td><td class="v-yes"><span class="mk" title="Yes"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg></span><span class="sr-only">Yes</span></td><td class="v-no"><span class="mk" title="No"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minus"/></svg></span><span class="sr-only">No</span></td></tr><tr><th scope="row">Runs on your own model</th><td class="v-yes"><span class="mk" title="Yes"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg></span><span class="sr-only">Yes</span></td><td class="v-yes"><span class="mk" title="Yes"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg></span><span class="sr-only">Yes</span></td><td class="v-q"><span class="mk" title="Not checked"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-help"/></svg></span><span class="sr-only">Not checked</span></td></tr><tr><th scope="row">Asks before risky actions</th><td class="v-yes"><span class="mk" title="Yes"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg></span><span class="sr-only">Yes</span></td><td class="v-yes"><span class="mk" title="Yes"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg></span><span class="sr-only">Yes</span></td><td class="v-q"><span class="mk" title="Not checked"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-help"/></svg></span><span class="sr-only">Not checked</span></td></tr><tr class="dates"><th scope="row">Public since</th><td title="GitHub: repository created">5 Dec 2026</td><td title="GitHub: repository created">15 Dec 2026</td><td title="Press: launch date">14 Dec 2026</td></tr></tbody>
-    </table></div>
-    <p class="legend"><span class="mk v-yes"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg></span>Yes <span class="mk v-half"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-half"/></svg></span>Preview <span class="mk v-no"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minus"/></svg></span>No <span class="mk v-q"><svg class="i" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-help"/></svg></span>Not checked</p>
-    <p class="c"><span class="tag">Benchmarks &middot; coming soon</span></p>
   </section>
 
   <section class="wrap block" id="faq">
-    <h2>Questions</h2>
-    <details><summary>Do I need an API key?</summary><p>Not to try it: <code>python -m mickey demo</code> runs with none. To use it on your real apps you need a model, either a hosted one with your own key or one running on your computer, which needs no key at all.</p></details>
-    <details><summary>Will it take over my mouse?</summary><p>It moves a pointer you can see and acts only on the app in front of it. Move the mouse or press Esc and it stops. For long drawings it locks your mouse behind a visible box, and any key unlocks it.</p></details>
-    <details><summary>Does it see my screen?</summary><p>It reads the app's controls and their names. Screenshots are off unless you turn them on. With a hosted model, the request and those names go to that provider; with a local model nothing leaves your computer.</p></details>
-    <details><summary>Does it run on Mac?</summary><p>Not yet, but it is coming. A contributor's Mac port is in review. There is no download until it is merged and someone has run it on a real Mac. Windows and Linux come first.</p></details>
-    <details><summary>Why a guitar pick?</summary><p>It is a pointer. Its tip is where Mickey acts, so a pick shape makes that point obvious, and the gold disc on it is Mickey's face.</p></details>
-    <details><summary>Where is this going?</summary><p>Windows first, then Linux, and, only if that goes well, Android, Smart TVs and iOS. Only Windows and Linux exist now. The <a href="https://github.com/Shankaraa/mickey/blob/main/ROADMAP.md">roadmap</a> marks every idea as works today, experimental or vision.</p></details>
-    <details><summary>Is it finished?</summary><p>No. It is an early alpha. It has run on real Windows and Linux desktops and on a simulated one for its tests, and the README lists what does not work yet.</p></details>
-  </section>
-
-  <section class="wrap block" id="thanks">
-    <h2>Thank you, contributors</h2>
-    <div class="thanks">
-      <div class="pk big"><img src="assets/pick_base.png" alt="" width="256" height="256"><span class="disc f-heart always"><svg viewBox="0 0 24 24" fill="#fff" stroke="none" aria-hidden="true"><path d="M12 19.600S4.200 14.600 4.200 9.300A4.100 4.100 0 0 1 12 7.600a4.100 4.100 0 0 1 7.800 1.700C19.800 14.600 12 19.600 12 19.600z"/></svg></span></div>
-      <ul class="people" id="people" aria-label="People who have contributed"></ul>
-      <p class="small c">Everyone who has sent code, tests, ideas or a bug report. <a href="https://github.com/Shankaraa/mickey/graphs/contributors">See all contributors</a> &middot; <a href="https://github.com/Shankaraa/mickey/blob/main/CONTRIBUTING.md">Join them</a></p>
+    <p class="eyebrow">Questions</p>
+    <h2>Good to know</h2>
+    <div class="faq">
+      <details><summary>Do I need an API key?</summary><p>Not to try it: <code>python -m mickey demo</code> runs with none. To use it on your real apps you need a model, either a hosted one with your own key or one running on your computer, which needs no key at all.</p></details>
+      <details><summary>Will it take over my mouse?</summary><p>It moves a pointer you can see and acts only on the app in front of it. Move the mouse or press Esc and it stops. For long drawings it locks your mouse behind a visible box, and any key unlocks it.</p></details>
+      <details><summary>Does it see my screen?</summary><p>It reads the app's controls and their names. Screenshots are off unless you turn them on. With a hosted model, the request and those names go to that provider; with a local model nothing leaves your computer.</p></details>
+      <details><summary>Does it run on Mac?</summary><p>Not yet, but it is coming. A contributor's Mac port is in review. There is no download until it is merged and someone has run it on a real Mac.</p></details>
+      <details><summary>Why a guitar pick?</summary><p>It is a pointer. Its tip is where Mickey acts, so a pick shape makes that point obvious, and the lens on it is Mickey's face.</p></details>
+      <details><summary>Is it finished?</summary><p>No. It is an early alpha. It has run on real Windows and Linux desktops and on a simulated one for its tests, and the <a href="https://github.com/Shankaraa/mickey/blob/main/docs/GUIDE.md#what-works-today">guide</a> lists what works and what does not yet.</p></details>
     </div>
   </section>
 
-  <section class="wrap block last" id="code">
+  <section class="wrap block last" id="thanks">
+    <div class="pick small-pick" data-pick="heart"><img src="assets/pick.png" alt="" width="96" height="96"></div>
     <h2>Come and build it</h2>
-    <p class="intro">Open source, Apache-2.0.</p>
+    <p class="lead">Mickey comes from India, and it is now an offering to the open-source world. Students, self-taught builders, designers and testers are all welcome. Most of it is ordinary, readable Python.</p>
+    <ul class="people" id="people" aria-label="People who have contributed"></ul>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/Shankaraa/mickey"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5 6.1 20.8l1.3-6.7L2.5 9.5l6.6-.8z" fill="currentColor"/></svg>Star on GitHub<span class="stars" data-stars></span></a>
-      <a class="btn ghost" href="https://github.com/Shankaraa/mickey/blob/main/CONTRIBUTING.md">Contribute</a>
-      <a class="btn ghost" href="https://github.com/Shankaraa/mickey/blob/main/ROADMAP.md">Read the roadmap</a>
-      <a class="btn ghost" href="https://github.com/Shankaraa/mickey/issues/new/choose">Report a problem</a>
+      <a class="btn grad-btn" href="https://github.com/Shankaraa/mickey/blob/main/CONTRIBUTING.md">Contribute</a>
+      <a class="btn ghost" href="https://github.com/Shankaraa/mickey/issues?q=is%3Aopen+label%3A%22good+first+issue%22">Starter issues</a>
+      <a class="btn ghost" href="https://github.com/Shankaraa/mickey/discussions">Say hello</a>
     </div>
   </section>
 </main>
 
 <footer class="foot">
   <div class="wrap foot-in">
-    <div>
-      <p class="foot-brand">Mickey</p>
-      <p>Apache-2.0. No cookies, no tracking, nothing loaded from other sites. Your browser asks GitHub for the latest release, star count and contributor names, and nothing else. Not affiliated with OpenAI, Freefall or any model provider.</p>
-    </div>
-    <nav aria-label="Footer">
-      <a href="https://github.com/Shankaraa/mickey">GitHub</a>
-      <a href="vs-openai-skydive/">Vs OpenAI Skydive</a>
-      <a href="vs-freefall/">Vs Freefall</a>
+    <div class="foot-brand"><img src="assets/icon-256.png" alt="" width="28" height="28"><span>Mickey</span><small>Apache-2.0. Built in the open.</small></div>
+    <nav aria-label="More">
+      <a href="skydive-alternatives/">Alternatives</a>
+      <a href="vs-openai-skydive/">Mickey and Skydive</a>
+      <a href="vs-freefall/">Mickey and Freefall</a>
+      <a href="windows/">On Windows</a>
+      <a href="linux/">On Linux</a>
       <a href="what-leaves-your-computer/">Privacy</a>
-      <a href="llms.txt">llms.txt</a>
+      <a href="https://github.com/Shankaraa/mickey/blob/main/docs/GUIDE.md">The guide</a>
       <a href="https://github.com/Shankaraa/mickey/blob/main/ROADMAP.md">Roadmap</a>
-      <a href="https://github.com/Shankaraa/mickey/blob/main/SECURITY.md">Security</a>
-      <a href="https://github.com/Shankaraa/mickey/blob/main/LICENSE">License</a>
+      <a href="https://github.com/Shankaraa/mickey">GitHub</a>
     </nav>
+    <p class="fine">This site sets no cookies and loads nothing from other sites. It asks GitHub for the latest release, the star count and contributor names, and nothing else.</p>
   </div>
 </footer>
-
-<script src="app.js?v=20261220n"></script>
+<script src="app.js?v=20261220a"></script>
+<script src="pick.js?v=20261220a"></script>
 </body>
 </html>

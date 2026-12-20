@@ -80,7 +80,7 @@ def social() -> Image.Image:
 
 def cta(theme: str) -> Image.Image:
     img = Image.new("RGBA", (560, 120), T[theme]["page"] + (255,))
-    k.pill(img, (80, 20, 480, 100), theme, "Get started", 30, fill="gradient")
+    k.pill(img, (80, 20, 480, 100), theme, "Download now", 30, fill="gradient")
     return img
 
 

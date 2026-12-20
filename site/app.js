@@ -88,7 +88,7 @@
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
     }, { threshold: 0.12 });
-    document.querySelectorAll(".tile, .steps li, .faces figure, .shots, .table, .code").forEach(function (el) { el.classList.add("reveal"); io.observe(el); });
+    document.querySelectorAll(".tile, .steps li, .faces figure, .shots, .table, .code, .col, .card, .glowbox, .chips, .faq").forEach(function (el) { el.classList.add("reveal"); io.observe(el); });
   }
 })();
 /* Shows the live GitHub star count next to the Star buttons. One request to api.github.com from the visitor's own browser.

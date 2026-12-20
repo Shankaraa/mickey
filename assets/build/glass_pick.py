@@ -135,7 +135,7 @@ def _symbol(face: str, liquid: float | None = None) -> Image.Image:
 
 
 def render(face: str = "idle", power: float = 1.0, lens: float | None = None, edge: float | None = None, bloom: float = 1.0,
-           sweep: float | None = None, shadow: bool = True, liquid: float | None = None) -> Image.Image:
+           sweep: float | None = None, shadow: bool = True, liquid: float | None = None, symbol: bool = True) -> Image.Image:
     """The pick showing `face`, 512 px square, transparent. `power` 0 is switched off, 1 fully lit. `lens` and `edge` set those two
     separately, `bloom` (0..1) is how far the light has spread from the middle of the lens and `sweep` (0..1) how far the edge
     light has run from the tip down the pick (None = all of it). The wake-up animation is these four moving together."""
@@ -196,6 +196,8 @@ def render(face: str = "idle", power: float = 1.0, lens: float | None = None, ed
     ImageDraw.Draw(spec).ellipse([cx - r * 0.7, cy - r * 0.92, cx + r * 0.5, cy - r * 0.25], fill=int(40 + 30 * (1 - lp)))
     out.paste(Image.new("RGBA", (N, N), (255, 255, 255, 255)), (0, 0), ImageChops.multiply(spec.filter(ImageFilter.GaussianBlur(6)), _disc_mask(0.97)))
     # the symbol: white on tinted glass; dark on the white lens; the M goes from white to dark as the lens turns white
+    if not symbol:
+        return out
     sym = _symbol(face, liquid)
     if face in LETTER:
         t = float(np.clip((lp - 0.4) / 0.3, 0, 1))
