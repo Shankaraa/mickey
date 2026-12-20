@@ -151,7 +151,7 @@ _SECRET_FIELD = re.compile(
 def is_secret_field(name, extra=None) -> bool:
     """A field whose name says it holds a password, PIN, CVV or one-time code, or that the platform flagged as a
     password box: what it holds is never kept or sent. Names are matched in several languages; it is a name check,
-    so an oddly named secret field can still slip through (documented in NEXT_STEPS)."""
+    so an oddly named secret field can still slip through."""
     if isinstance(extra, dict) and extra.get("password"):
         return True
     return bool(name and _SECRET_FIELD.search(str(name)))

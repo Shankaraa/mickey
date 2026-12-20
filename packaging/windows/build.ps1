@@ -14,6 +14,6 @@ Remove-Item -Recurse -Force dist, build -ErrorAction SilentlyContinue
 python -m pip wheel --no-deps --no-build-isolation -w dist .
 if ($Bundle) {
   if (-not (Get-Command pyinstaller -ErrorAction SilentlyContinue)) { throw "PyInstaller not found; install it yourself first." }
-  pyinstaller --noconfirm --name mickey --windowed --collect-submodules mickey packaging\windows\launcher.py
+  pyinstaller --noconfirm --name mickey --windowed --collect-submodules mickey --collect-data mickey packaging\windows\launcher.py
 }
 Get-ChildItem dist

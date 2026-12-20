@@ -227,8 +227,7 @@ a venv or conda too. On Wayland, Mickey acts through accessibility actions. For 
 uinput (`MICKEY_UINPUT=1`, user in the `input` group) or run under XWayland (`MICKEY_XWAYLAND=1`).
 `mickey doctor` explains what's missing, and `mickey doctor --setup-hotkey` adds a GNOME shortcut for the hotkey.
 
-Building a wheel or a Windows bundle: see `packaging/README.md`. The release pipeline and launch checklist are in
-`docs/LAUNCH_CHECKLIST.md`.
+Building a wheel or a Windows bundle: see `packaging/README.md`. Releases are built by `.github/workflows/release.yml`.
 
 </details>
 
