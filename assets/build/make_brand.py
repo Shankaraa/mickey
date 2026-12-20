@@ -29,6 +29,7 @@ ICONS = ROOT / "mickey" / "ui" / "icons"
 BROWN, GOLD, SLATE = (176, 122, 88), (255, 206, 84), (67, 74, 84)
 GREEN, AMBER, RED, GREY = (76, 195, 138), (255, 138, 76), (232, 90, 90), (140, 148, 160)   # AMBER is a clear orange, apart from the gold
 S = 4                                                          # supersampling
+TILT = 8.0                                                     # degrees the pick leans to the left, so it reads like a mouse pointer
 
 
 # ------------------------------------------------------------------------------------------ the pick's curves
@@ -115,7 +116,7 @@ def _fill(rgb, m, alpha=255):
     l = Image.new("RGBA", m.size, (0, 0, 0, 0)); l.paste(Image.new("RGBA", m.size, rgb + (alpha,)), (0, 0), m); return l
 
 
-def pick(size: int = 512, pad: float = 0.94, shadow: bool = False, mark: bool = True) -> Image.Image:
+def pick(size: int = 512, pad: float = 0.94, shadow: bool = False, mark: bool = True, tilt: float = TILT) -> Image.Image:
     """The pick at `size` px square: brown body, light edge, yellow circle and the M. Transparent background."""
     g = _geometry(); big = size * S
     k = pad
@@ -138,6 +139,10 @@ def pick(size: int = 512, pad: float = 0.94, shadow: bool = False, mark: bool = 
         full = Image.new("L", (big, big), 0)
         full.paste(ink, (int(cx * big / 512 - ink.width / 2), int((cy + 6 * k) * big / 512 - ink.height / 2)))
         img = Image.alpha_composite(img, _fill(SLATE, full))
+    if tilt:                                                         # lean left (counter-clockwise), then centre it again
+        img = img.rotate(tilt, resample=Image.BICUBIC, center=(big / 2, big / 2))
+        l, _t, r, _b = img.getchannel("A").getbbox()
+        img = ImageChops.offset(img, int(big / 2 - (l + r) / 2), 0)
     return img.resize((size, size), Image.LANCZOS)
 
 
@@ -148,7 +153,7 @@ def _badge(state: str, size: int) -> Image.Image:
     img = Image.new("RGBA", (big, big), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
     colour = {"listening": GOLD, "thinking": (244, 226, 206), "acting": GOLD, "asking": AMBER, "done": GREEN,
               "stopped": GREY, "error": RED, "locked": AMBER}[state]
-    r = 0.205 * big; cx, cy = 0.775 * big, 0.775 * big
+    r = 0.205 * big; cx, cy = 0.745 * big, 0.745 * big
     d.ellipse([cx - r - 0.02 * big, cy - r - 0.02 * big, cx + r + 0.02 * big, cy + r + 0.02 * big], fill=(30, 22, 18, 255))   # a dark ring lifts it off the pick
     d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=colour + (255,))
     ink = (30, 22, 18, 255) if state in ("listening", "acting", "asking", "locked", "thinking") else (255, 255, 255, 255)
@@ -196,7 +201,7 @@ CURSOR = 64
 
 def cursor_sprite(mood: str) -> Image.Image:
     """The on-screen companion: the pick with a soft shadow, a corner badge for 'ask' and 'done'. Its tip is at the top."""
-    img = pick(CURSOR * 2, pad=0.9, shadow=True).resize((CURSOR * S, CURSOR * S), Image.LANCZOS)
+    img = pick(CURSOR * 2, pad=0.84, shadow=True).resize((CURSOR * S, CURSOR * S), Image.LANCZOS)
     if mood in ("ask", "done"):
         img = Image.alpha_composite(img, _badge("asking" if mood == "ask" else "done", CURSOR))
     return img.resize((CURSOR, CURSOR), Image.LANCZOS)
@@ -241,8 +246,7 @@ def build() -> list[Path]:
     for mood in ("busy", "ask", "done"):
         p = ICONS / f"cursor_{mood}.png"; cursor_sprite(mood).save(p); out.append(p)
     p = BRAND / "mark-1024.png"; pick(1024, pad=0.96).save(p); out.append(p)
-    p = BRAND / "banner.png"; card(1600, 420, 330, 108, 34).save(p); out.append(p)
-    p = BRAND / "social-preview.png"; card(1280, 640, 470, 124, 38).save(p); out.append(p)
+    # the banner, hero, social card and animation are drawn by make_promo.py
     return out
 
 

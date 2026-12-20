@@ -1,11 +1,15 @@
 # Mickey's brand
 
-Mickey's mark is **a brown guitar pick with an M**. A pick is the small thing you hold to make something play, and Mickey is
-the small thing that does the clicking and typing while you stay in charge. It points at one spot, so it works as a
-pointer. The M is hand-drawn, and the yellow circle behind it is the pick's single point of light.
+**Say it. Mickey does it.**
 
-The mouse (the pixel mascot in `assets/mascot/`) is Mickey's **character**, used in stories, stickers and fun. The pick is
-his **mark**: the app icon, the state icons, the on-screen pointer, the README header, the social card.
+Mickey's mark is **a brown guitar pick with an M, leaning a little to the left**. A pick is the small thing you hold to
+make something play. Mickey is the small thing that does the clicking and typing while you stay in charge. It points at
+one spot, so it works as a pointer, and the lean makes it read like one. The M is hand-drawn, and the yellow circle
+behind it is the pick's single point of light.
+
+The pick is the whole identity: the app icon, the state icons, the on-screen pointer, the README, the social card and the
+animation. Nothing from the earlier pixel-mouse design is part of the brand. Those files are kept in `assets/mascot/` for
+the project's history only. Please do not use them in new work.
 
 ## The mark
 
@@ -15,11 +19,32 @@ his **mark**: the app icon, the state icons, the on-screen pointer, the README h
 | Light edge | white at 20 %, on the left |
 | Circle gold | `#FFCE54` |
 | M ink | slate `#434A54` |
+| Lean | 8 degrees to the left (`TILT` in `assets/build/make_brand.py`) |
 
-- The point is up. At every size the point is the first thing you see, so the on-screen pointer can rest it exactly on a target.
-- Do not recolour the pick, rotate it, add effects other than the soft shadow, or put text over it.
-- Smallest size: 24 px (state icons) or 16 px (the `.ico` file). Below about 40 px the M becomes a small dark mark in a gold dot, and that is fine.
+- The point is up and a little left. At every size it is the first thing you see, so the on-screen pointer rests it exactly on a target.
+- Do not recolour the pick, change the lean, add effects other than the soft shadow, or put text over it.
+- Smallest size: 24 px (state icons) or 16 px (the `.ico`). Below about 40 px the M becomes a small dark mark in a gold dot, and that is fine.
 - Give it clear space of about a quarter of its width.
+
+## Colour
+
+| Name | Value | Used for |
+|---|---|---|
+| Night | `#141012` to `#3A261C` | dark backgrounds, a warm gradient |
+| Gold | `#FFCE54` | the accent on dark, buttons, highlights, the frame round the window being driven |
+| Pick brown | `#B07A58` | the mark; the accent on light backgrounds is a deeper `#8A5A3C` |
+| Cream | `#F6F1EB` | text on dark |
+| Paper | `#F7F3EE` | light backgrounds |
+| Orange | `#FF8A4C` | "needs you": a question, an OK, a safety stop. Kept clear of the gold on purpose |
+| Green / Red | `#4CC38A` / `#E85A5A` | done / error |
+
+The app's own interface uses the same values (`mickey/ui/theme.py`): gold on dark, brown on light, dark text on gold buttons.
+
+## Type and voice
+
+- **Headlines** are set heavy and tight (Segoe UI Black in the drawn images). Body text is regular weight. In the app, system fonts.
+- **Say what it does, in plain words.** Short sentences. No jargon, no hype. "Say it. Mickey does it." "Any model. You stay in charge."
+- **Never claim more than works today.** The README's "works today / experimental / vision" marks apply to every image and caption too.
 
 ## States: one pick, one badge
 
@@ -32,42 +57,45 @@ The pick never changes. A small round badge in the bottom-right says what Mickey
 | listening | sound bars | gold |
 | thinking | three dots | cream |
 | acting | play arrow | gold |
-| asking / confirm | exclamation mark | orange `#FF8A4C` |
-| done | tick | green `#4CC38A` |
+| asking / confirm | exclamation mark | orange |
+| done | tick | green |
 | stopped | square | grey |
-| error | cross | red `#E85A5A` |
+| error | cross | red |
 | locked | padlock | orange |
-
-## The interface palette
-
-Dark surfaces use warm greys with **gold** (`#FFCE54`) as the accent and dark text on gold buttons. Light surfaces use the pick's own
-brown (`#8A5A3C`) with white text. The values are in `mickey/ui/theme.py`. The orange warning colour is kept clear of
-the gold on purpose, so "working" and "needs you" never look alike.
 
 ## The pointer
 
 The on-screen companion is the pick, 64 px, with a soft shadow. It flies to each target a moment before Mickey acts
-(`mickey/ui/companion.py`). The ask and done states carry the same badges as above.
+(`mickey/ui/companion.py`) and carries the same badges for "needs you" and "done".
+
+## The pictures, and what they are
+
+| File (`assets/brand/`) | What it is |
+|---|---|
+| `hero.png` | The README header and the launch image. 1600 x 800. |
+| `social-preview.png` | The GitHub social card. 1280 x 640. |
+| `hook.gif`, `hook.webp` | A looping animation of a request becoming three clicks. |
+| `how-it-works.png` | The five steps, on paper. |
+| `logo-dark.png`, `logo-light.png` | The mark with the word "Mickey", for dark and light backgrounds. |
+| `mark-1024.png` | The mark alone. |
+
+**These are illustrations, drawn from code, and the README says so under each one.** The app window in them is drawn, not a
+real program, and the pointer path is scripted. Do not present them as a screen recording or as a measurement. A real
+recording needs a real task on a real app, with the model that was used named in the caption.
 
 ## Building it
 
-Everything that shows the pick is generated from two files in `assets/brand/` (`pick.svg` and `m-source.png`):
-
 ```bash
-python assets/build/make_brand.py
+python assets/build/make_brand.py     # app icon, state icons, pointer sprites
+python assets/build/make_promo.py     # hero, social card, how-it-works, logos, animation
 ```
 
-That rebuilds the app icon, every state icon, the pointer sprites, the README banner and the social card. Change the
-artwork and run it again. The generated PNGs are what ships; nothing in this script runs when Mickey does.
+The inputs are `assets/brand/pick.svg` and `assets/brand/m-source.png`. Change the artwork and run both again. The generated
+files are what ships; nothing in these scripts runs when Mickey does. (`assets/build/` is covered by the generic `build/` rule
+in `.gitignore`, so new files there need `git add -f`.)
 
-## Where the artwork comes from (please read before a launch)
+## Where the artwork comes from
 
-This is the part to settle before Mickey is promoted widely, because a logo should be clearly ours:
-
-- **The pick's outline** was traced from an SVG Repo icon (`guitar-pick-plectrum.svg`). SVG Repo licences differ from icon to
-  icon, and the licence of that one has not been checked. If it is not clearly permissive, redraw the outline.
-- **The M** is from `m-source.png`, supplied by the maintainer. Where it came from, and the right to use it, still need to be
-  written down here.
-- The mouse mascot and its art are original (see [`CREDITS.md`](../CREDITS.md)).
-
-Until both are settled in writing, treat the mark as a working draft.
+The maintainer has confirmed that the artwork is open: free for the project to use and for others to use and share. The pick's
+outline began as a traced SVG Repo icon, and the M was supplied by the maintainer. If a licence question ever comes up, the
+source files are `assets/brand/pick.svg` and `assets/brand/m-source.png`, and either can be redrawn without changing anything else.

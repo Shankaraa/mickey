@@ -1,0 +1,69 @@
+"""The brand (docs/BRAND.md): the README's pictures exist, the launch images are the right size, and the pick leans left."""
+import re
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class ReadmePictures(unittest.TestCase):
+    def setUp(self):
+        self.text = (ROOT / "README.md").read_text(encoding="utf-8")
+
+    def test_every_local_image_the_readme_shows_exists(self):
+        for src in re.findall(r'<img[^>]*src="([^"]+)"', self.text):
+            if src.startswith(("http://", "https://")):
+                continue
+            self.assertTrue((ROOT / src).is_file(), f"README shows {src}, which is missing")
+
+    def test_the_readme_no_longer_shows_the_old_mascot_art(self):
+        for old in ("assets/story.gif", "assets/mascot-states.gif", "assets/mascot/", "assets/banner.svg"):
+            self.assertNotIn(old, self.text, old)
+
+    def test_the_header_is_the_hero(self):
+        self.assertIn("assets/brand/hero.png", self.text.split("</p>", 1)[0])
+
+    def test_illustrations_are_labelled_as_illustrations(self):
+        self.assertRegex(self.text, r"(?i)illustration.{0,200}not a screen recording")
+
+
+class LaunchImages(unittest.TestCase):
+    def test_sizes(self):
+        want = {"hero.png": (1600, 800), "banner.png": (1600, 800), "social-preview.png": (1280, 640), "how-it-works.png": (1600, 900)}
+        for name, size in want.items():
+            with Image.open(ROOT / "assets" / "brand" / name) as im:
+                self.assertEqual(im.size, size, name)
+        with Image.open(ROOT / "assets" / "social-preview.png") as im:
+            self.assertEqual(im.size, (1280, 640), "the repository's social card is the new one")
+
+    def test_the_animation_loops_and_stays_light_enough_for_a_readme(self):
+        p = ROOT / "assets" / "brand" / "hook.gif"
+        with Image.open(p) as im:
+            self.assertGreater(im.n_frames, 40)
+            self.assertEqual(im.info.get("loop"), 0)
+        self.assertLess(p.stat().st_size, 3_000_000)
+
+    def test_the_build_scripts_and_sources_are_in_the_repo(self):
+        for rel in ("assets/build/make_brand.py", "assets/build/make_promo.py", "assets/brand/pick.svg",
+                    "assets/brand/m-source.png", "docs/BRAND.md"):
+            self.assertTrue((ROOT / rel).is_file(), rel)
+
+
+class PickLeansLeft(unittest.TestCase):
+    def test_the_point_of_the_pointer_is_left_of_centre(self):
+        from mickey.ui import companion
+        self.assertLess(companion.TIP[0], companion.SIZE / 2 - 2)
+
+    def test_the_mark_is_not_clipped_by_the_lean(self):
+        from mickey.ui import iconset
+        for name in ("mickey_256.png", "cursor_busy.png"):
+            with Image.open(iconset.DIR / name) as im:
+                l, t, r, b = im.getchannel("A").getbbox()
+                self.assertGreater(l, 0, name); self.assertGreater(t, 0, name)
+                self.assertLess(r, im.width + 1, name)
+
+
+if __name__ == "__main__":
+    unittest.main()

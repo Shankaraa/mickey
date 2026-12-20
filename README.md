@@ -1,14 +1,14 @@
 <p align="center">
-  <img src="assets/brand/banner.png" alt="Mickey: a brown guitar pick with an M. See it, hear you, click for you." width="100%">
+  <img src="assets/brand/hero.png" alt="Mickey. Say it. Mickey does it. The voice and screen agent for any app. Any model. You stay in charge." width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/Shankaraa/mickey/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Shankaraa/mickey/ci.yml?branch=main&style=flat-square&labelColor=0B1020&label=CI"></a>
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-5EEAD4?style=flat-square&labelColor=0B1020"></a>
-  <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-A78BFA?style=flat-square&labelColor=0B1020">
-  <img alt="Platforms" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-5EEAD4?style=flat-square&labelColor=0B1020">
-  <img alt="Status" src="https://img.shields.io/badge/status-alpha-A78BFA?style=flat-square&labelColor=0B1020">
-  <img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-5EEAD4?style=flat-square&labelColor=0B1020">
+  <a href="https://github.com/Shankaraa/mickey/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Shankaraa/mickey/ci.yml?branch=main&style=flat-square&labelColor=151316&label=CI"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-FFCE54?style=flat-square&labelColor=151316"></a>
+  <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-B07A58?style=flat-square&labelColor=151316">
+  <img alt="Platforms" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-FFCE54?style=flat-square&labelColor=151316">
+  <img alt="Status" src="https://img.shields.io/badge/status-alpha-B07A58?style=flat-square&labelColor=151316">
+  <img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-FFCE54?style=flat-square&labelColor=151316">
 </p>
 
 <p align="center">
@@ -27,13 +27,6 @@
 **Tell your computer what to do, in any app, and watch it happen.** Type or say "export invoice INV-1003 as PDF".
 Mickey finds the right buttons, shows you its plan, and clicks through it, including in old business apps that no AI
 model has ever seen. The second time you do a task, Mickey remembers how and usually doesn't need a model at all.
-
-<p align="center">
-  <img src="assets/story.gif" alt="A happy pixel mouse grows a microphone and listens, thinks, clicks a button with a tiny white glove, and types." width="640">
-  <br>
-  <sub>A mouse that listens, thinks, clicks, and types. Drawn from code:
-  <code>python assets/build/make_pixel.py</code>.</sub>
-</p>
 
 > **Where things stand, honestly:** Mickey is an early alpha. It has run on real desktops (Windows 11: Notepad, Paint,
 > Chrome; Linux X11: xcalc, LibreOffice Calc) and on a simulated desktop for its tests. It will meet apps it can't
@@ -60,26 +53,22 @@ with honest caveats in the [roadmap](ROADMAP.md#where-mickey-will-live).
 ## Meet Mickey
 
 <p align="center">
-  <img src="assets/brand/mickey-in-action.gif" alt="Mickey in action: a request typed into the bar, a pick-shaped pointer flying to each button, three real clicks, and 'Exported INV-1003.pdf'." width="720">
+  <img src="assets/brand/hook.gif" alt="An illustration: a request is typed into a small bar, a gold frame appears around the app, and a brown guitar-pick pointer flies to a row, then to the Export PDF button, and a toast says Exported INV-1003.pdf." width="760">
   <br>
-  <sub>Recorded on a real Windows 11 screen against a small demo app. The planner in this recording was scripted, so it
-  shows the interface and the real clicking, not a language model's judgment. The brand is in <a href="docs/BRAND.md">docs/BRAND.md</a>.</sub>
+  <sub>An illustration of how a request flows, drawn from code. It is not a screen recording
+  (<code>python assets/build/make_promo.py</code>).</sub>
 </p>
 
-Mickey's mark is a guitar pick with an M: the thing you hold to play, and the pointer that flies to where it is about
-to act. The little pixel mouse below is his mascot.
+Mickey is a small brown guitar pick with an M, leaning a little to the left like a pointer. A pick is the thing you hold
+to make something play, and Mickey is the thing that plays your computer for you while you stay in charge. When he is about
+to act, the pick flies to the control a moment before the click, so you always see it coming.
 
 <p align="center">
-  <img src="assets/mascot-states.gif" alt="Mickey the pixel mouse: saying hello, singing, listening to music with headphones, running, wandering, tired, dizzy, and in love." width="720">
+  <img src="assets/brand/how-it-works.png" alt="How it works in five steps: hear or read you, see the screen, decide, the safety gate, then click and type. You stay in charge: move the mouse or press Esc and everything stops." width="900">
 </p>
 
-A chubby little mouse with a cable tail, a tiny computer-mouse nose and white gloves. He sings into his mic, listens
-to music, runs, wanders, gets tired, gets dizzy when you shake him, and falls in love. Every pose is drawn from code in
-[`assets/build/cocoa.py`](assets/build/cocoa.py), so adding a new mood (sleepy, excited, surprised) is a small, fun
-first contribution.
-
-**Designers, we'd love your Mickeys.** The app's icons are pixel art, and there's room for more moods, seasonal
-Mickeys, an app icon and stickers. Start with [`docs/ICONS.md`](docs/ICONS.md): no code needed.
+The colours, the badges that show what Mickey is doing, the pointer, and how to rebuild every image are in
+[`docs/BRAND.md`](docs/BRAND.md).
 
 ## Try it in two minutes
 
