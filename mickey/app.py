@@ -207,6 +207,10 @@ class App:
         if speak.wanted(self.cfg.ui):
             self.speaker = speak.Speaker()
         self.companion = None
+        self.tour = None                            # the first-run intro while it is on screen (mickey/ui/intro.py)
+        self.tray = None
+        self._summon_on_start = False               # `mickey ask` started the app: open the chat at once
+        self._pending: Optional[str] = None         # a request waiting for the first-request setup to finish
         self._voice_ready: Optional[tuple] = None       # (session, transcriber) once the speech model is loaded
         if self.cfg.voice.listen_while_working:
             self._start_voice_setup()
@@ -311,7 +315,100 @@ class App:
             bits.append(f"{len(self._context['selection'])} characters selected")
         label = "  ·  ".join(bits)
         self.state = "listening"
+        if self.tour is not None:                   # the lesson worked: the intro steps aside for the chat
+            tour, self.tour = self.tour, None
+            self.ui.post("call", {"fn": tour.summoned})
+            if not self._suggestions(win):
+                self.ui.post("bar", {"at": (x, y), "label": "Ask me anything. Try: open the calculator",
+                                     "suggestions": ["open the calculator", "open notepad"]})
+                return
         self.ui.post("bar", {"at": (x, y), "label": label, "suggestions": self._suggestions(win)})
+
+    # ------------------------------------------------------------------------------------------------ first run
+    def _start_tour(self) -> bool:
+        """The first-run intro (M, pick, wake-up, then 'tap Ctrl twice'). False if it isn't shown."""
+        if not self.tk_ui:
+            return False
+        try:
+            from .ui import intro
+            if not intro.needed():
+                return False
+        except Exception as e:  # noqa: BLE001
+            log.debug("intro unavailable: %s", e)
+            return False
+        self.show_tour()
+        return True
+
+    def show_tour(self) -> None:
+        """Shows the intro (first run, or 'Show me around again' from the tray)."""
+        def make(root=None):
+            from .ui import intro
+            try:
+                self.tour = intro.Tour(self.ui.root, on_end=lambda: setattr(self, "tour", None))
+                self.tour.start()
+            except Exception as e:  # noqa: BLE001 -- the app works without the intro
+                log.warning("intro failed: %s", e)
+                self.tour = None
+        self.ui.post("call", {"fn": make})
+
+    def _start_tray(self) -> None:
+        if not (self.cfg.ui.tray and self.tk_ui):
+            return
+        try:
+            from .ui.tray import Tray
+            t = Tray(on_ask=self._summon_threadsafe, on_quit=lambda: self.ui.post("quit", {}),
+                     on_voice=self._tray_voice, voice_on=lambda: bool(self.talk is not None and self.talk.always),
+                     on_tour=self.show_tour)
+            if t.start():
+                self.tray = t
+        except Exception as e:  # noqa: BLE001
+            log.warning("tray unavailable: %s", e)
+
+    def _tray_voice(self, on: bool) -> None:
+        if self.talk is None:
+            self.ui.post("toast", {"text": "Voice needs the voice extras.", "meta": "pip install \"mickey-agent[voice]\"",
+                                   "ok": False})
+            return
+        self._always_declined = False
+        self._always_answer(on)
+
+    def _needs_setup(self) -> bool:
+        """The model and 'what leaves this computer' come at the first real request, not before the first look."""
+        if not self.tk_ui or os.environ.get("MICKEY_NO_WELCOME") or self.cfg.platform == "fake":
+            return False
+        try:
+            from .ui import welcome
+            return welcome.needs_welcome()
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _open_setup(self, text: str) -> None:
+        self._pending = text
+
+        def make(root=None):
+            from .ui import welcome
+            try:
+                welcome.show(master=self.ui.root, pages=("model", "privacy"), on_done=self._setup_done)
+            except Exception as e:  # noqa: BLE001 -- never lose the request over the setup window
+                log.warning("setup window failed: %s", e)
+                welcome.mark_done()
+                self._setup_done(None)
+        self.ui.post("call", {"fn": make})
+
+    def _setup_done(self, _saved) -> None:
+        """Setup closed: use the model just chosen, then run the request that was waiting."""
+        try:
+            from .core.config import load_config
+            from .core.llm import build_clients
+            self.cfg = load_config()
+            main, fast, vision = build_clients(self.cfg)
+            pl = self.agent.planner
+            pl.llm, pl.fast, pl.vision = main, fast, vision
+        except Exception as e:  # noqa: BLE001
+            log.warning("could not switch to the new model: %s", e)
+        text, self._pending = self._pending, None
+        if text:
+            threading.Thread(target=self.submit, args=(text,), daemon=True).start()
 
     # ------------------------------------------------------------------------------------------------ hold to talk
     def _start_talk(self) -> bool:
@@ -422,6 +519,9 @@ class App:
                 return
             if self.recorder.active:
                 self.ui.post("error", {"text": "I'm recording. Press the hotkey to finish the recording first."})
+                return
+            if self._needs_setup():
+                self._open_setup(text)
                 return
             win = self._context.get("window")
             m = RECORD_RE.match(text)
@@ -723,6 +823,8 @@ class App:
                 fn()
         elif op == "voice":
             self.set_voice(bool(msg.get("on")))
+        elif op == "tour":
+            self.show_tour()
         elif op == "forget":
             return self.forget_app(str(msg.get("app", "")), bool(msg.get("keep_recordings")))
         else:
@@ -762,19 +864,45 @@ class App:
             return 1
         self._sock_thread = threading.Thread(target=self._serve, daemon=True, name="control")
         self._sock_thread.start()
-        hk = False
-        try:
-            hk = self.p.register_hotkey(self.cfg.ui.hotkey, self._summon_threadsafe)
-        except Exception as e:  # noqa: BLE001
-            log.warning("hotkey registration failed: %s", e)
+        keys = []
+        for combo in (self.cfg.ui.hotkey, self.cfg.ui.hotkey_also):
+            combo = (combo or "").strip()
+            if not combo or combo in keys:
+                continue
+            try:
+                if self.p.register_hotkey(combo, self._summon_threadsafe):
+                    keys.append(combo)
+            except Exception as e:  # noqa: BLE001
+                log.warning("hotkey %s registration failed: %s", combo, e)
+        tapped = False
+        if self.cfg.ui.double_tap_ctrl and self.tk_ui:
+            try:
+                from .ui import doubletap
+                tapped = doubletap.listen(self._summon_threadsafe)
+            except Exception as e:  # noqa: BLE001
+                log.warning("double tap unavailable: %s", e)
+        self._start_tray()
+        if self.cfg.ui.pick_pointer and self.tk_ui:
+            try:
+                from .ui import pointer
+                pointer.restore()                    # a pointer left by a run that was killed
+                self._pointer = pointer.install(max(1.0, self.ui.root.winfo_fpixels("1i") / 96.0))
+            except Exception as e:  # noqa: BLE001
+                log.warning("pick pointer: %s", e)
         caps = self.p.capabilities()
-        hint = (f"Press {self.cfg.ui.hotkey.title()} anywhere to ask mickey." if hk else
+        ways = (["Tap Ctrl twice"] if tapped else []) + [k.replace("+", " + ").title() for k in keys[:1]]
+        hint = (" or ".join(ways) + " anywhere to ask Mickey." if ways else
                 "Bind a keyboard shortcut to `mickey toggle` (run `mickey doctor` to set it up).")
+        hk = bool(ways)
         if self._start_talk():
             hint += f" Hold {self.cfg.ui.talk_hotkey.title()} to talk."
         if self.cfg.ui.check_updates:
             threading.Thread(target=self._update_notice, daemon=True, name="update-check").start()
-        self.ui.post("toast", {"text": "mickey is ready", "meta": hint})
+        toured = False if self._summon_on_start else self._start_tour()   # first run: the intro teaches the hotkey
+        if not toured:
+            self.ui.post("toast", {"text": "Mickey is ready", "meta": hint})
+        if self._summon_on_start:
+            threading.Timer(0.6, self._summon_threadsafe).start()
         try:
             from .agent.warm import warm_in_background
             self._warm = warm_in_background(self.agent)        # first-use work happens now, not on the first task
@@ -814,6 +942,11 @@ class App:
                 self._worker.join()
 
     def shutdown(self) -> None:
+        if getattr(self, "tray", None) is not None:
+            self.tray.stop()
+        if getattr(self, "_pointer", False):
+            from .ui import pointer
+            pointer.restore()                        # the user's own arrow back
         if getattr(self, "speaker", None) is not None:
             self.speaker.close()
         w = getattr(self, "_warm", None)

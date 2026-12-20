@@ -1476,6 +1476,8 @@ class Overlay:
         elif kind == "heard":
             x, y = self._pointer()
             self.show_bar(x, y, "Heard you", text=d.get("text", ""), from_aura=self._always_on, run=bool(d.get("run")))
+        elif kind == "call":                            # run something on the UI thread (the intro, the setup window)
+            d["fn"]()
         elif kind == "quit":
             self.root.quit()
 

@@ -18,7 +18,7 @@ from typing import Optional
 
 MARKER = "welcome.done"
 ICONS = Path(__file__).resolve().parent / "icons"
-HOTKEYS = (("Ctrl + Shift + Space", "ask Mickey for something"), ("Ctrl + Shift + M", "hold to talk"),
+HOTKEYS = (("Ctrl, Ctrl", "tap Ctrl twice to ask Mickey (or Alt + M)"), ("Ctrl + Shift + M", "hold to talk"),
            ("Esc", "stop, at any moment"))
 NICE = {"deepseek": ("DeepSeek", "hosted, inexpensive"), "openai": ("OpenAI", "hosted"),
         "openrouter": ("OpenRouter", "hosted, one key for many models"), "vllm": ("vLLM", "on this computer, GPU"),
@@ -160,21 +160,27 @@ def pill_image(text: str, fill_a: str, fill_b: str, fg: str, scale: float, line:
     return img
 
 
-def show(dark: Optional[bool] = None) -> bool:
-    """Opens the window and waits until it is closed. False if there is no display to draw on."""
+def show(dark: Optional[bool] = None, master=None, pages=None, on_done=None) -> bool:
+    """Opens the window. On its own (no `master`) it waits until it is closed; False if there is no display.
+    Inside the running app (`master` = the overlay's Tk root) it opens beside it and calls `on_done(saved)` when closed.
+    `pages` picks the pages ("welcome", "model", "privacy", "ready"); the app asks only "model" and "privacy", at the
+    first real request."""
     try:
         import tkinter as tk
     except ImportError:
         return False
+    if master is None:
+        try:
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)      # sharp text on a scaled Windows screen
+        except Exception:  # noqa: BLE001 -- not Windows, or already set
+            pass
     try:
-        import ctypes
-        ctypes.windll.shcore.SetProcessDpiAwareness(1)      # sharp text on a scaled Windows screen
-    except Exception:  # noqa: BLE001 -- not Windows, or already set
-        pass
-    try:
-        root = tk.Tk()
+        root = tk.Tk() if master is None else tk.Toplevel(master)
     except Exception:  # noqa: BLE001 -- no display
         return False
+    if master is not None:
+        root.attributes("-topmost", True)
     try:
         from PIL import Image, ImageTk
     except ImportError:
@@ -316,7 +322,8 @@ def show(dark: Optional[bool] = None) -> bool:
         text(body, "Mickey waits in the tray, by the clock.", 11, color=c["sub"], pady=(18, 0))
 
     keyrow = tk.Frame(body, bg=c["page"])
-    pages = (page_welcome, page_model, page_privacy, page_ready)
+    named = {"welcome": page_welcome, "model": page_model, "privacy": page_privacy, "ready": page_ready}
+    pages = tuple(named[p] for p in (pages or ("welcome", "model", "privacy", "ready")))
 
     def go(n: int):
         for w in body.winfo_children():
@@ -327,7 +334,7 @@ def show(dark: Optional[bool] = None) -> bool:
             w.destroy()
         keep.clear()
         last = n == len(pages) - 1
-        if last:
+        if last and pages[n] is page_ready:
             try:
                 status["saved"] = apply_choice(Choice(var_provider.get(), var_key.get(), var_voice.get()))
             except Exception as e:  # noqa: BLE001 -- say it plainly, never a trace
@@ -336,7 +343,8 @@ def show(dark: Optional[bool] = None) -> bool:
         pages[n]()
         if 0 < n and not last:
             pill(foot, "Back", lambda: go(n - 1), primary=False).pack(side="left")
-        pill(foot, "Open Mickey" if last else ("Continue" if n else "Get started"),
+        first_label = "Get started" if pages[0] is page_welcome else "Continue"
+        pill(foot, ("Open Mickey" if pages[n] is page_ready else "Done") if last else ("Continue" if n else first_label),
              finish if last else (lambda: go(n + 1))).pack(side="right")
         dots = tk.Canvas(foot, width=px(64), height=px(10), bg=c["page"], highlightthickness=0)
         for i in range(len(pages)):
@@ -346,10 +354,22 @@ def show(dark: Optional[bool] = None) -> bool:
         root.bind("<Return>", lambda _e: finish() if last else go(n + 1))
 
     def finish():
+        if "saved" not in status:              # closed early, or no "ready" page: save what was chosen
+            try:
+                status["saved"] = apply_choice(Choice(var_provider.get(), var_key.get(), var_voice.get()))
+            except Exception as e:  # noqa: BLE001
+                status["saved"] = f"Couldn't save the settings ({type(e).__name__}). `mickey setup` tries again."
+            var_key.set("")
         mark_done()
         root.destroy()
+        if on_done is not None:
+            on_done(status.get("saved"))
 
     root.protocol("WM_DELETE_WINDOW", finish)
     go(0)
-    root.mainloop()
+    if master is None:
+        root.mainloop()
+    else:
+        root.lift()
+        root.focus_force()
     return True

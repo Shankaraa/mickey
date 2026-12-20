@@ -117,10 +117,45 @@ def _welcome(out=None) -> bool:
     return True
 
 
-def cmd_run(a) -> int:
+def _intro_ahead() -> bool:
+    """True when the app will show its first-run intro (a display, the files, not seen yet): no text welcome then."""
+    try:
+        from .ui import intro
+        return intro.needed() and (sys.platform == "win32" or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def cmd_run(a, summon: bool = False) -> int:
     from .app import App
-    _welcome()
-    return App(shell=a.shell).run()
+    if getattr(a, "shell", None) in ("terminal",) or not _intro_ahead():
+        _welcome(out=sys.stdout) if getattr(a, "shell", None) == "terminal" else _welcome()
+    app = App(shell=getattr(a, "shell", None))
+    app._summon_on_start = summon
+    return app.run()
+
+
+def cmd_ask(a) -> int:
+    """'Ask Mickey' (Explorer's right-click menu, a shortcut): opens the chat, starting Mickey first if needed."""
+    from .app import send_control
+    if send_control({"op": "toggle"}, timeout=1.0) is not None:
+        return 0
+    a.shell = None
+    return cmd_run(a, summon=True)
+
+
+def cmd_tour(a) -> int:
+    """Shows the first-run intro again (in the running app, or by starting it)."""
+    from .app import send_control
+    if send_control({"op": "tour"}, timeout=1.0) is not None:
+        return 0
+    from .ui import intro
+    try:
+        intro.marker_path().unlink()
+    except OSError:
+        pass
+    a.shell = None
+    return cmd_run(a)
 
 
 def _forward(op: str, **kw) -> int:
@@ -1169,6 +1204,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("languages", help="the languages you can speak to Mickey in, and what each needs")
     sub.add_parser("setup", help="first run: pick a model, see what leaves this computer, try a dry run")
     sub.add_parser("welcome", help="open the welcome and setup window")
+    sub.add_parser("ask", help="open the chat (starts Mickey first if it is not running)")
+    sub.add_parser("tour", help="show the first-run intro again")
     for n in ("toggle", "stop", "status", "release", "recordings", "mcp", "mcp-resume"):
         sub.add_parser(n)
     sp = sub.add_parser("use", help="switch model server: deepseek, openai, openrouter, vllm, ollama, llamacpp, lmstudio")
@@ -1263,7 +1300,7 @@ def main(argv=None) -> int:
         return cmd_run(a)
     if cmd in ("toggle", "stop", "status"):
         return _forward(cmd)
-    table = {"do": cmd_do, "guide": lambda x: cmd_do(x, "guide"), "dry-run": cmd_dry_run, "setup": cmd_setup, "welcome": cmd_welcome, "languages": cmd_languages, "voice-check": cmd_voice_check, "update": cmd_update, "listen": cmd_listen, "wake": cmd_wake, "voice": cmd_voice, "autostart": cmd_autostart, "use": cmd_use, "models": cmd_models, "feedback": cmd_feedback, "record": cmd_record,
+    table = {"do": cmd_do, "guide": lambda x: cmd_do(x, "guide"), "dry-run": cmd_dry_run, "setup": cmd_setup, "welcome": cmd_welcome, "ask": cmd_ask, "tour": cmd_tour, "languages": cmd_languages, "voice-check": cmd_voice_check, "update": cmd_update, "listen": cmd_listen, "wake": cmd_wake, "voice": cmd_voice, "autostart": cmd_autostart, "use": cmd_use, "models": cmd_models, "feedback": cmd_feedback, "record": cmd_record,
              "replay": cmd_replay, "recordings": cmd_recordings, "train": cmd_train, "map": cmd_map, "reflex": cmd_reflex, "cards": cmd_cards, "bench": cmd_bench,
              "demo": cmd_demo, "program-demo": cmd_program_demo, "mcp": cmd_mcp,
              "doctor": cmd_doctor, "release": cmd_release, "config": cmd_config,

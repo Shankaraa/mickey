@@ -96,7 +96,11 @@ class DecideConfig:
 
 @dataclass
 class UIConfig:
-    hotkey: str = "ctrl+shift+space"   # Ctrl+Space collides with IME toggles and editor autocomplete (review #33)
+    hotkey: str = "alt+m"                # M for Mickey. Ctrl+Space collides with IME toggles and editor autocomplete (review #33)
+    hotkey_also: str = "ctrl+shift+space"  # the earlier hotkey keeps working; "" turns it off
+    double_tap_ctrl: bool = True         # tap Ctrl twice to call Mickey (Windows; see mickey/ui/doubletap.py)
+    pick_pointer: bool = True            # while Mickey runs, your pointer is the pick (Windows; restored when it quits)
+    tray: bool = True                   # the pick by the clock: click to ask, right-click for the menu (Windows)
     shell: str = "auto"                  # auto | tk | terminal
     theme: str = "auto"                  # auto | dark | light
     reduce_motion: bool = False
