@@ -1,25 +1,26 @@
-name: Icon contribution
-description: Share Mickey art (icons, moods, stickers) you drew or want to draw
+name: Icon or badge contribution
+description: Suggest or send a state icon, a badge, or a fix to Mickey's icons
 title: "Icon: <what it is>"
 labels: ["icons", "good first issue"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you! Please read the style guide first: [docs/ICONS.md](../blob/main/docs/ICONS.md).
-        Keep Mickey cute, original, and on the palette.
+        Thank you! Please read the brand rules first: [docs/BRAND.md](../blob/main/docs/BRAND.md) and
+        [docs/ICONS.md](../blob/main/docs/ICONS.md). Mickey's mark is a brown guitar pick with an M, so contributions are
+        badges, state icons and fixes, not new characters. Keep to the palette.
   - type: input
     id: what
     attributes:
       label: What is it?
-      description: A state icon, a new mood, an app icon, a sticker, a seasonal Mickey...
+      description: A new state badge, a badge that reads better at 24 px, a build-script improvement...
     validations:
       required: true
   - type: textarea
     id: art
     attributes:
-      label: Your art
-      description: Drag a transparent PNG here (40x40, plus 80x80 if you have it). A sketch or work in progress is fine too.
+      label: Your work
+      description: Drag a transparent PNG here (80x80 is ideal), or describe the change to assets/build/make_brand.py. A sketch is fine too.
     validations:
       required: true
   - type: checkboxes
@@ -27,7 +28,7 @@ body:
     attributes:
       label: Rights
       options:
-        - label: I made this myself (no AI-generated images I can't share, no characters I don't own).
+        - label: I made this myself (no AI-generated images I can't share, nothing I don't own).
           required: true
         - label: I'm happy for the project to use it under its license (Apache-2.0) and to credit me in CREDITS.md.
           required: true

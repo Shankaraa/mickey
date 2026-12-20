@@ -82,5 +82,5 @@ what it learned.
 Got a better idea? Open an issue and tell us. Big ideas are welcome. See [ROADMAP.md](../ROADMAP.md).
 
 ### Designers: draw a new Mickey
-**Area:** icons, no code. Draw a new mood, a seasonal Mickey, a light-theme version or an app icon in the Mickey style.
-Read [`docs/ICONS.md`](ICONS.md), then open an *Icon contribution* issue or a pull request with your PNG. 🟢
+**Area:** icons. Make a badge that reads better at 24 px, or improve the icon build script (`assets/build/make_brand.py`).
+Read [`docs/ICONS.md`](ICONS.md) and [`docs/BRAND.md`](BRAND.md), then open an *Icon contribution* issue. 🟢

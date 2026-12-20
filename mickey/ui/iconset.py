@@ -1,4 +1,4 @@
-"""Mickey's icons: one small pixel-art icon per state, looked up by the same names the app uses
+"""Mickey's icons: one small icon per state (the pick with a badge), looked up by the same names the app uses
 (`idle`, `listening`, `thinking`, `acting`, `asking`, `done`, `stopped`, `error`, `locked`).
 
 Every function returns None when an icon can't be shown (Tk can't load PNGs, a file is missing), and the overlay

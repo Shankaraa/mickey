@@ -19,6 +19,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import make_brand as mb  # noqa: E402
+import wordmark as wm  # noqa: E402
 
 ROOT = mb.ROOT
 OUT = ROOT / "assets" / "brand"
@@ -298,20 +299,33 @@ def card_text(img):
     """The hero's words, on the left."""
     mark = mb.pick(96, pad=0.9)
     img.alpha_composite(mark, (88, 78))
+    img.alpha_composite(wm.word(92, INK), (186, 82))
     d = ImageDraw.Draw(img)
-    text(d, (196, 92), "Mickey", 44, INK, "black")
     chip = "Open source  ·  Windows and Linux"
     w = width(chip, 17, "bold") + 36
     layer_draw(img, lambda dd: rr(dd, (88, 218, 88 + w, 260), 21, fill=(255, 206, 84, 34), outline=(255, 206, 84, 130), w=2))
     d = ImageDraw.Draw(img)
     text(d, (106, 227), chip, 17, GOLD, "bold")
-    size = 112
-    while width("Mickey does it.", size, "black", -3) > 590: size -= 2
+    size = 100
+    tail = "does it."
+
+    def build_word(sz):
+        return wm.word(int(sz * 1.32), GOLD)
+
+    word = build_word(size)
+    while word.width + 10 + width(tail, size, "black", -3) > 600:
+        size -= 2
+        word = build_word(size)
+    asc = font(size, "black").getmetrics()[0]
     text(d, (84, 292), "Say it.", size, INK, "black", spacing=-3)
-    text(d, (84, 292 + int(size * 1.02)), "Mickey does it.", size, GOLD, "black", spacing=-3)
+    y2 = 292 + int(size * 1.24)
+    base2 = y2 + asc
+    img.alpha_composite(word, (76, int(base2 - 0.702 * word.height)))
+    text(d, (76 + word.width + 4, y2), tail, size, GOLD, "black", spacing=-3)
+    size_for_sub = size
     sub = ["The voice and screen agent for any app.", "Any model. You stay in charge."]
     for i, line in enumerate(sub):
-        text(d, (90, 292 + int(size * 2.04) + 34 + i * 38), line, 27, (206, 198, 190), "regular")
+        text(d, (90, 292 + int(size_for_sub * 2.18) + 52 + i * 38), line, 27, (206, 198, 190), "regular")
     x = 90
     for fact in ("Safety gate on every action", "Esc stops it", "Local models welcome"):   # all true today (README, "What works today")
         w = width(fact, 17, "bold") + 44
@@ -329,14 +343,63 @@ def hero(w=1600, h=800) -> Image.Image:
     return img.convert("RGB").resize((w, h), Image.LANCZOS) if (w, h) != (1600, 800) else img.convert("RGB")
 
 
-def hook_frames(fps=20, scale=0.5):
+LOGO_T, BLEND_T = 3.1, 0.5
+TOTAL = LOGO_T + BLEND_T + DUR - 0.4
+
+
+def back(t):
+    """Ease out with a small overshoot, for the pick dropping in."""
+    t = max(0.0, min(1.0, t)); c1, c3 = 1.4, 2.4
+    return 1 + c3 * (t - 1) ** 3 + c1 * (t - 1) ** 2
+
+
+def logo_scene(t: float, bg: Image.Image) -> Image.Image:
+    img = bg.copy()
+    k = back(t / 0.9)
+    glow = ease(t / 1.2) * (0.6 + 0.4 * math.sin(t * 2.2))
+    yy, xx = np.mgrid[0:800, 0:1600].astype(np.float32)
+    g = np.clip(1 - np.hypot((xx - 560) / 420, (yy - 380) / 330), 0, 1) ** 2.2
+    gl = Image.new("RGBA", img.size, (255, 190, 80, 0))
+    gl.putalpha(Image.fromarray((g * 70 * glow).astype(np.uint8)))
+    img = Image.alpha_composite(img, gl)
+    big = sprite(330)
+    ang = (1 - ease(t / 1.0)) * -28
+    s_ = big.resize((int(330 * (0.55 + 0.45 * k)),) * 2, Image.LANCZOS).rotate(ang, resample=Image.BICUBIC, expand=True)
+    cy = 372 - (1 - min(1.0, k)) * 220
+    img.alpha_composite(s_, (int(560 - s_.width / 2), int(cy - s_.height / 2)))
+    prog = max(0.0, min(1.0, (t - 0.75) / 1.55))
+    if prog > 0:
+        w = wm.word(330, INK, prog)
+        img.alpha_composite(w, (700, 232))
+    if t > 2.1:
+        k2 = ease((t - 2.1) / 0.5)
+        lay = Image.new("RGBA", img.size, (0, 0, 0, 0)); dd = ImageDraw.Draw(lay)
+        text(dd, (720, 590), "Say it. Mickey does it.", 40, GOLD, "bold")
+        lay.putalpha(lay.getchannel("A").point(lambda v: int(v * k2)))
+        img.alpha_composite(lay)
+    return img
+
+
+def flow_scene(t: float, bg: Image.Image) -> Image.Image:
+    f = scene(t, bg); card_text(f); return f
+
+
+def timeline(t: float, bg: Image.Image) -> Image.Image:
+    if t < LOGO_T:
+        return logo_scene(t, bg)
+    if t < LOGO_T + BLEND_T:
+        k = (t - LOGO_T) / BLEND_T                                   # fade the logo out to the night sky, then the app in
+        if k < 0.5:
+            return Image.blend(logo_scene(LOGO_T, bg), bg, ease_io(k * 2))
+        return Image.blend(bg, flow_scene(0.0, bg), ease_io(k * 2 - 1))
+    return flow_scene(t - LOGO_T - BLEND_T + 0.0, bg)
+
+
+def hook_frames(fps=15, scale=0.5):
     bg = night(1600, 800)
     out = []
-    n = int(DUR * fps)
-    for i in range(n):
-        f = scene(i / fps, bg)
-        card_text(f)
-        out.append(f.convert("RGB").resize((int(1600 * scale), int(800 * scale)), Image.LANCZOS))
+    for i in range(int(TOTAL * fps)):
+        out.append(timeline(i / fps, bg).convert("RGB").resize((int(1600 * scale), int(800 * scale)), Image.LANCZOS))
     return out
 
 
@@ -387,12 +450,12 @@ def _wrap(s, size, maxw, weight):
 
 # ------------------------------------------------------------------------------------------ logo lockups
 def lockup(dark: bool) -> Image.Image:
-    W, H = 1200, 320
+    W, H = 1300, 330
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    mark = mb.pick(260, pad=0.92, shadow=dark)
-    img.alpha_composite(mark, (30, 30))
-    d = ImageDraw.Draw(img)
-    text(d, (330, 52), "Mickey", 190, INK if dark else (38, 28, 22), "black", spacing=-5)
+    mark = mb.pick(270, pad=0.92, shadow=dark)
+    img.alpha_composite(mark, (24, 28))
+    word = wm.word(300, INK if dark else (38, 28, 22))
+    img.alpha_composite(word, (310, 10))
     return img
 
 
@@ -407,7 +470,7 @@ def build():
         p = OUT / f"logo-{'dark' if dark else 'light'}.png"; lockup(dark).save(p); out.append(p)
     fr = hook_frames()
     pal = [f.quantize(colors=160, method=Image.MEDIANCUT, dither=Image.NONE) for f in fr]
-    durs = [50] * len(pal); durs[-1] = 1400
+    durs = [66] * len(pal); durs[-1] = 1800
     p = OUT / "hook.gif"
     pal[0].save(p, save_all=True, append_images=pal[1:], duration=durs, loop=0, optimize=True, disposal=1); out.append(p)
     p = OUT / "hook.webp"

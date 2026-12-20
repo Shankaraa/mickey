@@ -5,11 +5,10 @@
 Mickey's mark is **a brown guitar pick with an M, leaning a little to the left**. A pick is the small thing you hold to
 make something play. Mickey is the small thing that does the clicking and typing while you stay in charge. It points at
 one spot, so it works as a pointer, and the lean makes it read like one. The M is hand-drawn, and the yellow circle
-behind it is the pick's single point of light.
+behind it is the pick's single point of light. The word "Mickey" is lettered in the same brush style (`assets/build/wordmark.py`).
 
 The pick is the whole identity: the app icon, the state icons, the on-screen pointer, the README, the social card and the
-animation. Nothing from the earlier pixel-mouse design is part of the brand. Those files are kept in `assets/mascot/` for
-the project's history only. Please do not use them in new work.
+animation. The earlier pixel-mouse artwork has been removed from the repository (it remains in git history) and is not part of the brand.
 
 ## The mark
 
@@ -74,9 +73,9 @@ The on-screen companion is the pick, 64 px, with a soft shadow. It flies to each
 |---|---|
 | `hero.png` | The README header and the launch image. 1600 x 800. |
 | `social-preview.png` | The GitHub social card. 1280 x 640. |
-| `hook.gif`, `hook.webp` | A looping animation of a request becoming three clicks. |
+| `hook.gif`, `hook.webp` | A looping animation, about 8 seconds: the pick drops in, "Mickey" is drawn on stroke by stroke, then a request becomes three clicks. |
 | `how-it-works.png` | The five steps, on paper. |
-| `logo-dark.png`, `logo-light.png` | The mark with the word "Mickey", for dark and light backgrounds. |
+| `logo-dark.png`, `logo-light.png` | The mark with the brush lettering of "Mickey", for dark and light backgrounds. |
 | `mark-1024.png` | The mark alone. |
 
 **These are illustrations, drawn from code, and the README says so under each one.** The app window in them is drawn, not a
@@ -87,7 +86,7 @@ recording needs a real task on a real app, with the model that was used named in
 
 ```bash
 python assets/build/make_brand.py     # app icon, state icons, pointer sprites
-python assets/build/make_promo.py     # hero, social card, how-it-works, logos, animation
+python assets/build/make_promo.py     # hero, social card, how-it-works, logos, animation (uses wordmark.py for the lettering)
 ```
 
 The inputs are `assets/brand/pick.svg` and `assets/brand/m-source.png`. Change the artwork and run both again. The generated

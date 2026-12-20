@@ -662,7 +662,7 @@ class Overlay:
         if not self.pill.winfo_viewable():
             self._show(self.pill)
         if not self.reduce_motion and state in ("acting", "thinking") and self.pill_dot.cget("image") in ("", None):
-            self._pulse()   # the dot pulses only when there is no mascot icon to show instead
+            self._pulse()   # the dot pulses only when there is no icon to show instead
 
     def _meter_show(self, on: bool) -> None:
         if on and not self._meter_on:

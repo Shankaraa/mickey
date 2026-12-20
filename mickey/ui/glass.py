@@ -52,8 +52,8 @@ def _lock_icon(d: ImageDraw.ImageDraw, cx: float, cy: float, locked: bool, alpha
         d.line([sx0 + sw, top + sw / 2, sx0 + sw, top + sw / 2 + 5 * s], fill=col, width=lw)
 
 
-def _paste_mascot(base: Image.Image, cx: float, cy: float, locked: bool) -> bool:
-    """Mickey holding a padlock (locked) or cheering (unlocked), centred on (cx, cy). False if the icon isn't there."""
+def _paste_icon(base: Image.Image, cx: float, cy: float, locked: bool) -> bool:
+    """The pick with a padlock (locked) or a tick (unlocked), centred on (cx, cy). False if the icon isn't there."""
     try:
         from . import iconset
         p = iconset.path("locked" if locked else "done", 80)
@@ -62,7 +62,7 @@ def _paste_mascot(base: Image.Image, cx: float, cy: float, locked: bool) -> bool
         s = SCALE
         ico = Image.open(p).convert("RGBA")
         side = 68 * s
-        ico = ico.resize((side, side), Image.NEAREST)
+        ico = ico.resize((side, side), Image.LANCZOS)
         base.alpha_composite(ico, (int(cx * s - side / 2), int(cy * s - side / 2)))
         return True
     except Exception:  # noqa: BLE001 -- the drawn padlock is the fallback
@@ -95,7 +95,7 @@ def render_lockbox(locked: bool) -> Image.Image:
     base = Image.alpha_composite(base, gl)
     d = ImageDraw.Draw(base)
     cy = MARGIN + H / 2
-    if not _paste_mascot(base, MARGIN + 44, cy - 3, locked):
+    if not _paste_icon(base, MARGIN + 44, cy - 3, locked):
         _lock_icon(d, MARGIN + 44, cy - 3, locked, 205)
     title = "Mouse locked" if locked else "Unlocked"
     sub = "Press any key to unlock" if locked else "The mouse is yours"

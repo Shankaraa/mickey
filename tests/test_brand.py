@@ -51,6 +51,33 @@ class LaunchImages(unittest.TestCase):
             self.assertTrue((ROOT / rel).is_file(), rel)
 
 
+class OldDesignIsGone(unittest.TestCase):
+    def test_the_old_mouse_artwork_is_not_in_the_repository(self):
+        for rel in ("assets/mascot", "assets/mascot-states.gif", "assets/story.gif", "assets/banner.svg", "assets/icons-contrib",
+                    "assets/logo.svg", "assets/linkedin-post.png", "assets/social-preview.svg"):
+            self.assertFalse((ROOT / rel).exists(), f"{rel} is old design and should be gone")
+
+    def test_no_source_or_doc_still_describes_the_old_mouse(self):
+        words = re.compile(r"pixel mouse|pixel-art mouse|mascot|cocoa fur|chubby little mouse|make_pixel", re.I)
+        skip = {"tests/test_brand.py", "docs/BRAND.md"}
+        for path in list(ROOT.glob("*.md")) + list((ROOT / "docs").glob("*.md")) + list((ROOT / "mickey").rglob("*.py")) \
+                + list((ROOT / ".github").rglob("*.yml")):
+            rel = path.relative_to(ROOT).as_posix()
+            if rel in skip:
+                continue
+            self.assertIsNone(words.search(path.read_text(encoding="utf-8", errors="ignore")), rel)
+
+
+class Wordmark(unittest.TestCase):
+    def test_the_word_is_drawn_on_progressively(self):
+        import sys
+        sys.path.insert(0, str(ROOT / "assets" / "build"))
+        import wordmark
+        ink = [sum(1 for v in wordmark.word_mask(120, p).getdata() if v > 128) for p in (0.0, 0.3, 0.6, 1.0)]
+        self.assertEqual(ink[0], 0)
+        self.assertTrue(ink[0] < ink[1] < ink[2] < ink[3], ink)
+
+
 class PickLeansLeft(unittest.TestCase):
     def test_the_point_of_the_pointer_is_left_of_centre(self):
         from mickey.ui import companion

@@ -101,7 +101,7 @@ def flight_path(start: tuple[int, int], end: tuple[int, int], ms: int, frame_ms:
 
 
 # ------------------------------------------------------------------------------------------------ drawing
-# Mickey's own palette (docs/ICONS.md): cocoa fur, dark outline, cream belly, pink ears and blush, teal cable tail.
+# The pointer sprites are built by assets/build/make_brand.py (docs/BRAND.md).
 _SPRITES: dict = {}
 
 
@@ -119,7 +119,7 @@ def _fallback() -> Image.Image:
 
 def render(colour: str = "", mood: str = "busy") -> Image.Image:
     """The companion as an RGBA image of SIZE x SIZE: the Mickey pick for `mood` ("busy", "ask" or "happy"/"done").
-    `colour` is kept for callers of the old pixel-art companion and is ignored: the badge colours are in the sprite."""
+    `colour` is kept so existing callers still work and is ignored: the badge colours are in the sprite."""
     name = _sprite_name(mood)
     if name not in _SPRITES:
         try:

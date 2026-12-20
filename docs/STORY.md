@@ -24,7 +24,7 @@ don't need to be.
 
 What we want to build is a particular *kind* of helper:
 
-- **Friendly.** A cute pixel mouse, not a black box. It tells you what it's about to do and waits when it isn't sure.
+- **Friendly.** A small pointer that flies to what it is about to click, not a black box. It tells you what it's about to do and waits when it isn't sure.
 - **Yours.** It runs on an ordinary laptop, with a model on your own machine if you like. Your screen stays yours.
 - **Honest.** It has a safety gate, a kill switch and a glass box that says "I'm using the mouse, hands off". The
   README lists what doesn't work yet, because an alpha that pretends isn't an alpha.

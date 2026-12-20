@@ -39,8 +39,8 @@ machine supports. Run the app itself as a normal desktop process, not from a bac
 
 ## Art and icons
 
-Designers are very welcome. Mickey's icons are pixel art, and you can add one without writing code.
-See [`docs/ICONS.md`](docs/ICONS.md) for the style guide and how to send your work.
+Designers are very welcome. Mickey's mark is a guitar pick with an M, and every icon is that pick with a small badge.
+See [`docs/BRAND.md`](docs/BRAND.md) for the rules and [`docs/ICONS.md`](docs/ICONS.md) for how to add or improve a state icon.
 
 ## Code style
 
