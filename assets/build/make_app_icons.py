@@ -1,4 +1,5 @@
-﻿"""The app's own icons, drawn from the black glass pick (assets/pick/<state>.png, written by make_animations.py).
+"""The app's own icons, drawn from the black glass pick (assets/pick/<state>.png, written by make_animations.py); the app's own icon
+is our M alone (assets/source/pick_m.png) in the brand's blue.
 
     python assets/build/make_app_icons.py
 
@@ -11,6 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,17 +35,27 @@ def still(name: str) -> Image.Image:
     return sq
 
 
-def edged(src: Image.Image, px: int) -> Image.Image:
-    """src at px, with a crisp 1 px white line round the pick drawn at that size, so the black glass shows on a dark
-    taskbar (a line drawn at full size shrinks to nothing at 16 px)."""
-    from PIL import ImageChops, ImageFilter
-    im = src.resize((px, px), Image.LANCZOS)
-    shape = im.getchannel("A").point(lambda a: 255 if a > 170 else 0)       # the glass, not its soft shadow
-    edge = ImageChops.subtract(shape, shape.filter(ImageFilter.MinFilter(3)))
-    line = Image.new("RGBA", im.size, (255, 255, 255, 0))
-    line.putalpha(edge.point(lambda p: int(p * (0.55 if px <= 32 else 0.45))))
-    im.alpha_composite(line)
-    return im
+M_SRC = ROOT / "assets" / "source" / "pick_m.png"
+M_TOP, M_BOTTOM = (90, 150, 250), (40, 100, 230)     # the site's gradient (#5a96fa to #2867e6), light top-left to deep
+
+
+def m_icon(px: int) -> Image.Image:
+    """Our M alone (assets/source/pick_m.png), filling the width of a px square, in the brand's blue gradient. Blue shows
+    on a light and a dark taskbar alike. Drawn at 8x and scaled down once, so each size is sharp."""
+    k = 8
+    S = px * k
+    src = Image.open(M_SRC).convert("L")
+    src = src.crop(src.point(lambda a: 255 if a > 24 else 0).getbbox())
+    pad = 0.04 if px >= 32 else 0.0                       # the smallest sizes use every pixel
+    w = int(S * (1 - 2 * pad))
+    h = int(w * src.height / src.width)
+    m = Image.new("L", (S, S), 0)
+    m.paste(src.resize((w, h), Image.LANCZOS), ((S - w) // 2, (S - h) // 2 + int(S * 0.02)))
+    yy, xx = np.mgrid[0:S, 0:S]
+    t = np.clip((xx * 0.45 + yy * 0.55) / S, 0, 1)[..., None]
+    rgb = (np.array(M_TOP) * (1 - t) + np.array(M_BOTTOM) * t).astype(np.uint8)
+    out = Image.fromarray(np.dstack([rgb, np.asarray(m)]), "RGBA")
+    return out.resize((px, px), Image.LANCZOS)
 
 
 def main() -> None:
@@ -53,10 +65,9 @@ def main() -> None:
             src.resize((px, px), Image.LANCZOS).save(ICONS / f"{icon}_{px}.png", optimize=True)
     for state in GLASS:
         still(state).resize((128, 128), Image.LANCZOS).save(ICONS / "glass" / f"{state}_128.png", optimize=True)
-    # the app's face is our M (the pick at rest), not the microphone: the taskbar, the tray, the exe and the installer
-    app = still("off")
+    # the app's face is our M on its own, in the brand's blue: the taskbar, the tray, the exe and the installer
     sizes = (16, 20, 24, 32, 40, 48, 64, 128, 256)
-    frames = [edged(app, s) for s in sizes]
+    frames = [m_icon(s) for s in sizes]
     frames[-1].save(ICONS / "mickey_256.png", optimize=True)
     frames[-1].save(ICONS / "mickey.ico", sizes=[(s, s) for s in sizes], append_images=frames[:-1])
     intro()
