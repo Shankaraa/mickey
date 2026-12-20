@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://shankaraa.github.io/mickey/"><img src="assets/brand/wake.png" alt="The Mickey pick, a piece of black glass, waking up: the white M melts like liquid into a microphone, then light blooms from the middle of the lens and a thin edge light runs from the tip round the pick." width="200"></a>
+  <a href="https://shankaraa.github.io/mickey/"><img src="assets/brand/wake.png" alt="The Mickey pick, a piece of black glass, waking up: the white M melts like liquid into a microphone, then light blooms from the middle of the lens and a thin edge light runs from the tip round the pick; the microphone flows into four listening bars that follow a voice, and the bars melt back into the M." width="200"></a>
 </p>
 
 <p align="center">

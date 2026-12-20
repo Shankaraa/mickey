@@ -135,7 +135,8 @@ def _symbol(face: str, liquid: float | None = None) -> Image.Image:
 
 
 def render(face: str = "idle", power: float = 1.0, lens: float | None = None, edge: float | None = None, bloom: float = 1.0,
-           sweep: float | None = None, shadow: bool = True, liquid: float | None = None, symbol: bool = True) -> Image.Image:
+           sweep: float | None = None, shadow: bool = True, liquid: float | None = None, symbol: bool = True,
+           mask: Image.Image | None = None) -> Image.Image:
     """The pick showing `face`, 512 px square, transparent. `power` 0 is switched off, 1 fully lit. `lens` and `edge` set those two
     separately, `bloom` (0..1) is how far the light has spread from the middle of the lens and `sweep` (0..1) how far the edge
     light has run from the tip down the pick (None = all of it). The wake-up animation is these four moving together."""
@@ -198,7 +199,7 @@ def render(face: str = "idle", power: float = 1.0, lens: float | None = None, ed
     # the symbol: white on tinted glass; dark on the white lens; the M goes from white to dark as the lens turns white
     if not symbol:
         return out
-    sym = _symbol(face, liquid)
+    sym = mask if mask is not None else _symbol(face, liquid)
     if face in LETTER:
         t = float(np.clip((lp - 0.4) / 0.3, 0, 1))
         out = Image.alpha_composite(out, _flat((246, 246, 250), sym.point(lambda p: int(p * 0.92 * (1 - t)))))
@@ -207,6 +208,35 @@ def render(face: str = "idle", power: float = 1.0, lens: float | None = None, ed
         out = Image.alpha_composite(out, _flat((24, 22, 21), sym))
     else:
         out = Image.alpha_composite(out, _flat(WHITE, sym))
+    return out
+
+
+def bars(t: float, level: float = 0.85) -> Image.Image:
+    """The listening bars at time t (seconds), white = ink, the same drawing as the on-screen pointer."""
+    cx, cy, r = DISC
+    k = 4
+    lay = Image.new("RGBA", (N * k, N * k), (0, 0, 0, 0))
+    pickface._glyph("listening", ImageDraw.Draw(lay), cx * k, cy * k, r * k, t, level)
+    return lay.getchannel("A").resize((N, N), Image.LANCZOS)
+
+
+def listen_frames(n_morph: int = 12, n_listen: int = 40, n_sleep: int = 16, fps: float = 18.0) -> list[dict]:
+    """After the wake-up: the microphone melts into the listening bars, the bars follow a voice, then the bars melt back into the M
+    as the lens goes dark, so the loop returns to where it started. Keyword arguments for render("idle")."""
+    def ease(t):
+        return t * t * (3 - 2 * t)
+    out = []
+    t0 = 0.0
+    for i in range(n_morph):
+        u = ease((i + 1) / n_morph)
+        out.append(dict(mask=_liquid(_mic(), bars(t0, 0.25 + 0.6 * u), u)))
+    for i in range(n_listen):
+        tt = t0 + i / fps
+        out.append(dict(mask=bars(tt)))
+    tl = t0 + n_listen / fps
+    for i in range(n_sleep):
+        u = ease((i + 1) / n_sleep)
+        out.append(dict(mask=_liquid(bars(tl, 0.85 * (1 - u)), _letter(), u), lens=1 - u, edge=max(0.0, 1 - 1.6 * u)))
     return out
 
 

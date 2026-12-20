@@ -41,7 +41,9 @@ def sheet(theme: str) -> Image.Image:
 
 def wake(px: int = 360, hold: int = 1400) -> Path:
     frames = []
-    for kw in gp.wake_frames(44):
+    wake = gp.wake_frames()
+    seq = wake + [dict(kw) for kw in gp.listen_frames()]      # wake (M melts into the mic, light blooms), then listen, then sleep
+    for kw in seq:
         im = gp.render("idle", **kw)
         left, top, right, bottom = gp._shape().getbbox()
         im = im.crop((left - 40, top - 30, right + 40, bottom + 70))
@@ -53,7 +55,8 @@ def wake(px: int = 360, hold: int = 1400) -> Path:
         c = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         c.alpha_composite(f, ((w - f.width) // 2, (h - f.height) // 2))
         out.append(c)
-    durs = [55] * len(out); durs[0] = 900; durs[-1] = hold
+    durs = [55] * len(out); durs[0] = 900
+    durs[len(wake) - 1] = 500                                  # the lit microphone holds a moment before it starts to listen
     p = ms.OUT / "wake.png"
     out[0].save(p, save_all=True, append_images=out[1:], duration=durs, loop=0, format="PNG")
     return p
