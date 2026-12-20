@@ -88,7 +88,7 @@ class PickLeansLeft(unittest.TestCase):
 
     def test_the_mark_is_not_clipped_by_the_lean(self):
         from mickey.ui import iconset
-        for name in ("mickey_256.png", "cursor_busy.png"):
+        for name in ("mickey_256.png", "idle_80.png"):
             with Image.open(iconset.DIR / name) as im:
                 l, t, r, b = im.getchannel("A").getbbox()
                 self.assertGreater(l, 0, name); self.assertGreater(t, 0, name)

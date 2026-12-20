@@ -79,31 +79,41 @@ class DrawTest(unittest.TestCase):
         self.assertLessEqual(abs(top - c.TIP[1]), 3)
         self.assertLessEqual(abs(sum(xs) / len(xs) - c.TIP[0]), 3)
 
-    def test_ask_and_done_carry_a_badge_and_busy_does_not(self):
-        def corner(mood):                                            # the bottom-right quarter, where the badge sits
-            im = c.render("", mood).crop((c.SIZE * 3 // 5, c.SIZE * 3 // 5, c.SIZE, c.SIZE))
-            return set(im.getdata())
-        amber, green = (255, 138, 76, 255), (76, 195, 138, 255)
-        self.assertIn(amber, corner("ask"))
-        self.assertIn(green, corner("happy"))
-        self.assertNotIn(amber, corner("busy"))
-        self.assertNotIn(green, corner("busy"))
+    def test_ask_and_done_show_in_the_disc_and_busy_shows_the_m(self):
+        from mickey.ui import pickface
+        cx, cy, r = pickface.disc_of(c.SIZE, c.FACE_SCALE)
+        probe = (int(cx), int(cy - r * 0.6))                          # inside the disc, clear of the glyph
+        near = lambda got, want: all(abs(g - w) <= 16 for g, w in zip(got[:3], want))      # a 64 px image is anti-aliased
+        self.assertTrue(near(c.render("", "ask").getpixel(probe), (255, 138, 76)), c.render("", "ask").getpixel(probe))
+        self.assertTrue(near(c.render("", "happy").getpixel(probe), (76, 195, 138)), c.render("", "happy").getpixel(probe))
+        self.assertTrue(near(c.render("", "busy").getpixel(probe), (255, 206, 84)), c.render("", "busy").getpixel(probe))
+
+    def test_listening_and_thinking_are_animated_faces(self):
+        a = c.face_image("listening", 0.0, 0.9)
+        b = c.face_image("listening", 0.2, 0.9)
+        self.assertNotEqual(a.tobytes(), b.tobytes())
+        self.assertNotEqual(c.face_image("thinking", 0.0).tobytes(), c.face_image("thinking", 0.2).tobytes())
+        self.assertEqual(c.face_image("done").tobytes(), c.face_image("done").tobytes(), "the still faces are cached")
+        for st in ("listening", "thinking", "acting", "confirm", "done", "error", "stopped", "guide"):
+            self.assertIn(c.FACE_FOR_STATE[st], __import__("mickey.ui.pickface", fromlist=["FACES"]).FACES)
 
     def test_the_pick_keeps_its_brown_in_every_state(self):
+        from mickey.ui import pickface
+        cx, cy, r = pickface.disc_of(c.SIZE, c.FACE_SCALE)
         for mood in ("busy", "ask", "happy"):
-            px = c.render("", mood).getpixel((c.SIZE // 2 - 12, c.SIZE // 2 + 6))
+            px = c.render("", mood).getpixel((int(cx - 1.35 * r), int(cy + 0.2 * r)))       # on the pick, beside the disc
             self.assertTrue(px[0] > px[1] > px[2], (mood, px))        # brown: red > green > blue
 
-    def test_a_missing_sprite_falls_back_to_a_plain_pick(self):
-        saved = dict(c._SPRITES)
-        c._SPRITES.clear()
+    def test_missing_face_files_fall_back_to_a_plain_pick(self):
+        saved = dict(c._STATIC)
+        c._STATIC.clear()
         try:
-            with mock.patch("mickey.ui.iconset.DIR", __import__("pathlib").Path("/nonexistent")):
+            with mock.patch("mickey.ui.pickface.available", return_value=False):
                 img = c.render("", "busy")
             self.assertEqual(img.size, (c.SIZE, c.SIZE))
             self.assertIsNotNone(img.getbbox())
         finally:
-            c._SPRITES.clear(); c._SPRITES.update(saved)
+            c._STATIC.clear(); c._STATIC.update(saved)
 
     def test_every_state_maps_to_a_theme_colour_and_a_mood(self):
         from mickey.ui import theme

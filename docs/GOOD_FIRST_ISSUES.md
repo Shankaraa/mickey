@@ -82,5 +82,5 @@ what it learned.
 Got a better idea? Open an issue and tell us. Big ideas are welcome. See [ROADMAP.md](../ROADMAP.md).
 
 ### Designers: draw a new Mickey
-**Area:** icons. Make a badge that reads better at 24 px, or improve the icon build script (`assets/build/make_brand.py`).
+**Area:** icons. Make a face for the gold disc read better at 24 px, or improve the icon build script (`assets/build/make_brand.py`).
 Read [`docs/ICONS.md`](ICONS.md) and [`docs/BRAND.md`](BRAND.md), then open an *Icon contribution* issue. 🟢

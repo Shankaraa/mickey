@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -71,7 +72,8 @@ def _paths():
 
 
 _P = None
-_DISC_C, _DISC_R = (255.995, 192.0), 85.33          # from the original circle, before the half turn
+DISC_GROW, M_W = 1.30, 262.0                         # the disc and the M are drawn bigger than the original circle, to read at pointer size
+_DISC_C, _DISC_R = (255.995, 192.0), 85.33 * DISC_GROW   # the original circle's centre (before the half turn) and its grown radius
 
 
 def _geometry():
@@ -116,7 +118,8 @@ def _fill(rgb, m, alpha=255):
     l = Image.new("RGBA", m.size, (0, 0, 0, 0)); l.paste(Image.new("RGBA", m.size, rgb + (alpha,)), (0, 0), m); return l
 
 
-def pick(size: int = 512, pad: float = 0.94, shadow: bool = False, mark: bool = True, tilt: float = TILT) -> Image.Image:
+def pick(size: int = 512, pad: float = 0.94, shadow: bool = False, mark: bool = True, tilt: float = TILT,
+         disc_colour=None) -> Image.Image:
     """The pick at `size` px square: brown body, light edge, yellow circle and the M. Transparent background."""
     g = _geometry(); big = size * S
     k = pad
@@ -132,9 +135,9 @@ def pick(size: int = 512, pad: float = 0.94, shadow: bool = False, mark: bool = 
     cx, cy = 256 + (cx - 256) * k, 256 + (cy - 256) * k; r = _DISC_R * k
     disc = Image.new("L", (big, big), 0)
     ImageDraw.Draw(disc).ellipse([(cx - r) * big / 512, (cy - r) * big / 512, (cx + r) * big / 512, (cy + r) * big / 512], fill=255)
-    img = Image.alpha_composite(img, _fill(GOLD, disc))
+    img = Image.alpha_composite(img, _fill(disc_colour or GOLD, disc))
     if mark:
-        mw = int(200 * k * big / 512)
+        mw = int(M_W * k * big / 512)
         ink = _ink_mask(mw)
         full = Image.new("L", (big, big), 0)
         full.paste(ink, (int(cx * big / 512 - ink.width / 2), int((cy + 6 * k) * big / 512 - ink.height / 2)))
@@ -146,65 +149,36 @@ def pick(size: int = 512, pad: float = 0.94, shadow: bool = False, mark: bool = 
     return img.resize((size, size), Image.LANCZOS)
 
 
-# ------------------------------------------------------------------------------------------ state badges
-def _badge(state: str, size: int) -> Image.Image:
-    """A round badge for the bottom-right corner of the pick: colour plus a simple glyph. Drawn at 4x, then reduced."""
-    big = size * S
-    img = Image.new("RGBA", (big, big), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
-    colour = {"listening": GOLD, "thinking": (244, 226, 206), "acting": GOLD, "asking": AMBER, "done": GREEN,
-              "stopped": GREY, "error": RED, "locked": AMBER}[state]
-    r = 0.205 * big; cx, cy = 0.745 * big, 0.745 * big
-    d.ellipse([cx - r - 0.02 * big, cy - r - 0.02 * big, cx + r + 0.02 * big, cy + r + 0.02 * big], fill=(30, 22, 18, 255))   # a dark ring lifts it off the pick
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=colour + (255,))
-    ink = (30, 22, 18, 255) if state in ("listening", "acting", "asking", "locked", "thinking") else (255, 255, 255, 255)
-    u = r / 10.0
-    w = max(2, int(2.1 * u))
-    if state == "listening":                                         # a little sound wave: five bars
-        for i, h in enumerate((3, 6, 9, 6, 3)):
-            x = cx + (i - 2) * 3.1 * u
-            d.rounded_rectangle([x - 1.0 * u, cy - h * u * 0.9, x + 1.0 * u, cy + h * u * 0.9], radius=1 * u, fill=ink)
-    elif state == "thinking":                                        # three dots
-        for i in (-1, 0, 1): d.ellipse([cx + i * 4.6 * u - 1.7 * u, cy - 1.7 * u, cx + i * 4.6 * u + 1.7 * u, cy + 1.7 * u], fill=ink)
-    elif state == "acting":                                          # a play arrow
-        d.polygon([(cx - 3 * u, cy - 5.2 * u), (cx - 3 * u, cy + 5.2 * u), (cx + 5.6 * u, cy)], fill=ink)
-    elif state == "asking":                                          # an exclamation mark
-        d.rounded_rectangle([cx - 1.5 * u, cy - 6.3 * u, cx + 1.5 * u, cy + 1.8 * u], radius=1.4 * u, fill=ink)
-        d.ellipse([cx - 1.7 * u, cy + 3.4 * u, cx + 1.7 * u, cy + 6.8 * u], fill=ink)
-    elif state == "done":                                            # a tick
-        d.line([(cx - 5 * u, cy + 0.4 * u), (cx - 1.6 * u, cy + 4 * u), (cx + 5.4 * u, cy - 4 * u)], fill=ink, width=w + 1, joint="curve")
-    elif state == "stopped":                                         # a square
-        d.rounded_rectangle([cx - 4.4 * u, cy - 4.4 * u, cx + 4.4 * u, cy + 4.4 * u], radius=1.2 * u, fill=ink)
-    elif state == "error":                                           # a cross
-        for a, b in (((-4, -4), (4, 4)), ((-4, 4), (4, -4))):
-            d.line([(cx + a[0] * u, cy + a[1] * u), (cx + b[0] * u, cy + b[1] * u)], fill=ink, width=w + 1)
-    elif state == "locked":                                          # a padlock
-        d.rounded_rectangle([cx - 4.6 * u, cy - 0.6 * u, cx + 4.6 * u, cy + 5.6 * u], radius=1.2 * u, fill=ink)
-        d.arc([cx - 3.2 * u, cy - 6.4 * u, cx + 3.2 * u, cy + 1.4 * u], 180, 360, fill=ink, width=w)
-    return img
-
-
+# ------------------------------------------------------------------------------------------ the pick's face
+# Everything Mickey shows happens inside the gold disc: the M at rest, four bars that follow your voice while he listens, a black ring
+# that turns while he thinks, a tick, a cross, an exclamation mark, a square, a padlock. mickey/ui/pickface.py draws them (at build
+# time here, and live for the on-screen pointer), from three shipped files: the pick with an EMPTY disc, the M, and the disc's geometry.
 STATES = ("idle", "listening", "thinking", "acting", "asking", "done", "stopped", "error", "locked")
 ICON_SIZES = (24, 32, 40, 80)
 
 
-def state_icon(state: str, size: int) -> Image.Image:
-    base = pick(size * 2, pad=0.9)                                   # built at 2x then reduced, so small sizes stay crisp
-    img = base.resize((size * S, size * S), Image.LANCZOS) if size * S != base.width else base
-    if state != "idle":
-        img = Image.alpha_composite(img, _badge(state, size))
-    return img.resize((size, size), Image.LANCZOS)
+def pickface_assets() -> list[Path]:
+    import json
+    ICONS.mkdir(parents=True, exist_ok=True)
+    base = pick(512, pad=0.94, mark=False)
+    probe = pick(512, pad=0.94, mark=False, disc_colour=(255, 0, 255))          # the disc in a colour nothing else has, to measure it
+    a = np.asarray(probe.convert("RGBA"), np.int32)
+    hit = (a[..., 0] > 240) & (a[..., 1] < 20) & (a[..., 2] > 240) & (a[..., 3] > 200)
+    ys, xs = np.where(hit)
+    cx, cy, r = float(xs.mean()), float(ys.mean()), math.sqrt(hit.sum() / math.pi)
+    ink = _ink_mask(512)
+    out = [ICONS / "pick_base.png", ICONS / "pick_m.png", ICONS / "pickface.json"]
+    base.save(out[0]); ink.save(out[1])
+    out[2].write_text(json.dumps({"cx": round(cx / 512, 5), "cy": round(cy / 512, 5), "r": round(r / 512, 5),
+                                  "m_ratio": round(M_W / (2 * 85.33 * DISC_GROW), 4)}, indent=1) + "\n", encoding="utf-8")
+    return out
 
 
-# ------------------------------------------------------------------------------------------ the cursor sprites
-CURSOR = 64
-
-
-def cursor_sprite(mood: str) -> Image.Image:
-    """The on-screen companion: the pick with a soft shadow, a corner badge for 'ask' and 'done'. Its tip is at the top."""
-    img = pick(CURSOR * 2, pad=0.84, shadow=True).resize((CURSOR * S, CURSOR * S), Image.LANCZOS)
-    if mood in ("ask", "done"):
-        img = Image.alpha_composite(img, _badge("asking" if mood == "ask" else "done", CURSOR))
-    return img.resize((CURSOR, CURSOR), Image.LANCZOS)
+def _face():
+    sys.path.insert(0, str(ROOT))
+    from mickey.ui import pickface
+    pickface._assets.cache_clear()
+    return pickface
 
 
 # ------------------------------------------------------------------------------------------ banner and social card
@@ -235,16 +209,15 @@ def card(w: int, h: int, mark_px: int, title_px: int, tag_px: int) -> Image.Imag
 
 def build() -> list[Path]:
     out: list[Path] = []
-    ICONS.mkdir(parents=True, exist_ok=True)
+    out += pickface_assets()
+    pf = _face()
     for st in STATES:
         for px in ICON_SIZES:
-            p = ICONS / f"{st}_{px}.png"; state_icon(st, px).save(p); out.append(p)
-    app = pick(256, pad=0.94, shadow=False)
+            p = ICONS / f"{st}_{px}.png"; pf.render(st, px, t=0.30, level=0.78, scale=0.97).save(p); out.append(p)
+    app = pf.render("idle", 256, scale=1.0)
     p = ICONS / "mickey_256.png"; app.save(p); out.append(p)
     p = ICONS / "mickey.ico"
-    pick(256, pad=0.94).save(p, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]); out.append(p)
-    for mood in ("busy", "ask", "done"):
-        p = ICONS / f"cursor_{mood}.png"; cursor_sprite(mood).save(p); out.append(p)
+    app.save(p, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]); out.append(p)
     p = BRAND / "mark-1024.png"; pick(1024, pad=0.96).save(p); out.append(p)
     # the hero, social card, how-it-works, logos and animation are drawn by make_studio.py
     return out

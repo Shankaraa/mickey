@@ -27,11 +27,8 @@ class IconFiles(unittest.TestCase):
             self.assertEqual(im.size, (256, 256))
 
     def test_the_pointer_sprites_and_app_icon_are_the_pick(self):
-        from mickey.ui import companion
-        for mood in ("busy", "ask", "done"):
-            with Image.open(iconset.DIR / f"cursor_{mood}.png") as im:
-                self.assertEqual(im.size, (companion.SIZE, companion.SIZE), mood)
-                self.assertEqual(im.mode, "RGBA")
+        from mickey.ui import pickface
+        self.assertTrue(pickface.available(), "the pick with an empty disc, the M and the disc's position ship with the package")
         with Image.open(iconset.app_icon_ico()) as ico:
             self.assertTrue({(16, 16), (32, 32), (256, 256)} <= set(ico.info.get("sizes", {(256, 256)})))
 

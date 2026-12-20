@@ -42,4 +42,4 @@ mickey = "mickey.cli:main"
 include = ["mickey*"]
 
 [tool.setuptools.package-data]
-"mickey.ui" = ["icons/*.png", "icons/*.ico"]
+"mickey.ui" = ["icons/*.png", "icons/*.ico", "icons/*.json"]

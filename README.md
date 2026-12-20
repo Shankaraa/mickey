@@ -90,7 +90,7 @@ to act, the pick flies to the control a moment before the click, so you always s
   </picture>
 </p>
 
-The colours, the badges that show what Mickey is doing, the pointer, and how to rebuild every image are in
+The colours, the faces the gold disc shows (the M, voice bars, a turning ring, a tick), the pointer, and how to rebuild every image are in
 [`docs/BRAND.md`](docs/BRAND.md).
 
 ## Try it in two minutes

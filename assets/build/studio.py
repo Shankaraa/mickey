@@ -151,7 +151,7 @@ def pick_rich(size: int = 600, tilt: float = mb.TILT, shadow: float = 0.5, mark:
     rim = ImageChops.subtract(dm, ImageChops.offset(dm.filter(ImageFilter.GaussianBlur(big * 0.004)), int(big * 0.003), int(big * 0.004)))
     out = Image.alpha_composite(out, _layer((255, 250, 220), rim, 0.55))
     if mark:
-        mw = int(200 * k * big / 512)
+        mw = int(mb.M_W * k * big / 512)
         ink = mb._ink_mask(mw)
         full = Image.new("L", (big, big), 0)
         full.paste(ink, (int(cx * big / 512 - ink.width / 2), int((cy + 6 * k) * big / 512 - ink.height / 2)))

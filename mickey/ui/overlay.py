@@ -922,6 +922,8 @@ class Overlay:
             st = d.get("state")
             if st in ("thinking", "acting", "listening"):
                 self.pill_show(d.get("text", ""), st)
+                if st in ("listening", "thinking"):
+                    self._companion("face", state=st)       # the pointer's disc shows the voice bars, or the turning ring
             elif st == "asking":
                 self.pill_show(d.get("text", ""), "asking")
                 self.ask(d.get("text", ""))
@@ -933,9 +935,11 @@ class Overlay:
         elif kind == "level":
             if self._meter_on:
                 self.meter_set(float(d.get("level", 0.0)))
+            self._companion("level", level=float(d.get("level", 0.0)))
         elif kind == "idle":
             if self._meter_on:
                 self.pill_hide()
+            self._companion("idle")
         elif kind == "lock":
             self.lock_show(bool(d.get("locked")))
         elif kind == "frame":
@@ -984,7 +988,7 @@ class Overlay:
         elif kind == "quit":
             self.root.quit()
 
-    def _companion(self, what: str, rect=None, state: str = "acting", linger_ms: int = 0) -> None:
+    def _companion(self, what: str, rect=None, state: str = "acting", linger_ms: int = 0, level: float = 0.0) -> None:
         """Drives the companion; a failure here must never break the event that triggered it."""
         c = getattr(self, "companion", None)
         if c is None:
@@ -993,6 +997,13 @@ class Overlay:
             if what == "fly":
                 c.fly_to(rect, state, linger_ms)
                 self.root.after(20, self._register_own)
+            elif what == "face":
+                c.show_face(state)
+            elif what == "level":
+                c.set_level(level)
+            elif what == "idle":
+                if c.face in ("listening", "thinking"):      # a finished task's tick must not be cut short by the idle that follows it
+                    c.hide()
             elif what == "done":
                 c.mood("done")
                 c.hide(after_ms=1200)

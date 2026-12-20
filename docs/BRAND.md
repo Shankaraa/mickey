@@ -70,27 +70,29 @@ The app's own interface uses the same values (`mickey/ui/theme.py`): gold on dar
 - **Say what it does, in plain words.** Short sentences. No jargon, no hype. "Say it. Mickey does it." "Any model. You stay in charge."
 - **Never claim more than works today.** The README's "works today / experimental / vision" marks apply to every image and caption too.
 
-## States: one pick, one badge
+## States: the gold disc is the face
 
-The pick never changes. A small round badge in the bottom-right says what Mickey is doing, so colour is never the only signal
-(every state also has words in the overlay).
+The pick never changes. Everything Mickey shows happens **inside the gold disc**, so the whole pointer says one thing at a glance,
+and there is no corner badge to cover the pick. The disc and the M are drawn a little larger than in the first sketch, so they read when
+the pick is only 32 to 64 pixels across, as a mouse pointer.
 
-| State | Badge | Colour |
+| State | What the disc shows | Disc colour |
 |---|---|---|
-| idle | none | |
-| listening | sound bars | gold |
-| thinking | three dots | cream |
-| acting | play arrow | gold |
-| asking / confirm | exclamation mark | orange |
-| done | tick | green |
-| stopped | square | grey |
-| error | cross | red |
-| locked | padlock | orange |
+| idle, acting | the M (the pick's own wave) | gold |
+| listening | four bars that rise and fall with your voice | gold |
+| thinking | a black ring that turns | gold |
+| asking / confirm | an exclamation mark | orange |
+| done | a tick | green |
+| error | a cross | red |
+| stopped | a square | gold |
+| locked | a padlock | orange |
 
-## The pointer
+The M is a wave, so when Mickey listens the disc becomes one: four bars that follow the microphone. Colour is never the only signal:
+every state also has words in the overlay. The glyph is dark on gold and white on orange, green and red.
 
-The on-screen companion is the pick, 64 px, with a soft shadow. It flies to each target a moment before Mickey acts
-(`mickey/ui/companion.py`) and carries the same badges for "needs you" and "done".
+**One drawing path.** `mickey/ui/pickface.py` draws every face, for the icon files built by `assets/build/make_brand.py` and live for
+the on-screen pointer (bars from the microphone level, the ring turning, a tick when it finishes), so they can never drift apart. It
+needs three small files shipped in `mickey/ui/icons/`: the pick with an empty disc, the M, and the disc's position.
 
 ## The pictures, and what they are
 

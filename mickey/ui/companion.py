@@ -11,9 +11,9 @@ Rules it keeps:
   * It is masked out of Mickey's own screenshots, like every other overlay surface (the overlay registers it).
   * `reduce_motion` makes it jump instead of fly. `MICKEY_COMPANION=0` turns it off.
   * It parks a little below-right of the target, so it points at the control without covering its label.
-  * It is the Mickey pick, the same mark as the app icon (docs/BRAND.md). The pick keeps its look in every state; a
-    small round badge ("!" for "needs your OK", a tick for "done") says what is going on, so colour is never the only
-    signal. The sprites are built by assets/build/make_brand.py and shipped in ui/icons.
+  * It is the Mickey pick, the same mark as the app icon (docs/BRAND.md). Everything it says happens inside its gold disc: the M
+    at rest, bars that follow your voice while it listens, a ring that turns while it thinks, "!" when it needs you, a tick when it is
+    done (mickey/ui/pickface.py), so colour is never the only signal.
 
 The geometry and the drawing are plain functions with no display, so they are unit tested; the Tk part is thin.
 """
@@ -23,6 +23,7 @@ from __future__ import annotations
 import math
 import os
 import sys
+import time
 from typing import Optional
 
 from PIL import Image, ImageDraw
@@ -101,35 +102,42 @@ def flight_path(start: tuple[int, int], end: tuple[int, int], ms: int, frame_ms:
 
 
 # ------------------------------------------------------------------------------------------------ drawing
-# The pointer sprites are built by assets/build/make_brand.py (docs/BRAND.md).
-_SPRITES: dict = {}
-
-
-def _sprite_name(mood: str) -> str:
-    return {"happy": "done", "done": "done", "ask": "ask"}.get(mood, "busy")
+# The pointer is the pick; everything it says happens inside its gold disc (mickey/ui/pickface.py, docs/BRAND.md): the M at rest,
+# bars that follow your voice while it listens, a ring that turns while it thinks, a tick, a cross, an exclamation mark.
+_STATIC: dict = {}
+FACE_SCALE = 0.9                                         # a margin round the pick, for its shadow
+ANIMATED = ("listening", "thinking")
+FACE_FOR_STATE = {"acting": "idle", "step": "idle", "guide": "idle", "idle": "idle", "confirm": "asking", "asking": "asking",
+                  "done": "done", "error": "error", "stopped": "stopped", "listening": "listening", "thinking": "thinking"}
 
 
 def _fallback() -> Image.Image:
-    """If the sprite file is missing (a broken install), a plain brown pick, so the companion still shows."""
+    """If the face files are missing (a broken install), a plain brown pick, so the companion still shows."""
     img = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
     d.polygon([(32, 4), (52, 46), (44, 58), (20, 58), (12, 46)], fill=(176, 122, 88, 255), outline=(60, 34, 30, 255))
-    d.ellipse([24, 36, 40, 52], fill=(255, 206, 84, 255))
+    d.ellipse([22, 34, 42, 54], fill=(255, 206, 84, 255))
     return img
 
 
+def face_image(face: str = "idle", t: float = 0.0, level: float = 0.5) -> Image.Image:
+    """The pointer showing `face` ("idle", "listening", "thinking", "asking", "done", "error", ...), SIZE x SIZE RGBA.
+    `t` (seconds) and `level` (0..1) move the bars and turn the ring; the still faces are cached."""
+    try:
+        from . import pickface
+        if not pickface.available():
+            return _fallback()
+        if face in ANIMATED:
+            return pickface.render(face, SIZE, t=t, level=level, scale=FACE_SCALE, shadow=True)
+        if face not in _STATIC:
+            _STATIC[face] = pickface.render(face, SIZE, scale=FACE_SCALE, shadow=True)
+        return _STATIC[face].copy()
+    except Exception:  # noqa: BLE001 -- never let a drawing problem stop the flight
+        return _fallback()
+
+
 def render(colour: str = "", mood: str = "busy") -> Image.Image:
-    """The companion as an RGBA image of SIZE x SIZE: the Mickey pick for `mood` ("busy", "ask" or "happy"/"done").
-    `colour` is kept so existing callers still work and is ignored: the badge colours are in the sprite."""
-    name = _sprite_name(mood)
-    if name not in _SPRITES:
-        try:
-            from . import iconset
-            p = iconset.DIR / f"cursor_{name}.png"
-            im = Image.open(p).convert("RGBA")
-            _SPRITES[name] = im if im.size == (SIZE, SIZE) else im.resize((SIZE, SIZE), Image.LANCZOS)
-        except Exception:  # noqa: BLE001 -- never let a missing file stop the flight
-            _SPRITES[name] = _fallback()
-    return _SPRITES[name].copy()
+    """The companion for a mood ("busy", "ask", "happy"/"done"), SIZE x SIZE RGBA. `colour` is kept so existing callers still work."""
+    return face_image({"busy": "idle", "ask": "asking", "happy": "done", "done": "done"}.get(mood, "idle"))
 
 
 def _hex(c: str, a: int = 255) -> tuple[int, int, int, int]:
@@ -165,9 +173,13 @@ class Companion:
         self.pointer = pointer          # () -> (x, y) of the real cursor, where the first flight starts
         self.win = make_window() if make_window else tk.Toplevel(root)
         self.pos: Optional[tuple[int, int]] = None
-        self._key: Optional[tuple[str, str]] = None
+        self._key: Optional[str] = None
         self._anim = None
         self._rest = None
+        self.face = "idle"
+        self.level = 0.0
+        self._t0 = time.monotonic()
+        self._tick_job = None
         self._layered = sys.platform == "win32"
         self._photo = None
         self.canvas = None
@@ -196,40 +208,81 @@ class Companion:
         self.win.update_idletasks()
         return int(self.win.wm_frame(), 16)
 
-    def _paint(self, state: str, x: int, y: int) -> None:
-        colour = getattr(self.t, COLOUR_FOR_STATE.get(state, "accent"))
-        mood = MOOD_FOR_STATE.get(state, "busy")
-        key = (colour, mood)
+    def _paint(self, face: str, x: int, y: int) -> None:
+        self.face = face
+        animated = face in ANIMATED
+        t = 0.3 if self.reduce_motion else time.monotonic() - self._t0
+        img = face_image(face, t, self.level) if (animated or face != self._key) else None
         if self._layered:
-            if key != self._key or not self.win.winfo_viewable():
+            if img is not None or not self.win.winfo_viewable():
                 from . import glass
                 self.win.deiconify()
-                glass.show_layered(self._hwnd(), render(colour, mood), x, y)
+                glass.show_layered(self._hwnd(), img or face_image(face), x, y)
             else:
                 _win_move(self._hwnd(), x, y)
         else:
-            if key != self._key:
+            if img is not None:
                 from PIL import ImageTk
                 bg = Image.new("RGBA", (SIZE, SIZE), _hex(self.t.bg))
-                self._photo = ImageTk.PhotoImage(Image.alpha_composite(bg, render(colour, mood)))
+                self._photo = ImageTk.PhotoImage(Image.alpha_composite(bg, img))
                 self.canvas.delete("all")
                 self.canvas.create_image(0, 0, image=self._photo, anchor="nw")
             self.win.geometry(f"{SIZE}x{SIZE}+{x}+{y}")
             if not self.win.winfo_viewable():
                 self.win.deiconify()
             self.win.lift()
-        self._key = key
+        self._key = None if animated else face
         self.pos = (x, y)
+
+    # ------------------------------------------------------------------------------------------ listening and thinking
+    def show_face(self, face: str) -> None:
+        """Shows `face` where the pointer is (or where the companion already is): the listening bars, the thinking ring."""
+        face = FACE_FOR_STATE.get(face, face)
+        self._cancel_flight()
+        if self.pos is None or not self.visible:
+            try:
+                px, py = self.pointer() if self.pointer else self.root.winfo_pointerxy()
+            except Exception:  # noqa: BLE001
+                px, py = self.root.winfo_screenwidth() // 2, self.root.winfo_screenheight() // 2
+            sl, st, sr, sb = self._screen()
+            x = max(sl, min(px - TIP[0] + 18, sr - SIZE))
+            y = max(st, min(py - TIP[1] + 22, sb - SIZE))
+        else:
+            x, y = self.pos
+        self._paint(face, x, y)
+        self._schedule_tick()
+
+    def set_level(self, level: float) -> None:
+        """The voice level (0..1), from the microphone, for the listening bars."""
+        self.level = max(0.0, min(1.0, float(level)))
+        if self.face == "listening" and self.reduce_motion and self.pos is not None and self.visible:
+            self._paint("listening", *self.pos)          # no tick loop with reduced motion: repaint when the level changes
+
+    def _schedule_tick(self) -> None:
+        if self._tick_job is not None:
+            self.root.after_cancel(self._tick_job); self._tick_job = None
+        if self.face in ANIMATED and not self.reduce_motion:
+            self._tick_job = self.root.after(66, self._tick)
+
+    def _tick(self) -> None:
+        self._tick_job = None
+        if self.face in ANIMATED and self.pos is not None and self.visible:
+            self._paint(self.face, *self.pos)
+            self._schedule_tick()
+
+    def _cancel_flight(self) -> None:
+        if self._anim:
+            self.root.after_cancel(self._anim); self._anim = None
+        if self._rest:
+            self.root.after_cancel(self._rest); self._rest = None
 
     def fly_to(self, rect, state: str = "acting", linger_ms: int = 0) -> int:
         """Flies to `rect` (Rect or [l, t, r, b]) and returns the flight time in ms. `linger_ms` > 0 hides it again
         that long after it lands (for `guide`, which points and leaves)."""
-        if self._anim:
-            self.root.after_cancel(self._anim)
-            self._anim = None
-        if self._rest:
-            self.root.after_cancel(self._rest)
-            self._rest = None
+        self._cancel_flight()
+        if self._tick_job is not None:
+            self.root.after_cancel(self._tick_job); self._tick_job = None
+        face = FACE_FOR_STATE.get(state, "idle")
         end = park_point(rect, self._screen())
         start = self.pos
         if start is None or not self.visible:
@@ -244,7 +297,7 @@ class Companion:
         def frame(i=0):
             self._anim = None
             x, y = path[i]
-            self._paint(state, x, y)
+            self._paint(face, x, y)
             if i + 1 < len(path):
                 self._anim = self.root.after(16, lambda: frame(i + 1))
             elif linger_ms > 0:
@@ -255,15 +308,14 @@ class Companion:
     def mood(self, state: str) -> None:
         """Changes the face and colour where it is (e.g. "done" when the task finishes), then rests."""
         if self.pos is not None and self.visible:
-            self._paint(state, *self.pos)
+            if self._tick_job is not None:
+                self.root.after_cancel(self._tick_job); self._tick_job = None
+            self._paint(FACE_FOR_STATE.get(state, "idle"), *self.pos)
 
     def hide(self, after_ms: int = 0) -> None:
-        if self._anim:
-            self.root.after_cancel(self._anim)
-            self._anim = None
-        if self._rest:
-            self.root.after_cancel(self._rest)
-            self._rest = None
+        self._cancel_flight()
+        if self._tick_job is not None:
+            self.root.after_cancel(self._tick_job); self._tick_job = None
         if after_ms > 0:
             self._rest = self.root.after(after_ms, self.hide)
             return
@@ -273,3 +325,4 @@ class Companion:
             pass
         self.pos = None
         self._key = None
+        self.face = "idle"
