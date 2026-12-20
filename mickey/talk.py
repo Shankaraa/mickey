@@ -241,6 +241,189 @@ class Talk:
         else:
             self.on_state("idle", "I didn't catch that. Try again a little closer to the microphone.")
 
+    # -------------------------------------------------------------------------------------------- always listen
+    _always = None
+
+    @property
+    def always(self) -> bool:
+        return self._always is not None and self._always.running
+
+    def _stt(self, audio) -> str:
+        from .languages import clean_for
+        return clean_for(self._transcriber().transcribe(audio), self.language)
+
+    def always_start(self, on_text: Callable[[str], None]) -> bool:
+        """Always listen: the microphone stays open and every sentence comes back through on_text, until always_stop().
+        False if the microphone can't be opened."""
+        self.always_stop()
+        try:
+            self._always = Listener(self._stt, on_text, self.on_level, self._stream_factory)
+        except Exception as e:  # noqa: BLE001
+            log.warning("always listen unavailable: %s", e)
+            self._always = None
+            return False
+        return True
+
+    def always_stop(self) -> None:
+        a, self._always = self._always, None
+        if a is not None:
+            a.stop()
+            self.on_level(0.0)
+
+    def always_pause(self, paused: bool) -> None:
+        """While Mickey works, what is heard is dropped (it would otherwise hear itself, or a half-finished thought)."""
+        if self._always is not None:
+            (self._always.paused.set if paused else self._always.paused.clear)()
+
+    def listen_for_yes(self, on_answer: Callable[[bool], None], timeout: float = 6.0) -> bool:
+        """Listens for one short answer (up to `timeout` s) and calls on_answer(True) only for a clear yes."""
+        try:
+            Listener(self._stt, lambda t: on_answer(is_yes(t)), None, self._stream_factory, once=True, timeout=timeout)
+        except Exception as e:  # noqa: BLE001
+            log.debug("no spoken answer: %s", e)
+            return False
+        return True
+
+
+# ------------------------------------------------------------------------------------------------ always listen
+YES = ("yes", "yeah", "yep", "yup", "sure", "ok", "okay", "please", "go ahead", "keep listening", "do it", "of course")
+
+
+def is_yes(text: str) -> bool:
+    """Did the answer mean yes? Plain words only: anything unclear is a no, so Mickey never starts listening by mistake."""
+    import re
+    t = " " + re.sub(r"[^a-z ]+", " ", (text or "").lower()) + " "
+    if any(f" {w} " in t for w in ("no", "nope", "not now", "don't", "dont", "stop", "cancel")):
+        return False
+    return any(f" {w} " in t for w in YES)
+
+
+class Segmenter:
+    """Cuts a continuous microphone stream into utterances: speech starts when a block is clearly louder than the room's
+    background, and ends after `silence_s` of quiet. A short pre-roll keeps the first syllable. Feed it blocks; it hands
+    back one float32 array per utterance (or None)."""
+
+    def __init__(self, start_db: float = -42.0, margin_db: float = 12.0, silence_s: float = 0.8, min_s: float = 0.4,
+                 max_s: float = 15.0, preroll_s: float = 0.3):
+        self.start_db, self.margin_db = start_db, margin_db
+        per = SAMPLE_RATE / BLOCK
+        self.silence_n, self.min_n, self.max_n = int(silence_s * per), int(min_s * per), int(max_s * per)
+        self.pre_n = max(1, int(preroll_s * per))
+        self.floor = -55.0             # the room's background, learned as it goes
+        self._pre: list = []
+        self._speech: list = []
+        self._quiet = 0
+        self._voiced = 0
+
+    def feed(self, block):
+        db = rms_db(block)
+        loud = db > max(self.start_db, self.floor + self.margin_db)
+        if not self._speech:
+            if not loud:
+                self.floor = self.floor * 0.95 + db * 0.05        # only learn the background from quiet blocks
+                self._pre = (self._pre + [block])[-self.pre_n:]
+                return None
+            self._speech, self._pre, self._quiet, self._voiced = self._pre + [block], [], 0, 1
+            return None
+        self._speech.append(block)
+        if loud:
+            self._quiet, self._voiced = 0, self._voiced + 1
+        else:
+            self._quiet += 1
+        if self._quiet >= self.silence_n or len(self._speech) >= self.max_n:
+            blocks, voiced = self._speech, self._voiced
+            self._speech, self._quiet, self._voiced = [], 0, 0
+            if voiced < self.min_n:
+                return None                                       # a cough, a click: not speech
+            import numpy as np
+            return np.concatenate([np.asarray(b, dtype=np.float32).reshape(-1) for b in blocks])
+        return None
+
+
+class Listener:
+    """Keeps the microphone open and turns each utterance into text, until stopped: `on_text(text)` for every one.
+    `once=True` stops after the first utterance or after `timeout` seconds (then on_text gets "")."""
+
+    def __init__(self, transcribe: Callable, on_text: Callable[[str], None], on_level: Optional[Callable[[float], None]] = None,
+                 stream_factory=None, once: bool = False, timeout: float = 0.0, segmenter: Optional[Segmenter] = None):
+        import queue
+        self._transcribe, self.on_text, self.on_level = transcribe, on_text, on_level
+        self.once, self.timeout = once, timeout
+        self.seg = segmenter or Segmenter()
+        self.paused = threading.Event()          # while set, what is heard is dropped (Mickey is busy working)
+        self._q: "queue.Queue" = queue.Queue()
+        self._stop = threading.Event()
+        self._meter = LevelMeter()
+        self._last_level = 0.0
+        self._stream = (stream_factory or _sounddevice_stream)(self._q.put)
+        self._stream.__enter__()
+        self.started = time.monotonic()
+        self._thread = threading.Thread(target=self._run, daemon=True, name="talk-always")
+        self._thread.start()
+
+    @property
+    def running(self) -> bool:
+        return not self._stop.is_set()
+
+    def stop(self) -> None:
+        if self._stop.is_set():
+            return
+        self._stop.set()
+        try:
+            self._stream.__exit__(None, None, None)
+        except Exception as e:  # noqa: BLE001
+            log.debug("closing the microphone: %s", e)
+
+    def _level(self, block) -> None:
+        if self.on_level is None:
+            return
+        lv = self._meter.update(block)
+        now = time.monotonic()
+        if now - self._last_level >= 1.0 / METER_HZ:
+            self._last_level = now
+            try:
+                self.on_level(lv)
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _run(self) -> None:
+        import queue
+        while not self._stop.is_set():
+            if self.timeout and time.monotonic() - self.started > self.timeout:
+                self.stop()
+                self._deliver("")
+                return
+            try:
+                block = self._q.get(timeout=0.1)
+            except queue.Empty:
+                continue
+            self._level(block)
+            audio = self.seg.feed(block)
+            if audio is None or self.paused.is_set():
+                continue
+            try:
+                text = self._transcribe(audio) or ""
+            except Exception as e:  # noqa: BLE001 -- one bad utterance must not end listening
+                log.warning("always-listen transcription failed: %s", e)
+                continue
+            while not self._q.empty():               # what was said while transcribing is old now
+                try:
+                    self._q.get_nowait()
+                except queue.Empty:
+                    break
+            if self.once:
+                self.stop()
+                self._deliver(text)
+                return
+            if text.strip():
+                self._deliver(text.strip())
+
+    def _deliver(self, text: str) -> None:
+        try:
+            self.on_text(text)
+        except Exception as e:  # noqa: BLE001
+            log.warning("always-listen callback failed: %s", e)
+
 
 def _default_transcriber():
     from .voice import FasterWhisperTranscriber

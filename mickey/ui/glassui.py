@@ -257,14 +257,18 @@ def mix(a: str, b: str, t: float) -> str:
 
 # ------------------------------------------------------------------------------------------------------------------- glow
 GLOW = {"dark": ["#3a86ff", "#7cc4ff", "#a78bfa", "#38bdf8", "#3a86ff"],
-        "light": ["#2563eb", "#3b82f6", "#8b5cf6", "#0ea5e9", "#2563eb"]}
+        "light": ["#2563eb", "#3b82f6", "#8b5cf6", "#0ea5e9", "#2563eb"],
+        # always listen: purple, blue, pink and green, drifting slowly round the edge
+        "aurora": ["#a855f7", "#3b82f6", "#ec4899", "#22c55e", "#a855f7"],
+        "aurora-light": ["#9333ea", "#2563eb", "#db2777", "#16a34a", "#9333ea"]}
 
 
 class Glow:
     """A light that runs round the panel's edge, in Mickey's blues with a touch of violet: it says "I'm listening" or
     "I'm writing down what you said". `frame(phase)` returns the panel with the glow at that point of its turn."""
 
-    def __init__(self, base: Image.Image, w: int, h: int, theme: str = "dark", radius: int = RADIUS, margin: int = SHADOW):
+    def __init__(self, base: Image.Image, w: int, h: int, theme: str = "dark", radius: int = RADIUS, margin: int = SHADOW,
+                 palette: Optional[str] = None, strength: float = 1.0):
         import numpy as np
         self.np = np
         W, H = base.size
@@ -276,9 +280,12 @@ class Glow:
         edge = np.asarray(_round_mask((W, H), box, radius), float) / 255
         halo = Image.fromarray((np.clip(outer - inner, 0, 1) * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(4))
         line = np.clip(edge - inner, 0, 1)
-        self.alpha = np.clip(np.asarray(halo, float) / 255 * 0.55 + line * 0.95, 0, 1)
+        self.alpha = np.clip(np.asarray(halo, float) / 255 * 0.55 + line * 0.95, 0, 1) * strength
         self.base = np.asarray(base.convert("RGB"), float)
-        cols = [_rgb(c) for c in GLOW["light" if theme == "light" else "dark"]]
+        key = palette or "dark"
+        if theme == "light":
+            key = {"dark": "light", "aurora": "aurora-light"}.get(key, key)
+        cols = [_rgb(c) for c in GLOW[key]]
         self.pal = np.array(cols, float)
 
     def frame(self, phase: float) -> Image.Image:
@@ -295,9 +302,25 @@ class Glow:
         return Image.fromarray(np.clip(out, 0, 255).astype("uint8"), "RGB")
 
 
+def morph_frame(final: Image.Image, back: Image.Image, rect: tuple, radius: float, theme: str) -> Image.Image:
+    """One frame of a surface growing out of another: the finished glass shows only inside `rect` (a rounded rectangle in
+    the image's coordinates), the real screen everywhere else, with the light rim on the growing edge."""
+    lk = look(theme)
+    W, H = final.size
+    x0, y0, x1, y1 = [int(round(v)) for v in rect]
+    r = int(max(2, min(radius, (y1 - y0) / 2, (x1 - x0) / 2)))
+    mask = _round_mask((W, H), (x0, y0, x1, y1), r, k=2)
+    base = back.convert("RGB").resize((W, H)) if back.size != (W, H) else back.convert("RGB")
+    out = Image.composite(final, base, mask)
+    inner = _round_mask((W, H), (x0 + 1, y0 + 1, x1 - 1, y1 - 1), max(1, r - 1), k=2)
+    rim = ImageChops.subtract(mask, inner)
+    out.paste(Image.new("RGB", (W, H), lk.rim), (0, 0), rim.point(lambda p: p * lk.rim_a // 255))
+    return out
+
+
 # ------------------------------------------------------------------------------------------------------------------- icons
 # Segoe Fluent Icons (Windows 11) and Segoe MDL2 Assets (Windows 10) share these code points; elsewhere a plain character
-ICON = {"send": ("\ue724", "➜"), "mic": ("\ue720", "●"), "stop": ("\ue71a", "■"), "close": ("\ue711", "✕"),
+ICON = {"send": ("\ue724", "➜"), "ear": ("\ue720", "●"), "mic": ("\ue720", "●"), "stop": ("\ue71a", "■"), "close": ("\ue711", "✕"),
         "check": ("\ue73e", "✓"), "like": ("\ue8e1", "+"), "dislike": ("\ue8e0", "−"), "warning": ("\ue7ba", "!"),
         "list": ("\ue8fd", "≡"), "help": ("\ue897", "?"), "history": ("\ue81c", "↺"), "bulb": ("\uea80", "•"),
         "delete": ("\ue74d", "✕"), "pin": ("\ue718", "•"), "sparkle": ("\ue945", "✦")}

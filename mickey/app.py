@@ -201,6 +201,8 @@ class App:
         self._token = secrets.token_hex(16)
         self.ui = self._make_shell(shell or self.cfg.ui.shell)
         self.talk = None                            # hold-to-talk, set up in run() when the voice extras are there
+        self._lock_ended = False                    # a mouse lock ended during this task: offer always-listen after it
+        self._always_declined = False               # "Not now" (or turned off): don't offer again this session
         self.speaker = None
         if speak.wanted(self.cfg.ui):
             self.speaker = speak.Speaker()
@@ -217,7 +219,7 @@ class App:
                 from .ui.overlay import TK_OK, Overlay
                 if TK_OK and (sys.platform == "win32" or os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
                     ov = Overlay(self.cfg.ui, self.p, on_submit=self.submit, on_answer=self.agent.respond,
-                                 on_feedback=self.feedback, on_stop=self.stop)
+                                 on_feedback=self.feedback, on_stop=self.stop, on_always=self._always_answer)
                     return ov
             except Exception as e:  # noqa: BLE001 -- fall back to the terminal, never refuse to start
                 log.warning("overlay unavailable (%s), using the terminal shell", e)
@@ -234,15 +236,55 @@ class App:
     def _on_agent_event(self, kind: str, data: dict) -> None:
         if kind == "state":
             self.state = data.get("state", self.state)
+            if self.talk is not None and self.state in ("thinking", "acting", "previewing"):
+                self.talk.always_pause(True)        # always listen doesn't hear Mickey's own work
         elif kind == "done":
             self.state = "idle"
             self._last_episode = data.get("episode")
+            if self.talk is not None:
+                self.talk.always_pause(False)
+        elif kind == "lock" and not data.get("locked"):
+            self._lock_ended = True
         sp = getattr(self, "speaker", None)
         if sp is not None:
             sp.event(kind, data)
         if kind == "step" and self._active_window is not None and self.tk_ui:
             self.ui.post("frame", {"rect": self._active_window.rect.to_list()})
         self.ui.post(kind, data)
+        if kind == "done" and self._lock_ended:
+            self._lock_ended = False
+            self._maybe_offer_always()
+
+    # ------------------------------------------------------------------------------------------------ always listen
+    def _maybe_offer_always(self) -> None:
+        """After a task that used the mouse lock: "Keep listening?" Yes by voice, Enter or a click turns always-listen on."""
+        talk = self.talk
+        if talk is None or talk.always or self._always_declined or not self.tk_ui:
+            return
+        self.ui.post("offer_always", {})
+        talk.listen_for_yes(lambda yes: yes and self.ui.post("offer_answer", {"yes": True}))
+
+    def _always_answer(self, on: bool) -> None:
+        """From the offer card or the capsule's close button."""
+        talk = self.talk
+        if on and talk is not None:
+            ok = talk.always_start(self._always_heard)
+            self.ui.post("always", {"on": ok})
+            if not ok:
+                self.ui.post("toast", {"text": "I couldn't keep the microphone open.", "ok": False})
+            return
+        self._always_declined = True
+        if talk is not None and talk.always:
+            talk.always_stop()
+        self.ui.post("always", {"on": False})
+
+    def _always_heard(self, text: str) -> None:
+        """A sentence heard in always-listen mode: it grows out of the capsule into the text box and runs (the plan preview
+        and the safety gate apply as to anything typed). Ignored while a task is running."""
+        if self.busy():
+            return
+        self._context = self.observer.snapshot_context()
+        self.ui.post("heard", {"text": text, "run": True})
 
     def _on_record_step(self, desc: str) -> None:
         self.ui.post("state", {"state": "acting", "text": f"Recording · {desc}"})
@@ -314,6 +356,9 @@ class App:
 
     def _talk_pressed(self) -> None:
         if self.talk is None:
+            return
+        if self.talk.always:                          # the talk key turns always-listen off
+            self._always_answer(False)
             return
         if self.state in ("acting", "thinking", "previewing", "asking", "confirm"):
             self.stop()                               # like the summon hotkey: while working, it means Stop

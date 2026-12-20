@@ -17,6 +17,23 @@ from PIL import ImageTk
 from . import glassui
 
 S = glassui.SHADOW
+_EXCLUDED: set = set()
+
+
+def _exclude_from_capture(win) -> None:
+    """Windows: keeps this surface out of every screen capture (WDA_EXCLUDEFROMCAPTURE), so the glass of one surface never
+    shows another, and Mickey never reads its own overlay. The app registers its windows too; this makes it true even
+    when the overlay runs on its own."""
+    if sys.platform != "win32" or id(win) in _EXCLUDED:
+        return
+    try:
+        import ctypes
+        win.update_idletasks()
+        hwnd = int(win.wm_frame(), 16)
+        if ctypes.windll.user32.SetWindowDisplayAffinity(ctypes.c_void_p(hwnd), 0x11):
+            _EXCLUDED.add(id(win))
+    except Exception:  # noqa: BLE001
+        pass
 
 
 class GlassWindow:
@@ -51,6 +68,7 @@ class GlassWindow:
         except Exception:  # noqa: BLE001
             visible = False
         back = None
+        _exclude_from_capture(self.win)
         # Windows leaves Mickey's own windows out of a screen capture, so a visible surface can be captured again; elsewhere
         # a visible one would capture itself, so it reuses the last capture (blurred, a stretch never shows)
         if not visible or sys.platform == "win32":
@@ -78,30 +96,42 @@ class GlassWindow:
         return glassui.colour_at(self.img, (int(x0), int(y0), int(x1), int(y1)))
 
     # ------------------------------------------------------------------------------------------------------------ motion
-    def rise(self, reduce_motion: bool = False, dy: int = 10, ms: int = 180):
-        """Slides up into place as it fades in (the fade is the overlay's); ease-out, no bounce."""
+    def rise(self, reduce_motion: bool = False, dy: int = 8, ms: int = 200):
+        """What is drawn on the glass slides up into place as the surface fades in (ease-out, no bounce). The window itself
+        stays still: it carries a snapshot of the screen behind it, and moving it would show that snapshot's edges."""
         if reduce_motion:
             return
-        X, Y, W, H = self.geo
         steps = max(1, ms // 16)
+        self.c.move("ui", 0, dy)
+        state = {"at": float(dy)}
 
-        def step(i=0):
+        def step(i=1):
             t = i / steps
-            e = 1 - (1 - t) ** 3
+            target = dy * (1 - (1 - (1 - t) ** 3)) if t < 1 else 0.0
             try:
-                self.win.geometry(f"{W}x{H}+{X}+{int(Y + dy * (1 - e))}")
+                self.c.move("ui", 0, target - state["at"])
             except Exception:  # noqa: BLE001
                 return
+            state["at"] = target
             if i < steps:
                 self.win.after(16, lambda: step(i + 1))
-        step()
+        self.win.after(16, step)
 
-    def glow_start(self, reduce_motion: bool = False):
-        """The light running round the edge (listening, writing down what was heard)."""
+    def panel_xy(self) -> tuple:
+        X, Y, W, H = self.geo
+        return X + S, Y + S
+
+    def glow_start(self, reduce_motion: bool = False, palette: Optional[str] = None, speed: float = 0.018,
+                   strength: float = 1.0):
+        """The light running round the edge: Mickey's blues while listening or writing down what was heard; the aurora
+        (purple, blue, pink, green), slower, while it is always listening."""
         if self.img is None:
             return
+        self.glow_stop()
+        self._glow_speed = speed
         try:
-            self._glow = glassui.Glow(self.img, self.size[0], self.size[1], self.theme, self.radius)
+            self._glow = glassui.Glow(self.img, self.size[0], self.size[1], self.theme, self.radius, palette=palette,
+                                      strength=strength)
         except Exception:  # noqa: BLE001 -- no numpy, or anything else: no glow, nothing breaks
             self._glow = None
             return
@@ -113,13 +143,51 @@ class GlassWindow:
     def _glow_tick(self):
         if self._glow is None:
             return
-        self._glow_phase = (self._glow_phase + 0.018) % 1.0
+        self._glow_phase = (self._glow_phase + getattr(self, "_glow_speed", 0.018)) % 1.0
         try:
             self._photo.paste(self._glow.frame(self._glow_phase))
         except Exception:  # noqa: BLE001
             self._glow = None
             return
         self._glow_after = self.win.after(40, self._glow_tick)
+
+    def morph(self, src: tuple, reduce_motion: bool = False, ms: int = 240, then: Optional[Callable] = None):
+        """Grows this surface out of the screen rectangle `src` (x, y, w, h): the glass expands from there to its own
+        shape while what is drawn on it waits, then appears. Used when the listening pill becomes the text box."""
+        if reduce_motion or self.img is None or self._back is None:
+            if then:
+                then()
+            return
+        X, Y, W, H = self.geo
+        w, h = self.size
+        sx, sy, sw, sh = src
+        a = (sx - X, sy - Y, sx - X + sw, sy - Y + sh)
+        b = (S, S, S + w - 1, S + h - 1)
+        ra, rb = sh / 2, self.radius
+        items = self.c.find_withtag("ui")
+        hidden = {i for i in items if self.c.itemcget(i, "state") == "hidden"}
+        for i in items:
+            self.c.itemconfigure(i, state="hidden")
+        steps = max(1, ms // 16)
+
+        def step(k=0):
+            t = k / steps
+            e = 1 - (1 - t) ** 3
+            rect = tuple(p + (q - p) * e for p, q in zip(a, b))
+            try:
+                self._photo.paste(glassui.morph_frame(self.img, self._back, rect, ra + (rb - ra) * e, self.theme))
+            except Exception:  # noqa: BLE001
+                k = steps
+            if k < steps:
+                self.win.after(16, lambda: step(k + 1))
+                return
+            self._photo.paste(self.img)
+            for i in items:
+                if i not in hidden:
+                    self.c.itemconfigure(i, state="normal")
+            if then:
+                then()
+        step()
 
     def glow_stop(self):
         if self._glow_after:

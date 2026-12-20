@@ -202,7 +202,8 @@ class Overlay:
     def __init__(self, cfg_ui, platform=None, on_submit: Optional[Callable[[str], None]] = None,
                  on_answer: Optional[Callable[[object], None]] = None,
                  on_feedback: Optional[Callable[[bool], None]] = None,
-                 on_stop: Optional[Callable[[], None]] = None):
+                 on_stop: Optional[Callable[[], None]] = None,
+                 on_always: Optional[Callable[[bool], None]] = None):
         if not TK_OK:
             raise RuntimeError("tkinter is not available")
         self.cfg = cfg_ui
@@ -215,6 +216,7 @@ class Overlay:
         self.on_answer = on_answer or (lambda a: None)
         self.on_feedback = on_feedback or (lambda ok: None)
         self.on_stop = on_stop or (lambda: None)
+        self.on_always = on_always or (lambda on: None)     # always listen: yes to the offer, or the capsule's close button
         self.q: "queue.Queue[tuple[str, dict]]" = queue.Queue()
         self.root = tk.Tk()
         self.root.withdraw()
@@ -255,6 +257,7 @@ class Overlay:
         self._build_toast()
         self._build_lockbox()
         self._build_plan()
+        self._build_aura()
         self.companion = None
         if companion_mod.enabled(cfg_ui):
             try:
@@ -321,6 +324,8 @@ class Overlay:
         self._wave_after = None
         self._wave_items: list = []
         self._busy_after = None
+        self._waves: dict = {}
+        self._autorun = False
 
     def _build_card(self):
         self.card = _make_overlay(self.root, focus=True)
@@ -345,6 +350,67 @@ class Overlay:
         self.plan_g = self._glass(self.plan)
         self.plan.bind("<Return>", lambda e: self._plan_answer(True))
         self.plan.bind("<Escape>", lambda e: self._plan_answer(None))
+
+    def _build_aura(self):
+        self.aura = _make_overlay(self.root)
+        self.aura_g = self._glass(self.aura)
+        self._always_on = False
+
+    def aura_show(self):
+        """Always listen: a capsule at the bottom of the screen whose edge glows purple, blue, pink and green, drifting
+        slowly, with bars that follow your voice. What you say grows out of it into the text box and runs."""
+        lk, g, c = self.lk, self.aura_g, self.aura_g.c
+        U, S = self._u, glasswin.S
+        h = max(U(54), self._line(self.f_body) + U(26))
+        g.clear()
+        x = S + U(10)
+        g.image(x, S + h / 2, iconset.glass("listening", U(36)), anchor="w")
+        x += U(36) + U(12)
+        g.text(x, S + h / 2, "Always listening", self.f_body, lk.text, anchor="w")
+        x += self._measure(self.f_body, "Always listening") + U(16)
+        items = []
+        for i in range(5):
+            bx = x + i * U(7)
+            items.append(c.create_line(bx, S + h / 2 - U(3), bx, S + h / 2 + U(3), fill=lk.accent, width=U(3.5),
+                                       capstyle="round", tags=("ui", "aurabar")))
+        x += 4 * U(7) + U(16)
+        d = h - U(18)
+        g.icon_button(x + d / 2, S + h / 2, d, "close", 8, lambda: self.on_always(False))
+        x += d
+        w = int(x - S + U(9))
+        s = self._screen()
+        g.paint((s.width - w) // 2, s.bottom - h - U(56), w, h, radius=h // 2)
+        self._waves["aura"] = (c, items, h)
+        self._always_on = True
+        if not self.aura.winfo_viewable():
+            self._show(self.aura)
+        g.glow_start(self.reduce_motion, palette="aurora", speed=0.006, strength=1.15)
+        self._aura_tint()
+        self._wave()
+
+    def _aura_tint(self, i: int = 0):
+        """The bars drift through the same four colours as the edge."""
+        if "aura" not in self._waves or self.reduce_motion:
+            return
+        cols = ["#a855f7", "#3b82f6", "#ec4899", "#22c55e"]
+        c = self.aura_g.c
+        for k, it in enumerate(c.find_withtag("aurabar")):
+            t = (i / 90 + k / 5) % 1 * len(cols)
+            a, b = cols[int(t) % len(cols)], cols[(int(t) + 1) % len(cols)]
+            c.itemconfigure(it, fill=glassui.mix(a, b, t - int(t)))
+        self.root.after(50, lambda: self._aura_tint(i + 1))
+
+    def aura_hide(self):
+        self._waves.pop("aura", None)
+        self._always_on = False
+        if self.aura.winfo_viewable():
+            self._hide(self.aura)
+
+    def offer_always(self):
+        """After a mouse lock: "Keep listening?" Say yes, press Enter, or click the card."""
+        self._card("Keep listening?", "I'll stay on and do what you say next. Say “yes”, press Enter, or click here.",
+                   ok_text="Keep listening", kind="offer", cancel_text="Not now",
+                   on_ok=lambda: self.on_always(True), on_cancel=lambda: self.on_always(False))
 
     def _spot(self, x: int, y: int, w: int, h: int, dx: int = 16, dy: int = 20) -> tuple[int, int]:
         """Where a w x h panel goes near (x, y): below-right like a tooltip, flipped to stay on the screen."""
@@ -523,7 +589,7 @@ class Overlay:
                 if h and h not in self.p.excluded_windows:
                     excl(h)
 
-    def _show(self, win):
+    def _show(self, win, rise: bool = True):
         self._gen[id(win)] = self._gen.get(id(win), 0) + 1
         win.deiconify()
         win.lift()
@@ -532,7 +598,7 @@ class Overlay:
             _rgba_alpha(win, 0.0)
             self._fade(win, 0.0, 0.98, 160)
         g = self._glass_of(win)
-        if g is not None:
+        if g is not None and rise:
             g.rise(self.reduce_motion)
         self.root.after(20, self._register_own)
 
@@ -548,7 +614,7 @@ class Overlay:
         step()
 
     def _glass_of(self, win):
-        for name in ("bar", "pill", "card", "plan", "toast"):
+        for name in ("bar", "pill", "card", "plan", "toast", "aura"):
             if getattr(self, name, None) is win:
                 return getattr(self, name + "_g", None)
         return None
@@ -569,11 +635,26 @@ class Overlay:
 
     # ===================================================================================================== the bar
     def show_bar(self, x: int, y: int, context_label: str = "", suggestions: Optional[list[str]] = None,
-                 text: str = ""):
+                 text: str = "", from_aura: bool = False, run: bool = False):
         """The bar at the pointer: a chip saying what Mickey is looking at, one big field with the pick and a send button,
         recent requests as chips, and a quiet footer. What was heard by voice flows into the field word by word while a
-        light runs round the edge."""
-        self.pill_hide()
+        light runs round the edge. When it was listening, the bar grows out of the listening pill (or, in always-listen
+        mode, out of the capsule at the bottom of the screen) instead of appearing on its own; `run` sends what was heard
+        by itself once it has flowed in, unless you start editing or press Esc."""
+        src = None
+        if text and from_aura and self.aura.winfo_viewable():
+            X, Y, W0, H0 = self.aura_g.geo
+            src = (X + glasswin.S, Y + glasswin.S) + self.aura_g.size
+        elif text and self.pill.winfo_viewable():
+            X, Y, W0, H0 = self.pill_g.geo
+            src = (X + glasswin.S, Y + glasswin.S) + self.pill_g.size
+            self._waves.pop("pill", None)
+            self._meter_on = False
+            self._stop_busy()
+            self.pill.withdraw()
+        else:
+            self.pill_hide()
+        self._autorun = bool(run and text)
         lk, g, c = self.lk, self.bar_g, self.bar_g.c
         U, S = self._u, glasswin.S
         W, pad = U(self.BAR_W), U(14)
@@ -637,7 +718,11 @@ class Overlay:
             glassui.field(img, field, self.look_name, focus=True)
             for r in chips:
                 glassui.field(img, r, self.look_name)
-        px, py = self._spot(x, y, W, h, U(12), U(18))
+        if from_aura and self.aura.winfo_viewable():
+            ax, ay = self.aura_g.panel_xy()
+            px, py = (self._screen().width - W) // 2, ay - h - U(14)
+        else:
+            px, py = self._spot(x, y, W, h, U(12), U(18))
         g.paint(px, py, W, h, radius=U(26), decorate=deco)
         bg = g.colour_at(ex, fy + fh / 2 - U(3), ex + U(30), fy + fh / 2 + U(3))
         self.entry.configure(bg=bg, disabledbackground=bg, fg=lk.text)
@@ -648,11 +733,18 @@ class Overlay:
         self._placeholder = False
         self._mode = "bar"
         self._bar_shown_at = time.monotonic()
-        self._show(self.bar)
+        self._show(self.bar, rise=src is None)
         self.bar.after(30, self._grab_focus)
         if heard:
-            g.glow_start(self.reduce_motion)
-            self._reveal(text)
+            self.entry.delete(0, "end")
+
+            def begin():
+                g.glow_start(self.reduce_motion, palette="aurora" if from_aura else None)
+                self._reveal(text)
+            if src is not None:
+                g.morph(src, self.reduce_motion, then=begin)
+            else:
+                begin()
         else:
             self._set_placeholder()
         self._live_hint()
@@ -698,6 +790,8 @@ class Overlay:
             self._placeholder = False
 
     def _on_key(self, e):
+        if e.keysym not in ("Return", "Shift_L", "Shift_R"):
+            self._autorun = False                 # you started fixing what it heard: it waits for Enter
         if self._placeholder and e.keysym not in ("Up", "Down", "Escape", "Return", "Shift_L", "Shift_R", "Control_L",
                                                   "Control_R", "Alt_L", "Alt_R", "Left", "Right", "Home", "End"):
             self._clear_placeholder()
@@ -716,7 +810,10 @@ class Overlay:
             self.entry.icursor("end")
             self._swap_bar_icon("idle")
             self._send_state()
-            self.root.after(500, self.bar_g.glow_stop)
+            if self._autorun:
+                self.root.after(900, self._autorun_go)     # a moment to read it (or press Esc, or start fixing it)
+            else:
+                self.root.after(500, self.bar_g.glow_stop)
             return
         self.entry.delete(0, "end")
         self.entry.insert(0, glassui.reveal(text, step + 1))
@@ -724,6 +821,11 @@ class Overlay:
         self._shine()
         self._send_state()
         self._reveal_after = self.root.after(85, lambda: self._reveal(text, step + 1))
+
+    def _autorun_go(self):
+        if self._autorun and self._mode == "bar":
+            self._autorun = False
+            self._submit()
 
     def _cancel_reveal(self):
         if getattr(self, "_reveal_after", None):
@@ -773,6 +875,7 @@ class Overlay:
 
     def hide_bar(self):
         self._cancel_reveal()
+        self._autorun = False
         if self._mode == "bar":
             self._mode = "idle"
         self._hide(self.bar)
@@ -874,7 +977,10 @@ class Overlay:
             self._show(self.pill)
         if listening:
             g.glow_start(self.reduce_motion)
+            self._waves["pill"] = (c, self._wave_items, h)
             self._wave()
+        else:
+            self._waves.pop("pill", None)
         if busy and not self.reduce_motion:
             self._busy_span = (S + h / 2, S + w - h / 2, S + h - U(4))
             c.create_line(0, 0, 0, 0, fill=lk.accent, width=U(2), capstyle="round", tags=("ui", "busy"))
@@ -907,23 +1013,28 @@ class Overlay:
         self._level = max(0.0, min(1.0, float(level)))
 
     def _wave(self):
-        """The voice bars follow the microphone level, about 30 times a second, while the pill is listening."""
+        """The voice bars follow the microphone level, about 30 times a second, on every surface that shows them."""
         if self._wave_after:
             self.root.after_cancel(self._wave_after)
             self._wave_after = None
-        if not self._meter_on or not self._wave_items:
+        groups = [v for v in self._waves.values() if v[1]]
+        if not groups:
             return
-        c, S, h = self.pill_g.c, glasswin.S, getattr(self, "_pill_h", 48)
+        S = glasswin.S
         hs = glassui.wave(self._level, time.monotonic()) if not self.reduce_motion else [0.4 + 0.6 * self._level] * 5
-        for it, v in zip(self._wave_items, hs):
-            x0, _, _, _ = c.coords(it)
-            half = self._u(2) + v * (h * 0.24)
-            c.coords(it, x0, S + h / 2 - half, x0, S + h / 2 + half)
-            c.itemconfigure(it, fill=self.lk.warn if self._level > 0.92 else self.lk.accent)
+        for c, items, h in groups:
+            for it, v in zip(items, hs):
+                try:
+                    x0 = c.coords(it)[0]
+                except Exception:  # noqa: BLE001
+                    continue
+                half = self._u(2) + v * (h * 0.24)
+                c.coords(it, x0, S + h / 2 - half, x0, S + h / 2 + half)
         self._wave_after = self.root.after(33, self._wave)
 
     def pill_hide(self):
         self._meter_on = False
+        self._waves.pop("pill", None)
         self._stop_busy()
         if self._wave_after:
             self.root.after_cancel(self._wave_after)
@@ -1025,16 +1136,19 @@ class Overlay:
         return f"{m.group(1).strip()} {prep}{m.group(3).strip()}?"
 
     def _card(self, title: str, body: str, ok_text: Optional[str] = "Do it", near=None, ask: bool = False,
-              danger: bool = False, kind: str = "confirm"):
+              danger: bool = False, kind: str = "confirm", cancel_text: str = "Cancel",
+              on_ok: Optional[Callable] = None, on_cancel: Optional[Callable] = None):
         """A dialog in place: a tinted icon, the question as the title, a line of detail, an answer field when it asks,
         and the buttons: the action filled (red when it can't be undone), Cancel as text."""
         lk, g, c = self.lk, self.card_g, self.card_g.c
         U, S = self._u, glasswin.S
         W, pad = U(self.CARD_W), U(24)
         g.clear()
+        self._card_cb = (on_ok, on_cancel or (lambda: None)) if on_ok else None
+        c.tag_unbind("glass", "<Button-1>")
         d = U(40)
         colour = lk.danger if danger else (lk.warn if kind == "confirm" else lk.accent)
-        name = {"confirm": "warning", "ask": "help", "choices": "list"}.get(kind, "help")
+        name = {"confirm": "warning", "ask": "help", "choices": "list", "offer": "mic"}.get(kind, "help")
         icx, icy = S + pad + d / 2, S + pad + d / 2
         g.glyph(icx, icy, name, 14, colour)
         y = S + pad + d + U(16)
@@ -1067,7 +1181,7 @@ class Overlay:
             lab = self._action_label(title, ok_text.replace("⏎", "").strip())
             right = g.button(right, y, max(U(92), self._measure(self.f_body, lab) + U(40)), bh, lab, self.f_body,
                              self._card_enter, primary=True, danger=danger) - U(4)
-        g.text_button(right, y, bh, "Cancel", self.f_body, lambda: self._answer(None))
+        g.text_button(right, y, bh, cancel_text, self.f_body, lambda: self._answer(None))
         keys = "1–9 to choose  ·  Esc" if kind == "choices" else ("Enter  ·  Esc" if ok_text else "Esc to cancel")
         g.text(S + pad, y + bh / 2, keys, self.f_small, lk.faint, anchor="w")
         h = y + bh + pad - S
@@ -1081,6 +1195,9 @@ class Overlay:
             for fr in fields:
                 glassui.field(img, fr, self.look_name, focus=True)
         g.paint(px, py, W, h, radius=U(24), tint=(46, 26, 24) if danger and self.look_name == "dark" else None, decorate=deco)
+        if kind == "offer":
+            c.tag_bind("glass", "<Button-1>", lambda e: self._card_enter())     # a click anywhere on the card is yes
+            g.glow_start(self.reduce_motion, palette="aurora", speed=0.01, strength=0.8)
         if ask:
             ex, ey, ew, eh, fr = self._card_entry_at
             bg = g.colour_at(ex, fr[1] + U(6), ex + U(30), fr[3] - U(6))
@@ -1090,6 +1207,12 @@ class Overlay:
         self.card.after(30, lambda: self._grab_focus(self.card, self.card_entry if ask else None))
 
     def _card_enter(self):
+        if getattr(self, "_card_cb", None):
+            ok, _ = self._card_cb
+            self._card_cb = None
+            self._hide(self.card)
+            ok()
+            return
         if self._card_ask:
             v = self.card_entry.get().strip()
             self._answer(v if v else None)
@@ -1097,6 +1220,12 @@ class Overlay:
             self._answer(True)
 
     def _answer(self, v):
+        if getattr(self, "_card_cb", None):
+            ok, cancel = self._card_cb
+            self._card_cb = None
+            self._hide(self.card)
+            (ok if v else cancel)()
+            return
         self.clear_badges()
         self._hide(self.card)
         self._reply(v)
@@ -1286,8 +1415,7 @@ class Overlay:
                 self.root.after(1600, self.pill_hide)
                 self.frame_hide()
         elif kind == "level":
-            if self._meter_on:
-                self.meter_set(float(d.get("level", 0.0)))
+            self.meter_set(float(d.get("level", 0.0)))
             self._companion("level", level=float(d.get("level", 0.0)))
         elif kind == "idle":
             if self._meter_on:
@@ -1338,6 +1466,16 @@ class Overlay:
             self.toast_show(d.get("text", "Something went wrong."), "", ok=False, feedback=False, ms=7000)
         elif kind == "toast":
             self.toast_show(d.get("text", ""), d.get("meta", ""), ok=d.get("ok", True), feedback=False)
+        elif kind == "offer_always":
+            self.offer_always()
+        elif kind == "offer_answer":
+            if getattr(self, "_card_cb", None) and d.get("yes") and self.card.winfo_viewable():
+                self._card_enter()
+        elif kind == "always":
+            (self.aura_show if d.get("on") else self.aura_hide)()
+        elif kind == "heard":
+            x, y = self._pointer()
+            self.show_bar(x, y, "Heard you", text=d.get("text", ""), from_aura=self._always_on, run=bool(d.get("run")))
         elif kind == "quit":
             self.root.quit()
 
