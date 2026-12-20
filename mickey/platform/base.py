@@ -147,6 +147,11 @@ class Platform(ABC):
     def input_locked(self) -> bool:
         return False
 
+    def set_delegated_input(self, on: bool, max_s: float = 60.0) -> None:
+        """Called by a backend that hands input to another local service (NOCA) around each request, so injected
+        input from that service isn't mistaken for a human taking over. Default: nothing to do."""
+        return None
+
     def start_input_monitor(self, on_event: Callable[[dict], None]) -> bool:
         """Adds a listener for human input: on_event({kind: 'click'|'key'|'move', x, y, button, key, synthetic}).
         Several listeners can be active at once (the kill switch and the recorder). Returns False if this platform
