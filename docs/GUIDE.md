@@ -285,7 +285,7 @@ The config lives in `~/.config/mickey/config.json` (`%APPDATA%\mickey\config.jso
 | `decide.threshold` | `0.85` | Calibrated confidence needed to act |
 
 Environment variables: `MICKEY_PLATFORM` (`windows`, `linux`, `fake`), `MICKEY_HOME` (data directory),
-`MICKEY_CONFIG`, `MICKEY_LLM_BASE_URL`, `MICKEY_LLM_MODEL`, `MICKEY_FAST_MODEL`, `MICKEY_VISION_MODEL`,
+`MICKEY_CONFIG`, `MICKEY_LLM_BASE_URL`, `MICKEY_LLM_MODEL`, `MICKEY_LLM_API_KEY`, `MICKEY_FAST_MODEL`, `MICKEY_VISION_MODEL`,
 `MICKEY_SEND_SCREENSHOTS`, `MICKEY_DECIDE_BASE_URL`, `MICKEY_DECIDE_MODEL`, `MICKEY_DECIDE_BACKENDS`, `MICKEY_LEAN`,
 `MICKEY_UINPUT`, `MICKEY_XWAYLAND`, `MICKEY_ATSPI_PYTHON`, `MICKEY_MCP_ALLOW_DO`, `MICKEY_MCP_ALLOW_CONFIRM`.
 
@@ -335,7 +335,6 @@ mickey/
   bench/       simulated scenarios and benchmarks
 tests/         unit tests: MICKEY_PLATFORM=fake python -m unittest discover -s tests -t .
 packaging/     build scripts for a wheel or a Windows bundle
-phase0/, phase1/  the earlier measurement study and Windows prototype (kept as history)
 ```
 
 **Good first reads:** `mickey/platform/fake.py` (a tiny scripted desktop used by the tests) and `tests/test_program.py`

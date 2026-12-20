@@ -1,6 +1,6 @@
 """One client for any OpenAI-compatible chat endpoint, written with only the standard library.
 
-It replaces the three copied DeepSeek clients in phase1/. It handles timeouts, retries with backoff, JSON-mode
+It handles timeouts, retries with backoff, JSON-mode
 replies (with a fallback that pulls out a {...} block when a model ignores JSON mode), streaming, and images.
 """
 
@@ -235,7 +235,8 @@ class LLMClient:
     def chat(self, messages: list[dict], *, json_mode: bool = False, max_tokens: int = 800,
              temperature: float = 0.0, model: Optional[str] = None) -> str:
         if not self.available:
-            raise LLMError("No language model is configured. Set DEEPSEEK_API_KEY, or another key/endpoint, in the config.")
+            raise LLMError("No language model is configured. Set MICKEY_LLM_API_KEY (or the key named by "
+                           "llm.api_key_env), or point llm.base_url at a local server.")
         payload = {"model": model or self.model, "messages": messages, "max_tokens": max_tokens,
                    "temperature": temperature}
         if json_mode:

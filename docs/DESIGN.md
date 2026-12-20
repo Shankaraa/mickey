@@ -1,7 +1,7 @@
 # mickey — design (v0.1, the "do anything with the mouse" rebuild)
 
 This document describes the rebuild (Phases A–H of the original plan). The original
-prototype (`phase0/`, `phase1/`) stays in the repo as history. All new code lives in the `mickey/` package.
+prototype is in the git history only. All code lives in the `mickey/` package.
 
 ## 1. What we're building, in one paragraph
 

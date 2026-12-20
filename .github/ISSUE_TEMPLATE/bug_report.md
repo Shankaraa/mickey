@@ -22,5 +22,5 @@ and whether it's a modern or legacy Win32 app, matters a lot.)
 **Windows version**
 
 **Relevant log lines**
-(`phase1/logs/*.jsonl`, if you have logging on — please redact anything
+(`mickey.log`, if you have logging on — please redact anything
 personal before pasting.)

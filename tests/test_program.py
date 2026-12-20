@@ -276,5 +276,31 @@ class TestAgentProgram(unittest.TestCase):
         store.close()
 
 
+class TestMouseLockNeedsAnEscape(unittest.TestCase):
+    """Issue #8: with no /dev/input monitor the keyboard cannot stop a run, so the mouse must not be locked."""
+
+    def _lock_calls(self, monitor_ok: bool) -> list:
+        p = FakePlatform()
+        calls = []
+        p.set_input_lock = lambda locked, max_s=0: (calls.append(locked), True)[1]
+        data = Path(tempfile.mkdtemp())
+        store = Store(data / "memory.sqlite3")
+        llm = _OneProgram({"steps": [{"op": "click", "on": "Invoices"},
+                                     {"op": "click", "on": "New Invoice"}]})
+        ag = Agent(p, Observer(p), Planner(llm), store, Gate(), KillSwitch(p), Audit(data / "audit"),
+                   emit=lambda k, d: ag.respond(True, d.get("prompt")) if k in ("plan", "confirm") else None)
+        ag.kill._monitor_ok = monitor_ok
+        ag.lock_mouse = True
+        ag.run(Task("create a new invoice"))
+        store.close()
+        return calls
+
+    def test_without_a_keyboard_monitor_the_mouse_stays_live(self):
+        self.assertEqual(self._lock_calls(False), [])
+
+    def test_with_the_monitor_the_lock_is_taken_and_released(self):
+        self.assertEqual(self._lock_calls(True), [True, False])
+
+
 if __name__ == "__main__":
     unittest.main()

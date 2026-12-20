@@ -30,20 +30,25 @@ log = get_logger("platform.xinput_lock")
 
 # "⎜   ↳ Logitech USB Optical Mouse        id=10  [slave  pointer  (2)]"
 _SLAVE_POINTER = re.compile(r"^[^\w]*(?P<name>.+?)\s+id=(?P<id>\d+)\s+\[slave\s+pointer", re.I)
-_NEVER = ("xtest", "virtual core", "keyboard", "power button", "sleep button", "video bus", "lid switch")
+_SLAVE_KEYBOARD = re.compile(r"id=(?P<id>\d+)\s+\[slave\s+keyboard", re.I)
+# A combo receiver lists its mouse collection as its own slave pointer ("... Keyboard Mouse"), and that is a real
+# mouse, so it gets locked too. The one device that must never be touched is an id that is also listed as a slave
+# keyboard: the keyboard is the only way out of a lock (issue #8).
+_NEVER = ("xtest", "virtual core", "power button", "sleep button", "video bus", "lid switch")
 
 
 def parse_pointers(listing: str) -> list[tuple[int, str]]:
     """Physical slave pointers from `xinput list --short` output, as [(id, name)]."""
+    keyboards = {int(m.group("id")) for m in _SLAVE_KEYBOARD.finditer(listing)}
     out = []
     for line in listing.splitlines():
         m = _SLAVE_POINTER.match(line.strip())
         if not m:
             continue
-        name = m.group("name").strip()
-        if any(bad in name.lower() for bad in _NEVER):
+        name, dev_id = m.group("name").strip(), int(m.group("id"))
+        if dev_id in keyboards or any(bad in name.lower() for bad in _NEVER):
             continue
-        out.append((int(m.group("id")), name))
+        out.append((dev_id, name))
     return out
 
 

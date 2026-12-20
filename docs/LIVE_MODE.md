@@ -1,7 +1,7 @@
 # Live mode: design note
 
-Status: **design only. Nothing in this note is built.** It exists so the brain side (Workstream 1) and the product side
-(Workstream 2) agree on the contract before either writes code. Everything marked *exists today* is in the tree; everything
+Status: **design only. Nothing in this note is built.** It exists so the brain side and the product side
+  agree on the contract before either writes code. Everything marked *exists today* is in the tree; everything
 marked *proposed* is what we want to build and is open to change in review.
 
 ## What live mode is
@@ -62,10 +62,10 @@ and only to the model you chose. This is stated again in `mickey setup`.
   (default 20). Then the microphone closes and the indicator goes away.
 - **Always bounded.** A session ends by itself after `live_max_min` minutes (default 10) and asks you to start it again.
 
-## What it needs from the brain side (the one place the two workstreams meet)
+## What it needs from the brain side (the one place the two sides meet)
 
 *Proposed.* Today `Agent.run(Task)` takes a finished request. Live mode needs two small additions, both in
-`mickey/agent/loop.py`, both owned by Workstream 1:
+`mickey/agent/loop.py`, both on the brain side:
 
 1. **A request that can be extended while it runs.** Either `Agent.extend(text)`, which appends a clause to the running
    task's plan (re-planning the remaining steps, never re-doing finished ones), or `Task.parts: Iterator[str]` that the

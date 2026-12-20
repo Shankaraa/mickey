@@ -51,6 +51,7 @@ export MICKEY_PLATFORM=fake        # fake = simulated desktop; unset for real Wi
 # export MICKEY_HOME=$HOME/.mickey # data dir
 # export MICKEY_LLM_BASE_URL=http://localhost:8080/v1   # any OpenAI-compatible endpoint
 # export MICKEY_LLM_MODEL=your-model
+# export MICKEY_LLM_API_KEY=...     # that endpoint's key (any name, not just DEEPSEEK_API_KEY)
 # export MICKEY_DECIDE_BASE_URL=...  MICKEY_DECIDE_MODEL=...   # optional logits backend
 # export MICKEY_UINPUT=1           # Linux/Wayland clicks (user in 'input' group)
 # export MICKEY_XWAYLAND=1
