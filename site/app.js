@@ -75,7 +75,7 @@
   var theme = document.getElementById("theme");
   if (theme) theme.addEventListener("click", function () {
     var root = document.documentElement;
-    var dark = root.getAttribute("data-theme") === "dark" || (!root.getAttribute("data-theme") && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    var dark = root.getAttribute("data-theme") === "dark";
     root.setAttribute("data-theme", dark ? "light" : "dark");
   });
   var copy = document.querySelector("[data-copy]");
