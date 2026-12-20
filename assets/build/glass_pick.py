@@ -5,9 +5,9 @@ and a thin edge glow in the state's own colour, strongest at the corners, so the
 what he is doing. The wake-up is one smooth move: the light blooms from the middle of the lens, then an edge light runs from the tip
 down round the pick. It never flickers.
 
-    python assets/build/glass_pick.py       writes a contact sheet of the states to assets/brand/_glass_preview.png
+    python assets/build/glass_pick.py       writes a contact sheet of the states to _archive/_glass_preview.png
 
-Needs Pillow and numpy (build time only). The shape is src/pick_shape.png, the M is src/pick_m.png.
+Needs Pillow and numpy (build time only). The shape is assets/source/pick_shape.png, the M is assets/source/pick_m.png.
 """
 from __future__ import annotations
 
@@ -51,12 +51,12 @@ def _flat(colour, mask: Image.Image) -> Image.Image:
 
 @functools.lru_cache(maxsize=1)
 def _shape() -> Image.Image:
-    return Image.open(HERE / "src" / "pick_shape.png").convert("L")
+    return Image.open(HERE.parent / "source" / "pick_shape.png").convert("L")
 
 
 @functools.lru_cache(maxsize=1)
 def _m_mask() -> Image.Image:
-    return Image.open(HERE / "src" / "pick_m.png").convert("L")
+    return Image.open(HERE.parent / "source" / "pick_m.png").convert("L")
 
 
 def _disc_mask(k: float = 1.0) -> Image.Image:
@@ -295,6 +295,7 @@ if __name__ == "__main__":
     for i, f in enumerate(faces):
         im = render(f).resize((cell, cell), Image.LANCZOS)
         sheet.paste(im, ((i % 5) * cell, (i // 5) * cell), im)
-    out = HERE.parent / "brand" / "_glass_preview.png"
+    out = HERE.parents[1] / "_archive" / "_glass_preview.png"
+    out.parent.mkdir(exist_ok=True)
     sheet.save(out)
     print("wrote", out)

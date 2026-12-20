@@ -24,8 +24,8 @@ class ReadmePictures(unittest.TestCase):
 
     def test_the_header_is_the_hero(self):
         head = self.text.split("</picture>", 1)[0]
-        self.assertIn("assets/brand/hero-dark.png", head)
-        self.assertIn("assets/brand/hero-light.png", head)
+        self.assertIn("assets/readme/hero-dark.png", head)
+        self.assertIn("assets/readme/hero-light.png", head)
 
     def test_illustrations_are_labelled_as_illustrations(self):
         self.assertRegex(self.text, r"(?i)illustration.{0,200}not a screen recording")
@@ -33,24 +33,43 @@ class ReadmePictures(unittest.TestCase):
 
 class LaunchImages(unittest.TestCase):
     def test_sizes(self):
-        want = {"hero-light.png": (1600, 290), "hero-dark.png": (1600, 290), "hero.png": (1600, 290), "social-preview.png": (1280, 640),
+        want = {"hero-light.png": (1600, 290), "hero-dark.png": (1600, 290),
                 "how-it-works-light.png": (1600, 800), "how-it-works-dark.png": (1600, 800)}
         for name, size in want.items():
-            with Image.open(ROOT / "assets" / "brand" / name) as im:
+            with Image.open(ROOT / "assets" / "readme" / name) as im:
                 self.assertEqual(im.size, size, name)
-        with Image.open(ROOT / "assets" / "social-preview.png") as im:
-            self.assertEqual(im.size, (1280, 640), "the repository's social card is the new one")
+        with Image.open(ROOT / "assets" / "web" / "social-preview.png") as im:
+            self.assertEqual(im.size, (1280, 640), "the social card")
 
-    def test_the_animation_loops_and_stays_light_enough_for_a_readme(self):
-        p = ROOT / "assets" / "brand" / "hook-light.gif"
+    def test_the_wake_animation_loops_and_stays_light_enough_for_a_readme(self):
+        p = ROOT / "assets" / "animation" / "wake.png"
         with Image.open(p) as im:
-            self.assertGreater(im.n_frames, 40)
+            self.assertGreater(getattr(im, "n_frames", 1), 40)
             self.assertEqual(im.info.get("loop"), 0)
         self.assertLess(p.stat().st_size, 3_000_000)
 
+    def test_every_clip_and_still_is_there(self):
+        clips = ["wake", "wake-up", "listening", "thinking", "sleep"] + [f"to-{s}" for s in
+                                                                        ("asking", "done", "error", "stopped", "locked", "fast", "heart")]
+        for c in clips:
+            for ext in ("png", "webp"):
+                p = ROOT / "assets" / "animation" / f"{c}.{ext}"
+                self.assertTrue(p.is_file(), p.name)
+                with Image.open(p) as im:
+                    self.assertGreater(getattr(im, "n_frames", 1), 5, p.name)
+        for s in ("off", "awake", "listening", "thinking", "asking", "done", "error", "stopped", "locked", "fast", "heart"):
+            with Image.open(ROOT / "assets" / "pick" / f"{s}.png") as im:
+                self.assertEqual(im.size, (720, 720), s)
+            self.assertTrue((ROOT / "assets" / "pick" / "small" / f"{s}.png").is_file(), s)
+
+    def test_the_old_folders_are_gone(self):
+        for rel in ("assets/brand", "assets/demo.gif", "assets/build/src", "assets/build/make_studio.py"):
+            self.assertFalse((ROOT / rel).exists(), rel)
+
     def test_the_build_scripts_and_sources_are_in_the_repo(self):
-        for rel in ("assets/build/make_brand.py", "assets/build/make_studio.py", "assets/build/studio.py", "assets/build/wordmark.py", "assets/brand/pick.svg",
-                    "assets/brand/m-source.png", "docs/BRAND.md"):
+        for rel in ("assets/build/make_brand.py", "assets/build/glass_pick.py", "assets/build/make_animations.py", "assets/build/make_readme_art.py",
+                    "assets/build/make_site_art.py", "assets/build/wordmark.py", "assets/source/pick.svg", "assets/source/m-source.png",
+                    "assets/source/pick_shape.png", "assets/source/pick_m.png", "assets/README.md", "docs/BRAND.md"):
             self.assertTrue((ROOT / rel).is_file(), rel)
 
 

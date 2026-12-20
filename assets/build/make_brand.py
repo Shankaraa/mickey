@@ -1,15 +1,14 @@
 """Builds Mickey's whole icon family from one design: the pick with the M.
 
-    python assets/build/make_brand.py            # app icon, state icons, cursor sprites, README banner, social card
+    python assets/build/make_brand.py            # app icon, state icons, cursor sprites (the app's files)
 
-Inputs (assets/brand/):
+Inputs (assets/source/):
     pick.svg         the pick's outline, its light edge and the yellow circle (three paths, point up)
     m-source.png     the hand-drawn M (dark ink on white paper)
 Outputs:
     mickey/ui/icons/ mickey.ico, mickey_256.png, <state>_{24,32,40,80}.png, cursor_{busy,ask,done}.png
-    assets/brand/    banner.png, social-preview.png, mark-1024.png
 
-Change the artwork in assets/brand/ and run this again: everything that shows the pick is rebuilt from it.
+Change the artwork in assets/source/ and run this again: the app's icons are rebuilt from it.
 Needs Pillow, numpy. Nothing here is used when Mickey runs; the built PNGs are what ships.
 """
 from __future__ import annotations
@@ -23,7 +22,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
-BRAND = ROOT / "assets" / "brand"
+BRAND = ROOT / "assets" / "source"
 ICONS = ROOT / "mickey" / "ui" / "icons"
 
 # the palette (docs/BRAND.md)
@@ -218,8 +217,7 @@ def build() -> list[Path]:
     p = ICONS / "mickey_256.png"; app.save(p); out.append(p)
     p = ICONS / "mickey.ico"
     app.save(p, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]); out.append(p)
-    p = BRAND / "mark-1024.png"; pick(1024, pad=0.96).save(p); out.append(p)
-    # the hero, social card, how-it-works, logos and animation are drawn by make_studio.py
+    # the README pictures, the website files and the animations are drawn by make_readme_art.py, make_site_art.py and make_animations.py
     return out
 
 

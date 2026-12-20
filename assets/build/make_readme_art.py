@@ -3,9 +3,10 @@
     python assets/build/make_readme_art.py            # everything
     python assets/build/make_readme_art.py hero ask   # just those
 
-Writes into assets/brand/, a light and a dark look of each (their backgrounds match GitHub's own page colours, so they blend into
-the page): hero, cta, how-it-works, ask, states, practice, safety, models, start; and wake (the pick waking up, one
-transparent animated PNG), thanks, social-preview, hero.png and banner.png. It does not touch the website or the app's icons."""
+Writes into assets/readme/, a light and a dark look of each (their backgrounds match GitHub's own page colours, so they blend into
+the page): hero, cta, how-it-works, ask, states, practice, safety, models, start; and thanks. Run without arguments it also writes
+the social card (assets/web/social-preview.png) and the wake-up animation (assets/animation/wake.png, by make_animations.py).
+It does not touch the app's icons."""
 from __future__ import annotations
 
 import sys
@@ -16,12 +17,15 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import glass_pick as gp  # noqa: E402
 import kit as k  # noqa: E402
-import make_faces  # noqa: E402
-import make_studio as ms  # noqa: E402
+import make_animations  # noqa: E402
 import wordmark as wm  # noqa: E402
 
 W = k.W
-OUT = ms.OUT
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "assets" / "readme"
+WEB = ROOT / "assets" / "web"
+FACES = [("off", "Off"), ("idle", "Awake"), ("listening", "Listening"), ("thinking", "Thinking"), ("asking", "Asking you"),
+         ("done", "Done"), ("error", "Went wrong"), ("stopped", "Stopped"), ("locked", "Mouse locked"), ("fast", "Fast mode")]
 T = k.THEME
 
 # type scale: the README shows a 1600 px picture at about 880 px, so everything is drawn at about 1.8x
@@ -162,7 +166,7 @@ def states(theme: str) -> Image.Image:
     box = (60, top, W - 60, top + 640)
     k.glow_panel(img, box, theme, rx=600, ry=260)
     cw = (W - 120) // 5
-    for i, (face, label) in enumerate(make_faces.FACES):
+    for i, (face, label) in enumerate(FACES):
         cx = 60 + (i % 5) * cw + cw // 2
         ry = top + 40 + (i // 5) * 300
         pk = gp.tight(190, face)
@@ -303,23 +307,18 @@ def main(only=None) -> list[Path]:
             out.append(p)
     if only:
         return out
-    hero_l = Image.open(OUT / "hero-light.png").convert("RGB")
-    for n in ("hero.png", "banner.png"):
-        p = OUT / n
-        hero_l.save(p, optimize=True)
-        out.append(p)
-    p = OUT / "social-preview.png"
+    WEB.mkdir(parents=True, exist_ok=True)
+    p = WEB / "social-preview.png"
     social().save(p, optimize=True)
-    (ms.ROOT / "assets" / "social-preview.png").write_bytes(p.read_bytes())
     out.append(p)
     p = OUT / "thanks.png"
     gp.tight(240, "heart").save(p, optimize=True)
     out.append(p)
-    out.append(make_faces.wake())
+    out += make_animations.wake()
     return out
 
 
 if __name__ == "__main__":
     only = sys.argv[1:] or None
     for p in main(only):
-        print("wrote", p.relative_to(ms.ROOT), f"{p.stat().st_size / 1e6:.2f} MB")
+        print("wrote", p.relative_to(ROOT), f"{p.stat().st_size / 1e6:.2f} MB")

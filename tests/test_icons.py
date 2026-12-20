@@ -34,7 +34,7 @@ class IconFiles(unittest.TestCase):
 
     def test_the_brand_sources_the_build_script_needs_are_in_the_repo(self):
         root = Path(__file__).resolve().parents[1]
-        for rel in ("assets/brand/pick.svg", "assets/brand/m-source.png", "assets/build/make_brand.py", "docs/BRAND.md"):
+        for rel in ("assets/source/pick.svg", "assets/source/m-source.png", "assets/build/make_brand.py", "docs/BRAND.md"):
             self.assertTrue((root / rel).is_file(), rel)
 
     def test_unknown_names_are_safe(self):

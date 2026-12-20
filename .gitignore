@@ -23,3 +23,9 @@ dist/
 .claude/
 _private/
 backups/
+
+# old artwork set aside on disk, never committed
+_archive/
+
+# the website's files are copied here from assets/web/ (python assets/build/make_site_art.py); the Pages workflow does the same
+site/assets/

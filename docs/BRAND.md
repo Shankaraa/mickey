@@ -19,7 +19,7 @@ real interface, and very little else.
 - **Two themes, equal weight.** A soft white (warm paper, a whisper of peach at the edges) and a soft black (warm near-black).
   Every picture exists in both, and the README switches between them with the reader's own setting.
 - **One lit object.** The pick is rendered as a physical thing at display sizes: a bevelled body lit from the top left, a
-  gold disc that glows like a jewel, the M inlaid in dark ink, a soft shadow (`assets/build/studio.py`). At icon sizes it is the
+  gold disc that glows like a jewel, the M inlaid in dark ink, a soft shadow. At icon sizes it is the
   flat version (`make_brand.py`).
 - **A close-up of the product.** A light or dark panel that bleeds off the edge, one highlighted row, and a label pill with a
   tiny waveform. Black on the white theme, white on the black one.
@@ -96,33 +96,34 @@ needs three small files shipped in `mickey/ui/icons/`: the pick with an empty di
 
 ## The pictures, and what they are
 
-| File (`assets/brand/`) | What it is |
-|---|---|
-| `hero-light.png`, `hero-dark.png` | The README header: "Meet Mickey". 1600 x 800. `hero.png` and `banner.png` are the light one. |
-| `social-preview.png` | The GitHub social card. 1280 x 640. |
-| `hook-light.webp`, `hook-dark.webp`, `hook-light.gif` | A looping animation, about 7 seconds: "Meet" appears, "Mickey" is drawn on, an invoice list slides in, and a request becomes a click. The GIF is a small fallback. |
-| `how-it-works-light.png`, `-dark.png` | The five steps, on soft cards. |
-| `logo-light.png`, `logo-dark.png` | The mark with the lettering of "Mickey", for light and dark backgrounds. |
-| `mark-1024.png` | The mark alone (the flat version). |
+All of the artwork is in `assets/`. [`assets/README.md`](../assets/README.md) maps every folder and every animation clip.
 
-**These are illustrations, drawn from code, and the README says so under each one.** The app window in them is drawn, not a
+| Folder | What it is |
+|---|---|
+| `assets/readme/` | The README's pictures (hero, how it works, what you can ask, states, practice, safety, models, start), light and dark. |
+| `assets/animation/` | The pick in motion: `wake` (the README header), `wake-up`, `listening`, `thinking`, `sleep` and `to-<state>`, each as an animated PNG and an animated WebP. |
+| `assets/pick/` | A still of every state, 720 px and 128 px. |
+| `assets/web/` | Every file the website serves, including the social card (1280 x 640). |
+| `assets/source/` | The hand-made inputs: `pick.svg`, `m-source.png`, `pick_shape.png`, `pick_m.png`. |
+
+**These are illustrations, drawn from code, and the README says so.** The app window in them is drawn, not a
 real program, and the pointer path is scripted. Do not present them as a screen recording or as a measurement. A real
 recording needs a real task on a real app, with the model that was used named in the caption.
 
 ## Building it
 
 ```bash
-python assets/build/make_brand.py     # app icon, state icons, pointer sprites (the flat pick)
-python assets/build/make_studio.py    # hero, social card, how-it-works, logos, animation (the lit pick and the lettering)
-python assets/build/make_demo.py      # the terminal demo, from the real output of `mickey demo`
+python assets/build/make_animations.py   # assets/animation/ and assets/pick/
+python assets/build/make_readme_art.py   # assets/readme/, the social card, the wake animation
+python assets/build/make_site_art.py     # assets/web/ (and a local copy in site/assets/)
+python assets/build/make_brand.py        # the app's icons in mickey/ui/icons/
 ```
 
-The inputs are `assets/brand/pick.svg` and `assets/brand/m-source.png`. Change the artwork and run them again. The generated
-files are what ships; nothing in these scripts runs when Mickey does. (`assets/build/` is covered by the generic `build/` rule
-in `.gitignore`, so new files there need `git add -f`.)
+Change the artwork in `assets/source/` and run them again. The generated files are what ships; nothing in these scripts runs
+when Mickey does. (`assets/build/` is covered by the generic `build/` rule in `.gitignore`, so new files there need `git add -f`.)
 
 ## Where the artwork comes from
 
 The maintainer has confirmed that the artwork is open: free for the project to use and for others to use and share. The pick's
 outline began as a traced SVG Repo icon, and the M was supplied by the maintainer. If a licence question ever comes up, the
-source files are `assets/brand/pick.svg` and `assets/brand/m-source.png`, and either can be redrawn without changing anything else.
+source files are `assets/source/pick.svg` and `assets/source/m-source.png`, and either can be redrawn without changing anything else.

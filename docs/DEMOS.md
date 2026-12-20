@@ -12,12 +12,7 @@ Only show what really works. The roadmap marks the rest as vision.
 | 3 | **You stay in control** | Windows: `python demo/lockbox.py` | The glass "Mouse locked" box. Shake the mouse (ignored), press a key (unlocks). |
 | 4 | **Say it, it happens** *(experimental)* | `python -m mickey listen` | Speak a simple request; see what it heard; confirm; it runs. |
 
-The README's animated demo and screenshots are generated from the real program, not mocked up:
-
-```bash
-python assets/build/make_demo.py   # assets/demo.gif and demo.png, from the real `mickey demo` output
-python assets/build/make_gallery.py    # assets/brand/ui-*.png: real screenshots of the real overlay (Windows, needs a display)
-python assets/build/make_faces.py      # assets/brand/faces-*.png: the pick's faces, drawn by the app's own code
-```
+The pick's animations and stills are drawn from code (`python assets/build/make_animations.py`, see
+[`assets/README.md`](../assets/README.md)). They are illustrations; a clip above is the place for a real recording.
 
 `--slow` pauses between parts so each point has time to land. Run each clip from a clean terminal with a large font.

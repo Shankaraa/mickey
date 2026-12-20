@@ -1,6 +1,6 @@
 """The word "Mickey", lettered in the same brush style as the M in the mark.
 
-The M is the hand-drawn one (assets/brand/m-source.png). The letters "ickey" are pen strokes with real pressure: a hairline
+The M is the hand-drawn one (assets/source/m-source.png). The letters "ickey" are pen strokes with real pressure: a hairline
 entry, a heavy downstroke, a fine flick at the end, like the M's own strokes. Because they are strokes, the word can be
 drawn on, letter by letter, for the logo animation.
 

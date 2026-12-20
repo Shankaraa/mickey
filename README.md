@@ -1,21 +1,21 @@
 <p align="center">
-  <a href="https://shankaraa.github.io/mickey/"><img src="assets/brand/wake.png" alt="The Mickey pick, a piece of black glass, waking up: the white M melts like liquid into a microphone, then light blooms from the middle of the lens and a thin edge light runs from the tip round the pick; the microphone flows into four listening bars that follow a voice, and the bars melt back into the M." width="200"></a>
+  <a href="https://shankaraa.github.io/mickey/"><img src="assets/animation/wake.png" alt="The Mickey pick, a piece of black glass, waking up: the white M melts like liquid into a microphone, then light blooms from the middle of the lens and a thin edge light runs from the tip round the pick; the microphone flows into four listening bars that follow a voice, and the bars melt back into the M." width="200"></a>
 </p>
 
 <p align="center">
   <a href="https://shankaraa.github.io/mickey/"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/hero-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/hero-light.png">
-    <img src="assets/brand/hero-light.png" alt="Meet Mickey. The open-source AI mouse for your computer. Windows and Linux, macOS coming soon." width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/readme/hero-light.png">
+    <img src="assets/readme/hero-light.png" alt="Meet Mickey. The open-source AI mouse for your computer. Windows and Linux, macOS coming soon." width="100%">
   </picture></a>
 </p>
 
 <p align="center">
   <a href="https://shankaraa.github.io/mickey/#download">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="assets/brand/cta-dark.png">
-      <source media="(prefers-color-scheme: light)" srcset="assets/brand/cta-light.png">
-      <img src="assets/brand/cta-light.png" alt="Download now" width="240">
+      <source media="(prefers-color-scheme: dark)" srcset="assets/readme/cta-dark.png">
+      <source media="(prefers-color-scheme: light)" srcset="assets/readme/cta-light.png">
+      <img src="assets/readme/cta-light.png" alt="Download now" width="240">
     </picture>
   </a>
 </p>
@@ -33,9 +33,9 @@
 
 <p align="center" id="how-mickey-works">
   <a href="https://shankaraa.github.io/mickey/#how"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/how-it-works-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/how-it-works-light.png">
-    <img src="assets/brand/how-it-works-light.png" alt="Every request goes through the same steps, and every action passes one safety gate before it touches your screen. Hearing: hold a key and talk, or type; your voice becomes text on your computer. Seeing: it reads the app's controls through accessibility, OCR and a pixel detector. Deciding: memory of a run you approved first, then a quick local choice, then your model. Acting: the real mouse and keyboard, in any app, then it checks the result. Hear, see, decide, safety gate, act." width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/how-it-works-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/readme/how-it-works-light.png">
+    <img src="assets/readme/how-it-works-light.png" alt="Every request goes through the same steps, and every action passes one safety gate before it touches your screen. Hearing: hold a key and talk, or type; your voice becomes text on your computer. Seeing: it reads the app's controls through accessibility, OCR and a pixel detector. Deciding: memory of a run you approved first, then a quick local choice, then your model. Acting: the real mouse and keyboard, in any app, then it checks the result. Hear, see, decide, safety gate, act." width="100%">
   </picture></a>
 </p>
 
@@ -43,9 +43,9 @@
 
 <p align="center">
   <a href="https://shankaraa.github.io/mickey/#ask"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/ask-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/ask-light.png">
-    <img src="assets/brand/ask-light.png" alt="What you can ask. Do a task: 'Export invoice INV-1003 as PDF'; it plans, shows you the plan, and clicks through it. Repeat it: ask for INV-1004 next time and it runs from memory, with zero model calls. Show me how: 'Where is Export?'; it points at the control and says why, and never clicks. Try it first: a dry run plans on your real screen and shows where it would click, without clicking." width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/ask-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/readme/ask-light.png">
+    <img src="assets/readme/ask-light.png" alt="What you can ask. Do a task: 'Export invoice INV-1003 as PDF'; it plans, shows you the plan, and clicks through it. Repeat it: ask for INV-1004 next time and it runs from memory, with zero model calls. Show me how: 'Where is Export?'; it points at the control and says why, and never clicks. Try it first: a dry run plans on your real screen and shows where it would click, without clicking." width="100%">
   </picture></a>
 </p>
 
@@ -53,9 +53,9 @@
 
 <p align="center">
   <a href="https://shankaraa.github.io/mickey/#pointer"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/states-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/states-light.png">
-    <img src="assets/brand/states-light.png" alt="The glow tells you what it is doing. The Mickey pick in ten states: off (a white M on a dark lens), awake (a dark microphone on a white lens), listening (four bars), thinking (a turning ring), asking you (orange), done (a green tick), went wrong (a red cross), stopped (a square), mouse locked (an orange padlock) and fast mode (a white bolt on a blue lens)." width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/states-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/readme/states-light.png">
+    <img src="assets/readme/states-light.png" alt="The glow tells you what it is doing. The Mickey pick in ten states: off (a white M on a dark lens), awake (a dark microphone on a white lens), listening (four bars), thinking (a turning ring), asking you (orange), done (a green tick), went wrong (a red cross), stopped (a square), mouse locked (an orange padlock) and fast mode (a white bolt on a blue lens)." width="100%">
   </picture></a>
 </p>
 
@@ -63,9 +63,9 @@
 
 <p align="center">
   <a href="https://shankaraa.github.io/mickey/#reflex"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/practice-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/practice-light.png">
-    <img src="assets/brand/practice-light.png" alt="Faster with practice. Controls Mickey clicks again and again become reflexes, and the lens turns blue when one fires. About 2.9 seconds for a careful click, about 0.67 seconds once it is a reflex. Experimental, off by default. Measured on Windows Calculator, one laptop." width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/practice-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/readme/practice-light.png">
+    <img src="assets/readme/practice-light.png" alt="Faster with practice. Controls Mickey clicks again and again become reflexes, and the lens turns blue when one fires. About 2.9 seconds for a careful click, about 0.67 seconds once it is a reflex. Experimental, off by default. Measured on Windows Calculator, one laptop." width="100%">
   </picture></a>
   <br>
   <sub><a href="docs/MUSCLE_MEMORY.md">How we measured</a> &nbsp;·&nbsp; turn it on with <code>MICKEY_REFLEX=1</code></sub>
@@ -75,9 +75,9 @@
 
 <p align="center" id="you-stay-in-charge">
   <a href="https://shankaraa.github.io/mickey/#safety"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/safety-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/safety-light.png">
-    <img src="assets/brand/safety-light.png" alt="You stay in charge. Delete, send, pay, submit and overwrite always ask you first, and name the exact button. Esc stops it, or move the mouse; any key unlocks a locked drawing. Your voice is turned into text on your computer. No screenshots unless you switch them on. With a model on your computer, nothing leaves it." width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/safety-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/readme/safety-light.png">
+    <img src="assets/readme/safety-light.png" alt="You stay in charge. Delete, send, pay, submit and overwrite always ask you first, and name the exact button. Esc stops it, or move the mouse; any key unlocks a locked drawing. Your voice is turned into text on your computer. No screenshots unless you switch them on. With a model on your computer, nothing leaves it." width="100%">
   </picture></a>
   <br>
   <sub>Exactly what leaves your computer, and how to report a problem privately: <a href="SECURITY.md">SECURITY.md</a></sub>
@@ -87,9 +87,9 @@
 
 <p align="center">
   <a href="https://shankaraa.github.io/mickey/#models"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/models-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/models-light.png">
-    <img src="assets/brand/models-light.png" alt="Any model. A hosted model with your own key, or one running on your own computer, which needs no key at all. Hosted: OpenAI, DeepSeek, OpenRouter. On your computer: Ollama, vLLM, llama.cpp, LM Studio. None is marked tested until someone sends a report." width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/models-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/readme/models-light.png">
+    <img src="assets/readme/models-light.png" alt="Any model. A hosted model with your own key, or one running on your own computer, which needs no key at all. Hosted: OpenAI, DeepSeek, OpenRouter. On your computer: Ollama, vLLM, llama.cpp, LM Studio. None is marked tested until someone sends a report." width="100%">
   </picture></a>
   <br>
   <sub>Tried one? <a href="https://github.com/Shankaraa/mickey/issues/new/choose">Send a report</a></sub>
@@ -99,9 +99,9 @@
 
 <p align="center" id="get-started">
   <a href="https://shankaraa.github.io/mickey/#download"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/start-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/start-light.png">
-    <img src="assets/brand/start-light.png" alt="Try Mickey today. The demo needs no key and touches nothing on your real screen. Windows 10 and 11, Linux (X11), any OpenAI-compatible model, free and open source. Installers arrive with the first release." width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/start-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/readme/start-light.png">
+    <img src="assets/readme/start-light.png" alt="Try Mickey today. The demo needs no key and touches nothing on your real screen. Windows 10 and 11, Linux (X11), any OpenAI-compatible model, free and open source. Installers arrive with the first release." width="100%">
   </picture></a>
 </p>
 
@@ -129,7 +129,7 @@ python -m mickey setup    # pick a model, once
 <h3 align="center" id="come-and-build-it">Come and build it</h3>
 
 <p align="center">
-  <img src="assets/brand/thanks.png" alt="The Mickey pick with a pink heart on its lens." width="110">
+  <img src="assets/readme/thanks.png" alt="The Mickey pick with a pink heart on its lens." width="110">
 </p>
 
 <p align="center">

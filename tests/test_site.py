@@ -38,6 +38,13 @@ class Scan(HTMLParser):
         self.text.append(d)
 
 
+def served(path: str) -> bool:
+    """Is this path on the published site? site/assets/ is assets/web/, copied in by the Pages workflow."""
+    if path.startswith("assets/"):
+        return (ROOT / "assets" / "web" / path[len("assets/"):]).is_file()
+    return (SITE / path).is_file() or (SITE / path / "index.html").is_file()
+
+
 def scan():
     p = Scan(); p.feed((SITE / "index.html").read_text(encoding="utf-8")); return p
 
@@ -50,7 +57,7 @@ class SiteTest(unittest.TestCase):
             for part in v.split(","):
                 path = part.strip().split(" ")[0].split("?")[0]
                 if path:
-                    self.assertTrue((SITE / path).is_file() or (SITE / path / "index.html").is_file(), f"<{tag} {k}={v!r}> is missing")
+                    self.assertTrue(served(path), f"<{tag} {k}={v!r}> is missing")
 
     def test_it_loads_nothing_from_other_sites_and_tracks_nothing(self):
         self.assertEqual(scan().external_loads, [])

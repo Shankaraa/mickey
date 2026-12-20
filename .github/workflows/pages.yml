@@ -1,14 +1,14 @@
 # Publishes the website (site/) to GitHub Pages whenever it changes on main.
 #
 # One-time setup, by a maintainer: Settings > Pages > Build and deployment > Source: "GitHub Actions". Until that is switched on, this
-# workflow's deploy step fails harmlessly and nothing is published. The page is plain HTML, CSS and one small script: no build step,
-# no tracking, nothing loaded from other sites (a test checks that).
+# workflow's deploy step fails harmlessly and nothing is published. The page is plain HTML, CSS and small scripts; its pictures live in
+# assets/web/ and are copied into site/assets/ just before upload (the only build step). No tracking, nothing loaded from other sites (a test checks that).
 name: Website
 
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", "assets/web/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -35,6 +35,8 @@ jobs:
           if grep -nEi 'googletagmanager|google-analytics|gtag\(|plausible|segment\.com|hotjar|facebook\.net' site/*.html site/*.js; then
             echo "::error::a tracker is referenced"; exit 1
           fi
+      - name: Copy the website's pictures in (assets/web -> site/assets)
+        run: rm -rf site/assets && cp -r assets/web site/assets
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d  # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
         with:
