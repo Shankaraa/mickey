@@ -1,14 +1,39 @@
 # Mickey's brand
 
-**Say it. Mickey does it.**
+**Meet Mickey. Say it. Mickey does it.**
 
 Mickey's mark is **a brown guitar pick with an M, leaning a little to the left**. A pick is the small thing you hold to
 make something play. Mickey is the small thing that does the clicking and typing while you stay in charge. It points at
 one spot, so it works as a pointer, and the lean makes it read like one. The M is hand-drawn, and the yellow circle
-behind it is the pick's single point of light. The word "Mickey" is lettered in the same brush style (`assets/build/wordmark.py`).
+behind it is the pick's single point of light.
 
 The pick is the whole identity: the app icon, the state icons, the on-screen pointer, the README, the social card and the
-animation. The earlier pixel-mouse artwork has been removed from the repository (it remains in git history) and is not part of the brand.
+animation. The earlier pixel-mouse artwork has been removed from the repository (it remains in git history) and is not
+part of the brand.
+
+## The look: soft white and soft black
+
+Mickey is shown the way a calm, premium product is shown: a quiet backdrop, one lit object, large clean type, a close-up of the
+real interface, and very little else.
+
+- **Two themes, equal weight.** A soft white (warm paper, a whisper of peach at the edges) and a soft black (warm near-black).
+  Every picture exists in both, and the README switches between them with the reader's own setting.
+- **One lit object.** The pick is rendered as a physical thing at display sizes: a bevelled body lit from the top left, a
+  gold disc that glows like a jewel, the M inlaid in dark ink, a soft shadow (`assets/build/studio.py`). At icon sizes it is the
+  flat version (`make_brand.py`).
+- **A close-up of the product.** A light or dark panel that bleeds off the edge, one highlighted row, and a label pill with a
+  tiny waveform. Black on the white theme, white on the black one.
+- **One accent.** Gold, used sparingly. Orange only for "needs you".
+- **Restraint.** No stickers, no badges on top of badges, no starfield, no more than a handful of things on screen.
+
+## The word "Mickey"
+
+- **"Meet"** (and all other type) is set in a normal typeface: Bahnschrift SemiBold for headlines, Regular for text. It is a
+  variable grotesk that ships with Windows; elsewhere the build falls back to Segoe UI or DejaVu.
+- **"Mickey"** is Mickey's own lettering: the hand-drawn M, then `ickey` drawn as pen strokes with real pressure (a hairline entry,
+  a heavy downstroke, a fine flick), so it matches the M. See `assets/build/wordmark.py`. The word can be drawn on stroke by stroke,
+  which the animation does.
+- Use the lettering for the name only. Never set other words in it.
 
 ## The mark
 
@@ -21,7 +46,7 @@ animation. The earlier pixel-mouse artwork has been removed from the repository 
 | Lean | 8 degrees to the left (`TILT` in `assets/build/make_brand.py`) |
 
 - The point is up and a little left. At every size it is the first thing you see, so the on-screen pointer rests it exactly on a target.
-- Do not recolour the pick, change the lean, add effects other than the soft shadow, or put text over it.
+- Do not recolour the pick, change the lean, or put text over it.
 - Smallest size: 24 px (state icons) or 16 px (the `.ico`). Below about 40 px the M becomes a small dark mark in a gold dot, and that is fine.
 - Give it clear space of about a quarter of its width.
 
@@ -29,19 +54,19 @@ animation. The earlier pixel-mouse artwork has been removed from the repository 
 
 | Name | Value | Used for |
 |---|---|---|
-| Night | `#141012` to `#3A261C` | dark backgrounds, a warm gradient |
-| Gold | `#FFCE54` | the accent on dark, buttons, highlights, the frame round the window being driven |
+| Paper | `#FDFAF5` to `#FFFFFF` | the white theme's backdrop and panel |
+| Night | `#0E0C0C` to `#2A1C14` | the black theme's backdrop |
+| Ink | `#1E1611` | text on white |
+| Cream | `#F6F0E9` | text on black |
+| Gold | `#FFCE54` | the accent, the frame round the window being driven, the waveform |
 | Pick brown | `#B07A58` | the mark; the accent on light backgrounds is a deeper `#8A5A3C` |
-| Cream | `#F6F1EB` | text on dark |
-| Paper | `#F7F3EE` | light backgrounds |
 | Orange | `#FF8A4C` | "needs you": a question, an OK, a safety stop. Kept clear of the gold on purpose |
 | Green / Red | `#4CC38A` / `#E85A5A` | done / error |
 
 The app's own interface uses the same values (`mickey/ui/theme.py`): gold on dark, brown on light, dark text on gold buttons.
 
-## Type and voice
+## Voice
 
-- **Headlines** are set heavy and tight (Segoe UI Black in the drawn images). Body text is regular weight. In the app, system fonts.
 - **Say what it does, in plain words.** Short sentences. No jargon, no hype. "Say it. Mickey does it." "Any model. You stay in charge."
 - **Never claim more than works today.** The README's "works today / experimental / vision" marks apply to every image and caption too.
 
@@ -71,12 +96,12 @@ The on-screen companion is the pick, 64 px, with a soft shadow. It flies to each
 
 | File (`assets/brand/`) | What it is |
 |---|---|
-| `hero.png` | The README header and the launch image. 1600 x 800. |
+| `hero-light.png`, `hero-dark.png` | The README header: "Meet Mickey". 1600 x 800. `hero.png` and `banner.png` are the light one. |
 | `social-preview.png` | The GitHub social card. 1280 x 640. |
-| `hook.gif`, `hook.webp` | A looping animation, about 8 seconds: the pick drops in, "Mickey" is drawn on stroke by stroke, then a request becomes three clicks. |
-| `how-it-works.png` | The five steps, on paper. |
-| `logo-dark.png`, `logo-light.png` | The mark with the brush lettering of "Mickey", for dark and light backgrounds. |
-| `mark-1024.png` | The mark alone. |
+| `hook-light.webp`, `hook-dark.webp`, `hook-light.gif` | A looping animation, about 7 seconds: "Meet" appears, "Mickey" is drawn on, an invoice list slides in, and a request becomes a click. The GIF is a small fallback. |
+| `how-it-works-light.png`, `-dark.png` | The five steps, on soft cards. |
+| `logo-light.png`, `logo-dark.png` | The mark with the lettering of "Mickey", for light and dark backgrounds. |
+| `mark-1024.png` | The mark alone (the flat version). |
 
 **These are illustrations, drawn from code, and the README says so under each one.** The app window in them is drawn, not a
 real program, and the pointer path is scripted. Do not present them as a screen recording or as a measurement. A real
@@ -85,11 +110,12 @@ recording needs a real task on a real app, with the model that was used named in
 ## Building it
 
 ```bash
-python assets/build/make_brand.py     # app icon, state icons, pointer sprites
-python assets/build/make_promo.py     # hero, social card, how-it-works, logos, animation (uses wordmark.py for the lettering)
+python assets/build/make_brand.py     # app icon, state icons, pointer sprites (the flat pick)
+python assets/build/make_studio.py    # hero, social card, how-it-works, logos, animation (the lit pick and the lettering)
+python assets/build/make_demo.py      # the terminal demo, from the real output of `mickey demo`
 ```
 
-The inputs are `assets/brand/pick.svg` and `assets/brand/m-source.png`. Change the artwork and run both again. The generated
+The inputs are `assets/brand/pick.svg` and `assets/brand/m-source.png`. Change the artwork and run them again. The generated
 files are what ships; nothing in these scripts runs when Mickey does. (`assets/build/` is covered by the generic `build/` rule
 in `.gitignore`, so new files there need `git add -f`.)
 

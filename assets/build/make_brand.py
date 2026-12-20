@@ -246,7 +246,7 @@ def build() -> list[Path]:
     for mood in ("busy", "ask", "done"):
         p = ICONS / f"cursor_{mood}.png"; cursor_sprite(mood).save(p); out.append(p)
     p = BRAND / "mark-1024.png"; pick(1024, pad=0.96).save(p); out.append(p)
-    # the banner, hero, social card and animation are drawn by make_promo.py
+    # the hero, social card, how-it-works, logos and animation are drawn by make_studio.py
     return out
 
 

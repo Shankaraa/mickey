@@ -19,7 +19,35 @@ from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import make_promo as mp  # noqa: E402
+import make_studio as ms  # noqa: E402
+import studio as st  # noqa: E402
+from PIL import ImageFont  # noqa: E402
+
+
+class mp:  # a tiny shim over the studio helpers, so the drawing code below reads the same as before
+    ROOT = st.mb.ROOT
+    GOLD, GREEN, INK = (255, 206, 84), (110, 196, 150), (246, 240, 233)
+    ImageFont = ImageFont
+    rr = staticmethod(st.rr)
+
+    @staticmethod
+    def night(w, h):
+        t = ms.THEMES["dark"]
+        return st.mesh(w, h, t["mesh"], base=t["base"])
+
+    @staticmethod
+    def font(size, weight="regular"):
+        if weight == "mono":
+            return ImageFont.truetype(r"C:\Windows\Fonts\consola.ttf", size)
+        return st.bf(size, "Regular")
+
+    @staticmethod
+    def width(s, size, weight="regular"):
+        return st.width(s, size, "Regular")
+
+    @staticmethod
+    def text(d, xy, s, size, fill, weight="regular", anchor="la"):
+        st.T(d, xy, s, size, fill, "Regular", anchor=anchor)
 
 ROOT = mp.ROOT
 W, H = 1200, 720

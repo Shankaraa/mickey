@@ -13,7 +13,7 @@ class ReadmePictures(unittest.TestCase):
         self.text = (ROOT / "README.md").read_text(encoding="utf-8")
 
     def test_every_local_image_the_readme_shows_exists(self):
-        for src in re.findall(r'<img[^>]*src="([^"]+)"', self.text):
+        for src in re.findall(r'<img[^>]*src="([^"]+)"', self.text) + re.findall(r'srcset="([^"]+)"', self.text):
             if src.startswith(("http://", "https://")):
                 continue
             self.assertTrue((ROOT / src).is_file(), f"README shows {src}, which is missing")
@@ -23,7 +23,9 @@ class ReadmePictures(unittest.TestCase):
             self.assertNotIn(old, self.text, old)
 
     def test_the_header_is_the_hero(self):
-        self.assertIn("assets/brand/hero.png", self.text.split("</p>", 1)[0])
+        head = self.text.split("</picture>", 1)[0]
+        self.assertIn("assets/brand/hero-dark.png", head)
+        self.assertIn("assets/brand/hero-light.png", head)
 
     def test_illustrations_are_labelled_as_illustrations(self):
         self.assertRegex(self.text, r"(?i)illustration.{0,200}not a screen recording")
@@ -31,7 +33,8 @@ class ReadmePictures(unittest.TestCase):
 
 class LaunchImages(unittest.TestCase):
     def test_sizes(self):
-        want = {"hero.png": (1600, 800), "banner.png": (1600, 800), "social-preview.png": (1280, 640), "how-it-works.png": (1600, 900)}
+        want = {"hero-light.png": (1600, 800), "hero-dark.png": (1600, 800), "hero.png": (1600, 800), "social-preview.png": (1280, 640),
+                "how-it-works-light.png": (1600, 900), "how-it-works-dark.png": (1600, 900)}
         for name, size in want.items():
             with Image.open(ROOT / "assets" / "brand" / name) as im:
                 self.assertEqual(im.size, size, name)
@@ -39,14 +42,14 @@ class LaunchImages(unittest.TestCase):
             self.assertEqual(im.size, (1280, 640), "the repository's social card is the new one")
 
     def test_the_animation_loops_and_stays_light_enough_for_a_readme(self):
-        p = ROOT / "assets" / "brand" / "hook.gif"
+        p = ROOT / "assets" / "brand" / "hook-light.gif"
         with Image.open(p) as im:
             self.assertGreater(im.n_frames, 40)
             self.assertEqual(im.info.get("loop"), 0)
         self.assertLess(p.stat().st_size, 3_000_000)
 
     def test_the_build_scripts_and_sources_are_in_the_repo(self):
-        for rel in ("assets/build/make_brand.py", "assets/build/make_promo.py", "assets/brand/pick.svg",
+        for rel in ("assets/build/make_brand.py", "assets/build/make_studio.py", "assets/build/studio.py", "assets/build/wordmark.py", "assets/brand/pick.svg",
                     "assets/brand/m-source.png", "docs/BRAND.md"):
             self.assertTrue((ROOT / rel).is_file(), rel)
 

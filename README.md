@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="assets/brand/hero.png" alt="Mickey. Say it. Mickey does it. The voice and screen agent for any app. Any model. You stay in charge." width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/hero-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/hero-light.png">
+    <img src="assets/brand/hero-light.png" alt="Meet Mickey. Say it. Mickey does it. The open-source voice and screen agent for any app. Any model. You stay in charge." width="100%">
+  </picture>
 </p>
 
 <p align="center">
@@ -28,6 +32,17 @@
 Mickey finds the right buttons, shows you its plan, and clicks through it, including in old business apps that no AI
 model has ever seen. The second time you do a task, Mickey remembers how and usually doesn't need a model at all.
 
+## Get started
+
+```bash
+git clone https://github.com/Shankaraa/mickey && cd mickey
+pip install -e .
+python -m mickey setup        # pick a model, see what leaves your computer, try a dry run that clicks nothing
+```
+
+No key and nothing on your real screen for a first look: `python -m mickey demo`. More ways to install are
+[further down](#install).
+
 > **Where things stand, honestly:** Mickey is an early alpha. It has run on real desktops (Windows 11: Notepad, Paint,
 > Chrome; Linux X11: xcalc, LibreOffice Calc) and on a simulated desktop for its tests. It will meet apps it can't
 > handle yet. The safety gate and the stop controls are on by default. That is exactly where you can help.
@@ -53,10 +68,14 @@ with honest caveats in the [roadmap](ROADMAP.md#where-mickey-will-live).
 ## Meet Mickey
 
 <p align="center">
-  <img src="assets/brand/hook.gif" alt="An illustration: a request is typed into a small bar, a gold frame appears around the app, and a brown guitar-pick pointer flies to a row, then to the Export PDF button, and a toast says Exported INV-1003.pdf." width="760">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/hook-dark.webp">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/hook-light.webp">
+    <img src="assets/brand/hook-light.gif" alt="An illustration: the headline Meet Mickey appears, an invoice list slides in, a brown guitar-pick pointer flies to a row with a label reading Export INV-1003 as PDF, and a note says Exported INV-1003.pdf." width="760">
+  </picture>
   <br>
   <sub>An illustration of how a request flows, drawn from code. It is not a screen recording
-  (<code>python assets/build/make_promo.py</code>).</sub>
+  (<code>python assets/build/make_studio.py</code>).</sub>
 </p>
 
 Mickey is a small brown guitar pick with an M, leaning a little to the left like a pointer. A pick is the thing you hold
@@ -64,7 +83,11 @@ to make something play, and Mickey is the thing that plays your computer for you
 to act, the pick flies to the control a moment before the click, so you always see it coming.
 
 <p align="center">
-  <img src="assets/brand/how-it-works.png" alt="How it works in five steps: hear or read you, see the screen, decide, the safety gate, then click and type. You stay in charge: move the mouse or press Esc and everything stops." width="900">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/how-it-works-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/how-it-works-light.png">
+    <img src="assets/brand/how-it-works-light.png" alt="How Mickey works in five steps: hear you, see the screen, decide, the safety gate, then click and type. You stay in charge: move the mouse or press Esc and everything stops." width="900">
+  </picture>
 </p>
 
 The colours, the badges that show what Mickey is doing, the pointer, and how to rebuild every image are in
