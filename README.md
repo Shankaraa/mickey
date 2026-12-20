@@ -31,16 +31,6 @@
 
 <br>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/statement-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="assets/brand/statement-light.png">
-    <img src="assets/brand/statement-light.png" alt="Say what you want, and watch it happen on your own screen." width="100%">
-  </picture>
-</p>
-
-<br>
-
 <p align="center" id="how-mickey-works">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/how-it-works-dark.png">

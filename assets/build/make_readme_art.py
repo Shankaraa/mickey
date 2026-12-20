@@ -4,7 +4,7 @@
     python assets/build/make_readme_art.py hero ask   # just those
 
 Writes into assets/brand/, a light and a dark look of each (their backgrounds match GitHub's own page colours, so they blend into
-the page): hero, cta, statement, how-it-works, ask, states, practice, safety, models, start; and wake (the pick waking up, one
+the page): hero, cta, how-it-works, ask, states, practice, safety, models, start; and wake (the pick waking up, one
 transparent animated PNG), thanks, social-preview, hero.png and banner.png. It does not touch the website or the app's icons."""
 from __future__ import annotations
 
@@ -282,7 +282,7 @@ def start(theme: str) -> Image.Image:
 
 
 # ---------------------------------------------------------------------------------------------------------- build
-BUILD = {"hero": hero, "cta": cta, "statement": statement, "how-it-works": how, "ask": ask, "states": states,
+BUILD = {"hero": hero, "cta": cta, "how-it-works": how, "ask": ask, "states": states,
          "practice": practice, "safety": safety, "models": models, "start": start}
 
 
