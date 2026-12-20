@@ -86,13 +86,13 @@
 
   <section class="wrap block" id="features">
     <h2>What it does</h2>
-    <p class="intro">Everything here works today unless it says experimental. The README keeps the full, dated list.</p>
+    <p class="intro">Everything here works today unless it says experimental, and the README says the same. It keeps the full list.</p>
     <div class="tiles">
-      <article class="tile"><h3>Hold a key, talk</h3><p>Hold <code>Ctrl+Shift+M</code>, speak, let go. Your voice is turned into text on your computer, in 14 languages.</p></article>
+      <article class="tile"><h3>Hold a key, talk</h3><p>Hold <code>Ctrl+Shift+M</code>, speak, let go. Your voice is turned into text on your computer, in 14 languages. <span class="tag">Experimental</span> Not yet tried with a real microphone.</p></article>
       <article class="tile"><h3>It shows its plan</h3><p>For anything beyond a click, you see the steps first and press Enter to go. Move the mouse and it stops.</p></article>
       <article class="tile"><h3>Asks before risky things</h3><p>One gate allows, asks or blocks every action. Delete, send, pay and submit always ask, and nothing skips it.</p></article>
-      <article class="tile"><h3>Learns a task once</h3><p>A task that worked is remembered and replays with no model call. <span class="tag">Experimental</span></p></article>
-      <article class="tile"><h3>Any model, or none</h3><p>Anything that speaks the OpenAI protocol, including models on your own machine. Try it first with <code>mickey demo</code>, no key needed.</p></article>
+      <article class="tile"><h3>Learns a task once</h3><p>A task you approved is remembered and replays with no model call. Faster still with practice: muscle memory. <span class="tag">Muscle memory is experimental</span></p></article>
+      <article class="tile"><h3>Any model, or none</h3><p>Anything that speaks the OpenAI protocol, including models on your own machine. Try it first with <code>python -m mickey demo</code>, no key needed.</p></article>
       <article class="tile"><h3>Show me how</h3><p>Guide mode points at the right control and tells you why, so you learn the app instead of handing it over.</p></article>
     </div>
   </section>
@@ -110,12 +110,16 @@
       <figure><div class="pk"><img src="assets/pick_base.png" alt="" width="256" height="256"><span class="disc f-stop always"><b></b></span></div><figcaption>Stopped</figcaption></figure>
       <figure><div class="pk"><img src="assets/pick_base.png" alt="" width="256" height="256"><span class="disc f-lock always"><svg viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/></svg></span></div><figcaption>Mouse locked</figcaption></figure>
     </div>
-    <h3 class="sub3">The real interface</h3>
+    <h2 class="sub3" id="real">The real interface</h2>
     <p class="intro">Screenshots of the actual app on Windows 11, captured from the screen. Only the soft backdrop is added.</p>
-    <figure class="shots">
-      <img class="only-light" src="assets/ui-light.webp" alt="Six real screenshots of Mickey on Windows: the command bar, the listening pointer, the plan, an ask-first card for a Delete button, the result, and the mouse-locked box." width="2260" height="1100" loading="lazy">
-      <img class="only-dark" src="assets/ui-dark.webp" alt="" width="2260" height="1100" loading="lazy">
-    </figure>
+    <div class="shots">
+      <figure><img class="only-light" src="assets/ui-light-1.webp" alt="The command bar opened at the pointer with the request export invoice 1003 as pdf typed in." loading="lazy"><img class="only-dark" src="assets/ui-dark-1.webp" alt="" loading="lazy"><figcaption>The command bar, at your pointer</figcaption></figure>
+      <figure><img class="only-light" src="assets/ui-light-2.webp" alt="The pointer listening, with four bars in its disc and the text Listening, release to stop." loading="lazy"><img class="only-dark" src="assets/ui-dark-2.webp" alt="" loading="lazy"><figcaption>Listening: the disc becomes your voice</figcaption></figure>
+      <figure><img class="only-light" src="assets/ui-light-3.webp" alt="The plan: open Invoices, open INV-1003, click Export PDF, with Cancel and Go." loading="lazy"><img class="only-dark" src="assets/ui-dark-3.webp" alt="" loading="lazy"><figcaption>The plan, before anything runs</figcaption></figure>
+      <figure><img class="only-light" src="assets/ui-light-4.webp" alt="A confirmation card for the Delete button that says it looks irreversible, with Cancel and Do it." loading="lazy"><img class="only-dark" src="assets/ui-dark-4.webp" alt="" loading="lazy"><figcaption>It asks first when something is risky</figcaption></figure>
+      <figure><img class="only-light" src="assets/ui-light-5.webp" alt="The result: Exported INV-1003 as PDF, 3 steps, 2.9 seconds, with thumbs up and down." loading="lazy"><img class="only-dark" src="assets/ui-dark-5.webp" alt="" loading="lazy"><figcaption>Done, and you can say how it went</figcaption></figure>
+      <figure><img class="only-light" src="assets/ui-light-6.webp" alt="The glass box that says Mouse locked and Press any key to unlock." loading="lazy"><img class="only-dark" src="assets/ui-dark-6.webp" alt="" loading="lazy"><figcaption>The mouse is locked; any key unlocks it</figcaption></figure>
+    </div>
   </section>
 
   <section class="wrap block" id="how">
@@ -165,14 +169,14 @@
 
   <section class="wrap block" id="start">
     <h2>Get started</h2>
-    <p class="intro">Two minutes, and <code>mickey demo</code> needs no key and no real app. It plays a whole request on a made-up desktop so you can see what it does before you give it anything.</p>
+    <p class="intro">The demo needs no key and no real app. It plays a whole request on a made-up desktop so you can see what it does before you give it anything.</p>
     <div class="code" id="install">
       <button class="copy" type="button" data-copy="install" aria-label="Copy these commands">Copy</button>
 <pre><code>git clone https://github.com/Shankaraa/mickey
 cd mickey
 pip install -e .
-mickey demo        # no key, no real app
-mickey setup       # pick a model, once</code></pre>
+python -m mickey demo     # no key, no real app
+python -m mickey setup    # pick a model, once</code></pre>
     </div>
     <p class="release" id="release-line">Installers for Windows and Linux arrive with the first release. <a href="https://github.com/Shankaraa/mickey/releases">Watch the releases page</a> to hear about it.</p>
     <div id="downloads" hidden>
@@ -205,11 +209,12 @@ mickey setup       # pick a model, once</code></pre>
 
   <section class="wrap block" id="faq">
     <h2>Questions</h2>
-    <details><summary>Do I need an API key?</summary><p>Not to try it: <code>mickey demo</code> runs with none. To use it on your real apps you need a model, either a hosted one with your own key or one running on your computer, which needs no key at all.</p></details>
+    <details><summary>Do I need an API key?</summary><p>Not to try it: <code>python -m mickey demo</code> runs with none. To use it on your real apps you need a model, either a hosted one with your own key or one running on your computer, which needs no key at all.</p></details>
     <details><summary>Will it take over my mouse?</summary><p>It moves a pointer you can see and acts only on the app in front of it. Move the mouse or press Esc and it stops. For long drawings it locks your mouse behind a visible box, and any key unlocks it.</p></details>
     <details><summary>Does it see my screen?</summary><p>It reads the app's controls and their names. Screenshots are off unless you turn them on. With a hosted model, the request and those names go to that provider; with a local model nothing leaves your computer.</p></details>
     <details><summary>Does it run on Mac?</summary><p>Not yet. The code is there but nobody has run it on a real Mac, so there is no download. Windows and Linux come first.</p></details>
     <details><summary>Why a guitar pick?</summary><p>It is a pointer. Its tip is where Mickey acts, so a pick shape makes that point obvious, and the gold disc on it is Mickey's face.</p></details>
+    <details><summary>Where is this going?</summary><p>Windows first, then Linux, and, only if that goes well, Android, Smart TVs and iOS. Only Windows and Linux exist now. The <a href="https://github.com/Shankaraa/mickey/blob/main/ROADMAP.md">roadmap</a> marks every idea as works today, experimental or vision.</p></details>
     <details><summary>Is it finished?</summary><p>No. It is an early alpha. It has run on real Windows and Linux desktops and on a simulated one for its tests, and the README lists what does not work yet.</p></details>
   </section>
 

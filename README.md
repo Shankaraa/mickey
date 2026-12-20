@@ -81,7 +81,7 @@ confirmation before a risky click, the result, and the lock box.
 
 ## What works today
 
-| | |
+| Feature | Today |
 |---|---|
 | **Sees almost any app** | Accessibility tree, OCR and a pixel detector, with a vision model only if you allow it |
 | **Learns once, repeats free** | A run you approve becomes a memory. Next time: "from memory", zero model calls |
@@ -89,6 +89,7 @@ confirmation before a risky click, the result, and the lock box.
 | **Stays stoppable** | Kill switch on any key. Long drawings lock your mouse, and any key unlocks and stops |
 | **Runs long jobs** | Checked programs trace outlines and fill colour in Paint without one model call per stroke |
 | **Uses native tool calls** | Function calling with an automatic JSON fallback; no step cap unless you set one |
+| **Shows you how** | `mickey guide "where is Export"` points at the control and says why, and never clicks |
 | **Tries things safely first** | `mickey dry-run "..."` plans on your real screen and shows where it would click. It clicks nothing |
 | **Shows where it is going** | The pick flies to each target a moment before the click. Off with `MICKEY_COMPANION=0`. Seen on real Windows; not yet on Linux |
 | **Talks back** *(opt-in)* | `mickey config ui.narrate_voice=true`: a short spoken line when it is done, needs your OK, or stops |
@@ -96,7 +97,7 @@ confirmation before a risky click, the result, and the lock box.
 | **Your language** *(experimental)* | Hindi, Tamil and 12 more: `mickey languages`. Accuracy with real speakers is not measured yet ([details](docs/LANGUAGES.md)) |
 | **Gets faster with practice** *(experimental)* | Muscle memory: controls it clicks again and again become reflexes. Opt-in with `MICKEY_REFLEX=1` |
 
-## How it works
+## Five steps and a gate
 
 <p align="center">
   <picture>
@@ -201,6 +202,12 @@ Not yet. The code is in review but nobody has run it on a real Mac, so there is 
 
 It is a pointer. Its tip is where Mickey acts, so the shape makes that obvious, and the gold disc on it is Mickey's face. The
 colours, the faces and how to rebuild every image are in [docs/BRAND.md](docs/BRAND.md).
+</details>
+
+<details><summary><b>Is it finished?</b></summary>
+
+No. It is an early alpha. It has run on real Windows and Linux desktops and on a simulated one for its tests, and the
+[honest limits](#honest-limits) say what does not work yet.
 </details>
 
 <details><summary><b>Where is this going?</b></summary>

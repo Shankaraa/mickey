@@ -85,9 +85,24 @@ def capture_theme(theme: str) -> list[tuple[str, Image.Image]]:
                 failed.append(f"{theme}: '{name}' shows something other than the backdrop on its {label} edge (difference {d:.1f})")
         return img
 
+    def tight(img, box):
+        """Crop to what the app drew, plus a margin, so the interface fills the picture instead of sitting in empty backdrop."""
+        x0, y0, x1, y1 = box
+        want = mesh.crop((x0, y0, x1, y1)).resize(img.size, Image.LANCZOS)
+        diff = np.abs(np.asarray(img.convert("RGB"), np.int16) - np.asarray(want, np.int16)).max(axis=2) > 14
+        ys, xs = np.where(diff)
+        if not len(xs):
+            return img
+        m = int(48 * img.width / (x1 - x0) * 1.0)
+        l, t, r, b = max(0, xs.min() - m), max(0, ys.min() - m), min(img.width, xs.max() + m), min(img.height, ys.max() + m)
+        w, h = r - l, b - t
+        if w < 0.62 * h * 1.6:                         # keep every tile at least a landscape-ish shape
+            grow = int(0.62 * h * 1.6 - w) // 2; l, r = max(0, l - grow), min(img.width, r + grow)
+        return img.crop((l, t, r, b))
+
     def snap(name, box_fn):
         box = box_fn()
-        shots.append((name, clean(grab(box), box, name)))
+        shots.append((name, tight(clean(grab(box), box, name), box)))
 
     steps = []
     at = lambda ms_, fn: steps.append((ms_, fn))
@@ -156,7 +171,7 @@ def capture_theme(theme: str) -> list[tuple[str, Image.Image]]:
     return shots
 
 
-def compose(shots: list[tuple[str, Image.Image]], theme: str, title: bool = True) -> Image.Image:
+def compose(shots: list[tuple[str, Image.Image]], theme: str, title: bool = False) -> Image.Image:
     ms.use(theme)
     T = ms.TH
     cols, rows = 3, 2
@@ -190,6 +205,7 @@ if __name__ == "__main__":
         compose(shots, theme).save(OUT / f"ui-{theme}.png", optimize=True)
         site = OUT.parent.parent / "site" / "assets"            # the website uses the same pictures without the title baked in, as sharp WebP
         site.mkdir(parents=True, exist_ok=True)
-        compose(shots, theme, title=False).save(site / f"ui-{theme}.webp", quality=90, method=5)
+        for n, (name, shot) in enumerate(shots, 1):                 # and each tile on its own, so a phone can show them one by one
+            shot.save(site / f"ui-{theme}-{n}.webp", quality=90, method=5)
         time.sleep(1.0)
     print("wrote", OUT / "ui-light.png", OUT / "ui-dark.png")
