@@ -65,11 +65,12 @@ class Rect:
 ROLES = (
     "button", "edit", "text", "menuitem", "menu", "checkbox", "radio", "combobox", "list", "listitem",
     "tab", "link", "tree", "treeitem", "table", "cell", "slider", "scrollbar", "icon", "image", "toolbar",
-    "window", "dialog", "pane", "canvas", "header", "statusbar", "progress", "spin", "document", "other",
+    "window", "dialog", "pane", "canvas", "header", "statusbar", "progress", "spin", "document", "terminal",
+    "other",
 )
 INTERACTIVE_ROLES = frozenset({
     "button", "edit", "menuitem", "checkbox", "radio", "combobox", "listitem", "tab", "link",
-    "treeitem", "cell", "slider", "icon", "spin", "document", "canvas",
+    "treeitem", "cell", "slider", "icon", "spin", "document", "canvas", "terminal",
 })
 
 

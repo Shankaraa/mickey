@@ -86,16 +86,18 @@ def verify(action: Action, before: Observation, after: Observation) -> Check:
             same = _find_same(el, after)
             if same is not None and (same.value != el.value or same.focused != el.focused):
                 return Check(True, "control state changed")
-            if el.role in ("edit", "document") and same is not None and same.focused:
+            if el.role in ("edit", "document", "terminal") and same is not None and same.focused:
                 return Check(True, "the text field has focus")
             # an edit that didn't take focus or change isn't evidence by itself (review #8): fall through
         if struct >= 2 or (struct == 1 and _new_container(before, after)):
             return Check(True, f"{struct} elements changed")
-        if _region_changed(action, before, after, el):
+        if not _is_big_container(el, before) and _region_changed(action, before, after, el):
             return Check(True, "the target changed visually")
         return Check(False, "the click had no visible effect")
 
     if action.type == "key":
+        if _focused_value_changed(before, after):
+            return Check(True, "the focused field's value changed")
         if struct:
             return Check(True, "screen content changed")
         if fp.change_ratio(before.screenshot, after.screenshot) > 0.02:
@@ -119,7 +121,7 @@ def _title_key(title: str) -> str:
 
 def _focused_value_changed(before: Observation, after: Observation) -> bool:
     for e in after.elements:
-        if not e.focused or e.role not in ("edit", "document", "combobox", "text", "spin"):
+        if not e.focused or e.role not in ("edit", "document", "combobox", "text", "spin", "terminal"):
             continue
         prev = _find_same(e, before)
         if prev is not None and prev.value != e.value:
@@ -143,6 +145,16 @@ def _new_container(before: Observation, after: Observation) -> bool:
     """A menu, dialog, list or tab appeared: a strong sign that a click worked even if only one name changed."""
     rb = {e.role for e in before.elements}
     return bool({"dialog", "menu", "menuitem", "list", "listitem", "tab", "window"} & ({e.role for e in after.elements} - rb))
+
+
+def _is_big_container(el, obs: Observation) -> bool:
+    """A click on a huge nameless container (a tab strip, a list, a pane) is not proven by a small pixel change
+    anywhere inside it: the change may be a caret blink, a hover highlight or a repaint under the pointer."""
+    if el is None or obs.window is None or obs.window.rect.area <= 0:
+        return False
+    if el.rect.area < 0.3 * obs.window.rect.area:
+        return False
+    return el.role in ("tab", "list", "pane", "window", "document", "other", "table", "tree", "terminal")
 
 
 def _region_changed(action: Action, before: Observation, after: Observation, el) -> bool:

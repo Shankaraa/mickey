@@ -35,8 +35,8 @@ VERB_ROLES = {
     "choose": ("listitem", "radio", "menuitem", "combobox"),
     "check": ("checkbox",), "tick": ("checkbox",), "uncheck": ("checkbox",), "enable": ("checkbox", "radio"),
     "disable": ("checkbox",), "toggle": ("checkbox", "button"),
-    "type": ("edit", "document", "combobox"), "enter": ("edit", "document", "combobox"),
-    "fill": ("edit", "combobox"), "write": ("edit", "document"), "search": ("edit", "combobox"),
+    "type": ("edit", "document", "combobox", "terminal"), "enter": ("edit", "document", "combobox", "terminal"),
+    "fill": ("edit", "combobox"), "write": ("edit", "document", "terminal"), "search": ("edit", "combobox"),
     "set": ("edit", "combobox", "slider", "spin"),
 }
 VERBS = set(VERB_ROLES) | {"double", "right", "point", "hover", "scroll", "drag", "save", "export", "delete", "close"}
