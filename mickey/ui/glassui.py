@@ -201,15 +201,14 @@ def _rgb(c: str) -> tuple:
 
 
 def _font(px: int, bold: bool = False):
-    fonts = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
-    names = (["segoeuib.ttf", "seguisb.ttf"] if bold else ["SegUIVar.ttf", "segoeui.ttf"]) + ["DejaVuSans.ttf", "arial.ttf"]
-    for n in names:
-        for p in (os.path.join(fonts, n), n):
-            try:
-                return ImageFont.truetype(p, px)
-            except OSError:
-                continue
-    return ImageFont.load_default()
+    from . import fonts
+    if bold:
+        names = ["segoeuib.ttf", "seguisb.ttf", "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf",
+                 "FreeSansBold.ttf", "Ubuntu-B.ttf", "NotoSans-Bold.ttf", "arialbd.ttf"]
+    else:
+        names = ["SegUIVar.ttf", "segoeui.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf",
+                 "FreeSans.ttf", "Ubuntu-R.ttf", "NotoSans-Regular.ttf", "arial.ttf"]
+    return fonts.load(names, px)
 
 
 # ------------------------------------------------------------------------------------------------------------------- inlays

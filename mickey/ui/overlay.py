@@ -47,6 +47,10 @@ except Exception:  # noqa: BLE001 -- the terminal shell is used instead
     tk = None
     TK_OK = False
 
+# Cross-platform UI font preference: Windows/macOS names first, then common Linux families.
+FONT_FALLBACKS = ("SF Pro Text", "Segoe UI Variable", "Segoe UI", "Ubuntu", "Cantarell", "Noto Sans",
+                  "DejaVu Sans", "Liberation Sans", "FreeSans", "Arial", "Helvetica Neue")
+
 
 def _rgba_alpha(win, alpha: float) -> None:
     try:
@@ -223,8 +227,7 @@ class Overlay:
         self.root.title("mickey")
         self._set_app_icon()
         fams = set(tkfont.families(self.root))
-        self.font_family = next((f for f in (self.t.font, "SF Pro Text", "Segoe UI Variable", "Segoe UI", "Cantarell",
-                                             "Noto Sans", "DejaVu Sans") if f in fams), "TkDefaultFont")
+        self.font_family = next((f for f in (self.t.font, *FONT_FALLBACKS) if f in fams), "TkDefaultFont")
         text_fam = next((f for f in ("Segoe UI Variable Text", "SF Pro Text") if f in fams), self.font_family)
         disp_fam = next((f for f in ("Segoe UI Variable Display", "SF Pro Display") if f in fams), text_fam)
         self.icon_font = next((f for f in ("Segoe Fluent Icons", "Segoe MDL2 Assets") if f in fams), None)

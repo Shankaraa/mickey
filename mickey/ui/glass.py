@@ -10,22 +10,24 @@ from __future__ import annotations
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter
+
+from . import fonts
 
 W, H = 330, 104            # the visible panel, in pixels
 MARGIN = 28                # room around it for the shadow
 SCALE = 2                  # supersampling
 
 
+_FONT_TITLE = ["segoeuisl.ttf", "segoeuil.ttf", "segoeui.ttf", "arial.ttf", "DejaVuSans.ttf",
+               "LiberationSans-Regular.ttf", "FreeSans.ttf", "Cantarell-Regular.ttf", "NotoSans-Regular.ttf",
+               "Ubuntu-R.ttf", "Helvetica.ttc"]
+_FONT_SUB = ["segoeuil.ttf", "segoeui.ttf", "arial.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf",
+             "FreeSans.ttf", "Cantarell-Regular.ttf", "NotoSans-Regular.ttf", "Ubuntu-R.ttf", "Helvetica.ttc"]
+
+
 def _font(names: list[str], size: int):
-    fonts = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
-    for n in names:
-        for path in (os.path.join(fonts, n), n):
-            try:
-                return ImageFont.truetype(path, size * SCALE)
-            except OSError:
-                continue
-    return ImageFont.load_default()
+    return fonts.load(names, size * SCALE)
 
 
 def _lock_icon(d: ImageDraw.ImageDraw, cx: float, cy: float, locked: bool, alpha: int) -> None:
@@ -99,8 +101,8 @@ def render_lockbox(locked: bool) -> Image.Image:
         _lock_icon(d, MARGIN + 44, cy - 3, locked, 205)
     title = "Mouse locked" if locked else "Unlocked"
     sub = "Press any key to unlock" if locked else "The mouse is yours"
-    ft = _font(["segoeuisl.ttf", "segoeuil.ttf", "segoeui.ttf", "arial.ttf"], 20)
-    fs = _font(["segoeuil.ttf", "segoeui.ttf", "arial.ttf"], 13)
+    ft = _font(_FONT_TITLE, 20)
+    fs = _font(_FONT_SUB, 13)
     tx = (MARGIN + 86) * s
     d.text((tx + 1, (cy - 25) * s + 2), title, font=ft, fill=(0, 0, 0, 70))          # tiny text shadow
     d.text((tx, (cy - 25) * s), title, font=ft, fill=(255, 255, 255, 235))
