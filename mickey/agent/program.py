@@ -858,7 +858,7 @@ class Program:
             raise ProgramError("type needs a named text field, not the whole window")
         a = Action(type="type", target=el.id, text=text, source="program",
                    reason=f"type into {self._label(op['on'])}")
-        if el.role not in ("edit", "combobox", "document", "text"):
+        if el.role not in ("edit", "combobox", "document", "text", "terminal"):
             raise ProgramError("type needs an editable text control, not a button")
         why = self._vet(op, el, el)
         # Unlike a single planner action, a program can loop thousands of times. Gate on the *entire* stream of

@@ -51,7 +51,7 @@ _ROLE = {
     "menu": "menu", "menu bar": "menu", "popup menu": "menu",
     "check box": "checkbox", "radio button": "radio", "combo box": "combobox",
     "list": "list", "list box": "list", "list item": "listitem",
-    "page tab": "tab", "page tab list": "tab", "link": "link",
+    "page tab": "tab", "link": "link",
     "tree": "tree", "tree table": "tree", "tree item": "treeitem",
     "table": "table", "table cell": "cell", "table row": "listitem", "column header": "header", "row header": "header",
     "slider": "slider", "scroll bar": "scrollbar", "icon": "icon", "image": "image", "tool bar": "toolbar",
@@ -59,6 +59,7 @@ _ROLE = {
     "panel": "pane", "filler": "pane", "scroll pane": "pane", "viewport": "pane", "section": "pane",
     "canvas": "canvas", "drawing area": "canvas", "status bar": "statusbar", "progress bar": "progress",
     "document frame": "document", "document web": "document", "document text": "document",
+    "terminal": "terminal", "page tab list": "list",
 }
 _SKIP_CONTAINER = {"pane", "other", "window"}
 _CLICK_ACTIONS = ("click", "press", "activate", "jump", "toggle", "open", "select")
@@ -78,6 +79,16 @@ def _menu_role(acc) -> bool:
 def new_epoch() -> int:
     """A per-process epoch, 1..2**20 (keeps refs well inside JSON's exact-integer range)."""
     return (random.SystemRandom().randrange(1, 1 << 20) ^ (os.getpid() & 0xFFFFF)) or 1
+
+
+def text_range(role: str, count: int, limit: int = 200) -> tuple[int, int]:
+    """Which slice of an accessible text to keep. Fields show their start; a terminal's live prompt and typed command
+    are at the end of a long scrollback, so its last characters are the useful ones."""
+    if count <= 0:
+        return 0, 0
+    if role == "terminal":
+        return max(0, count - limit), count
+    return 0, min(count, limit)
 
 
 class AtspiTree:
@@ -286,14 +297,15 @@ class AtspiTree:
             name = ""
         is_pw = rname == "password text"
         value = ""
-        # Text is read from fields, table cells (a spreadsheet's values) and whatever is being edited right now:
-        # an in-place cell editor is often a nameless "paragraph" that only holds the typed text while focused.
+        # Text is read from fields, table cells (a spreadsheet's values), terminals and whatever is being edited right
+        # now: an in-place cell editor is often a nameless "paragraph" that only holds the typed text while focused.
         editing = "focused" in states and "editable" in states
-        if (role in ("edit", "combobox", "spin", "document", "cell") or editing) and not is_pw:
+        if (role in ("edit", "combobox", "spin", "document", "cell", "terminal") or editing) and not is_pw:
             try:
                 t = acc.get_text_iface() if hasattr(acc, "get_text_iface") else acc
                 cnt = Atspi.Text.get_character_count(t)
-                value = Atspi.Text.get_text(t, 0, min(cnt, 200)) or ""
+                start, end = text_range(role, cnt)
+                value = Atspi.Text.get_text(t, start, end) or ""
             except Exception:  # noqa: BLE001
                 value = ""
         if role in ("checkbox", "radio"):
