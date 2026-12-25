@@ -32,8 +32,9 @@ from typing import Optional
 
 from ..core.log import get_logger
 from ..core.types import Action, Observation
+from . import phrases
 from .killswitch import Stopped
-from .safety import ALLOW, BROWSER_APPS, RISKY_KEYS, GateContext
+from .safety import ALLOW, BLOCK, BROWSER_APPS, RISKY_KEYS, GateContext
 
 log = get_logger("instant")
 
@@ -93,9 +94,10 @@ def clean(text: str) -> str:
 class Parsed:
     """What a phrase means: a list of (kind, payload) steps and a short caption, plus the scroll it repeats."""
 
-    def __init__(self, steps: list, caption: str, scroll: Optional[int] = None):
-        self.steps = steps            # [("scroll", dy)] or [("key", "ctrl+t"), ...]
+    def __init__(self, steps: list, caption: str, scroll: Optional[int] = None, code: bool = False):
+        self.steps = steps            # [("scroll", dy)] or [("key", "ctrl+t"), ...] or click_here / launch (see phrases.py)
         self.caption = caption
+        self.code = code              # closing and deleting: said back as a four digit number first
         self.scroll = scroll          # the signed notches, to remember for "again"
 
 
@@ -158,6 +160,10 @@ def parse(text: str, is_browser: bool = False, last_scroll: Optional[int] = None
         if not all(_is_keyname(p) for p in parts):
             return None
         return Parsed([("key", "+".join(parts))], f"Press {raw}")
+    spec = phrases.lookup(t, is_browser)
+    if spec is not None:
+        dy = next((p for k, p in spec.steps if k == "scroll"), None)
+        return Parsed(list(spec.steps), spec.caption, scroll=dy, code=spec.code)
     return None
 
 
@@ -188,6 +194,19 @@ def _may_answer_dialog(combo: str) -> bool:
     return not mods and len(key) == 1
 
 
+def _code_confirmed(agent, parsed, obs) -> bool:
+    """Closing or deleting by voice: Mickey shows a random four digit number and does it only when that number is said or
+    typed back (so a mishearing or someone else talking in the room can't do it). Any other reply cancels."""
+    import secrets
+    code = f"{secrets.randbelow(9000) + 1000}"
+    agent._code_wait = code                                # the app listens for the number even while a task runs
+    try:
+        ans = agent._ask_text(f"To {parsed.caption.lower()}, say or type {code}", obs)
+    finally:
+        agent._code_wait = None
+    return bool(ans) and phrases.spoken_digits(ans) == code
+
+
 def try_instant(agent, task, win, t_start: float) -> Optional[dict]:
     """Returns the finished result when the phrase was an instant command (and it ran), or None to hand back to the
     normal path. Nothing is acted on before every step has passed the safety gate."""
@@ -201,7 +220,7 @@ def try_instant(agent, task, win, t_start: float) -> Optional[dict]:
     parsed = parse(task.text, is_browser=is_browser, last_scroll=last_scroll)
     if parsed is None:
         return None
-    if any(k == "key" and _may_answer_dialog(p) for k, p in parsed.steps):
+    if not parsed.code and any(k == "key" and _may_answer_dialog(p) for k, p in parsed.steps):
         agent.instant_stats["gate"] += 1
         return None                                        # Enter, Delete, Space... may answer a dialog this path can't see
     t0 = time.perf_counter()
@@ -214,14 +233,30 @@ def try_instant(agent, task, win, t_start: float) -> Optional[dict]:
     app = win.key()
     ctx = GateContext(task=task.text, user_text=task.text, app_known=agent.store.known_app(app))
     actions: list[Action] = []
+    launches = []
     for kind, payload in parsed.steps:
-        if kind == "scroll":
+        if kind == "launch":
+            launches.append(payload)
+        elif kind == "click_here":                         # whatever is under the pointer, which is what the pointer is for
+            if not win.rect.contains(cx, cy):
+                return None
+            double = payload == "double" or (payload == "auto" and "explorer" in (win.app or "").lower())
+            actions.append(Action("double_click" if double else "click", point=(cx, cy), reason=parsed.caption,
+                                  source="instant", confidence=1.0))
+        elif kind == "scroll":
             pt = (cx, cy) if win.rect.contains(cx, cy) else None
             actions.append(Action("scroll", point=pt, dy=payload, reason=parsed.caption, source="instant", confidence=1.0))
         else:
             actions.append(Action("key", text=payload, reason=parsed.caption, source="instant", confidence=1.0))
     unique = {(a.type, a.text, a.dy): a for a in actions}.values()      # a repeated key is checked once
-    if any(agent.gate.check(a, obs, ctx).decision != ALLOW for a in unique):
+    verdicts = [agent.gate.check(a, obs, ctx) for a in unique]
+    if parsed.code:
+        if any(v.decision == BLOCK for v in verdicts):
+            stats["gate"] += 1
+            return None
+        if not _code_confirmed(agent, parsed, obs):
+            return {"ok": False, "summary": "Not done: the code wasn't said back."}
+    elif any(v.decision != ALLOW for v in verdicts):
         stats["gate"] += 1
         return None                                        # anything but a plain "allow": the careful path asks
 
@@ -230,11 +265,16 @@ def try_instant(agent, task, win, t_start: float) -> Optional[dict]:
     try:
         agent.kill.arm()
         agent._stop_if_tripped()
-        agent.audit.write("decide", task=task.text, app=app, step=0, action=actions[0].to_dict(), desc=parsed.caption,
-                          source="instant", confidence=1.0, gate=ALLOW, count=len(actions),
+        agent.audit.write("decide", task=task.text, app=app, step=0, action=(actions[0].to_dict() if actions else {"type": "launch", "text": launches[0]}), desc=parsed.caption,
+                          source="instant", confidence=1.0, gate=ALLOW, count=len(actions) + len(launches),
                           check_ms=round((time.perf_counter() - t0) * 1000, 2))
         agent.emit("step", {"index": 0, "desc": parsed.caption, "source": "instant",
                             "ms": round((time.perf_counter() - t0) * 1000), "target_rect": None, "confidence": 1.0})
+        for uri in launches:
+            agent._stop_if_tripped()
+            if uri not in phrases.LAUNCHABLE:               # only what the table holds, never something that was said
+                raise RuntimeError("not a known page")
+            os.startfile(uri)                               # Windows only; phrases.lookup() hides these elsewhere
         for i, a in enumerate(actions):
             agent._stop_if_tripped()
             agent._execute(a, obs)
@@ -247,7 +287,7 @@ def try_instant(agent, task, win, t_start: float) -> Optional[dict]:
         agent.audit.write("result", step=0, ok=True, how="instant (not verified)", path="instant")
         agent.emit("result", {"ok": True, "desc": parsed.caption, "how": "instant"})
         stats["ran"] += 1
-        return agent._finish(episode, True, f"Done: {parsed.caption.lower()}. (instant, {ms:g} ms)", len(actions), t_start)
+        return agent._finish(episode, True, f"Done: {parsed.caption.lower()}. (instant, {ms:g} ms)", len(actions) + len(launches), t_start)
     except Stopped as s:
         summary = f"Stopped. {s.reason}"
         agent.emit("state", {"state": "stopped", "text": summary})

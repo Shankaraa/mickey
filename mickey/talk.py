@@ -162,6 +162,7 @@ class Talk:
         self._tr = None
         self._tr_lock = threading.Lock()
         self.busy = threading.Event()        # set from press until the text is delivered
+        self.on_partial: Optional[Callable[[str, bool], None]] = None   # (words so far, in always-listen) while you talk
 
     @property
     def listening(self) -> bool:
@@ -250,14 +251,71 @@ class Talk:
 
     def _stt(self, audio) -> str:
         from .languages import clean_for
+        audio = lift_quiet(audio)
         return clean_for(self._transcriber().transcribe(audio), self.language)
+
+    # -------------------------------------------------------------------------------------------- one tap
+    _tap = None
+
+    @property
+    def tap_listening(self) -> bool:
+        return self._tap is not None and self._tap.running
+
+    def tap_start(self, timeout: float = 12.0) -> bool:
+        """A tap on the mic: listen to ONE request, stop when you stop talking (no key to hold), then hand the text on.
+        False if the microphone can't be opened or something is already being heard."""
+        if self.tap_listening or self.busy.is_set() or self.always:
+            return False
+
+        stt = self._stt
+
+        def done(text: str) -> None:
+            self._tap = None
+            self.busy.clear()
+            self.on_level(0.0)
+            if text.strip():
+                self.on_text(text.strip())
+            else:
+                self.on_state("idle", "I didn't hear anything. Tap the mic and try again.")
+
+        self.busy.set()
+        try:
+            self._tap = Listener(stt, done, self.on_level, self._stream_factory, once=True, timeout=timeout,
+                                 on_final=lambda: self.on_state("transcribing", "Got it, writing it down…"),
+                                 on_partial=lambda t: self.on_partial and self.on_partial(t, False))
+        except Exception as e:  # noqa: BLE001 -- no microphone, no library: say so
+            self._tap = None
+            self.busy.clear()
+            self.on_state("idle", str(e) or "I couldn't use the microphone.")
+            return False
+        self.on_state("listening", "Listening… just talk")
+        return True
+
+    def tap_cancel(self) -> None:
+        """A second tap while listening: stop, hear nothing."""
+        t, self._tap = self._tap, None
+        if t is not None:
+            t.stop()
+        self.busy.clear()
+        self.on_level(0.0)
+        self.on_state("idle", "")
+
+    def _stt_raw(self, audio) -> str:
+        """Like _stt but the wake word is kept in: always-listen needs to hear "Mickey" to know it was called."""
+        audio = lift_quiet(audio)
+        tr = self._transcriber()
+        try:
+            return tr.transcribe(audio, clean=False)
+        except TypeError:                                   # an engine that never strips the name anyway
+            return tr.transcribe(audio)
 
     def always_start(self, on_text: Callable[[str], None]) -> bool:
         """Always listen: the microphone stays open and every sentence comes back through on_text, until always_stop().
         False if the microphone can't be opened."""
         self.always_stop()
         try:
-            self._always = Listener(self._stt, on_text, self.on_level, self._stream_factory)
+            self._always = Listener(self._stt_raw, on_text, self.on_level, self._stream_factory,
+                                    on_partial=lambda t: self.on_partial and self.on_partial(t, True))
         except Exception as e:  # noqa: BLE001
             log.warning("always listen unavailable: %s", e)
             self._always = None
@@ -298,6 +356,17 @@ def is_yes(text: str) -> bool:
     return any(f" {w} " in t for w in YES)
 
 
+def lift_quiet(audio, target: float = 0.7):
+    """A laptop microphone array is quiet: the model does badly on a soft voice. Brings the loudest part up to `target`
+    (never more than 30x, so room hiss is not turned into speech)."""
+    import numpy as np
+    a = np.asarray(audio, dtype=np.float32).reshape(-1)
+    peak = float(np.abs(a).max()) if a.size else 0.0
+    if 1e-4 < peak < target:
+        a = np.clip(a * min(target / peak, 30.0), -1.0, 1.0)
+    return a
+
+
 class Segmenter:
     """Cuts a continuous microphone stream into utterances: speech starts when a block is clearly louder than the room's
     background, and ends after `silence_s` of quiet. A short pre-roll keeps the first syllable. Feed it blocks; it hands
@@ -309,18 +378,34 @@ class Segmenter:
         per = SAMPLE_RATE / BLOCK
         self.silence_n, self.min_n, self.max_n = int(silence_s * per), int(min_s * per), int(max_s * per)
         self.pre_n = max(1, int(preroll_s * per))
-        self.floor = -55.0             # the room's background, learned as it goes
+        self.floor = -55.0             # the room's background: the quiet end of the last few seconds, whatever Mickey was doing
+        self._hist: list = []
+        self._hist_n = int(5.0 * per)
+        self._since = 0
         self._pre: list = []
         self._speech: list = []
         self._quiet = 0
         self._voiced = 0
 
+    def _learn(self, db: float) -> None:
+        """The background level is the quiet fifth of the last 5 s. It follows a fan or a noisy mic up and down by itself,
+        so steady noise never counts as speech for long, and a silence after speech is silence however loud the room is."""
+        self._hist.append(db)
+        del self._hist[:-self._hist_n]
+        self._since += 1
+        if len(self._hist) >= self._hist_n // 5 and self._since >= 5:
+            self._since = 0
+            srt = sorted(self._hist)
+            self.floor = srt[len(srt) // 5]
+
     def feed(self, block):
         db = rms_db(block)
+        self._learn(db)
         loud = db > max(self.start_db, self.floor + self.margin_db)
+        if self._speech:
+            loud = db > self.floor + self.margin_db * 0.6          # inside a sentence: anything clearly above the room still counts
         if not self._speech:
             if not loud:
-                self.floor = self.floor * 0.95 + db * 0.05        # only learn the background from quiet blocks
                 self._pre = (self._pre + [block])[-self.pre_n:]
                 return None
             self._speech, self._pre, self._quiet, self._voiced = self._pre + [block], [], 0, 1
@@ -345,9 +430,12 @@ class Listener:
     `once=True` stops after the first utterance or after `timeout` seconds (then on_text gets "")."""
 
     def __init__(self, transcribe: Callable, on_text: Callable[[str], None], on_level: Optional[Callable[[float], None]] = None,
-                 stream_factory=None, once: bool = False, timeout: float = 0.0, segmenter: Optional[Segmenter] = None):
+                 stream_factory=None, once: bool = False, timeout: float = 0.0, segmenter: Optional[Segmenter] = None,
+                 on_partial: Optional[Callable[[str], None]] = None, partial_s: float = 0.35,
+                 on_final: Optional[Callable[[], None]] = None):
         import queue
         self._transcribe, self.on_text, self.on_level = transcribe, on_text, on_level
+        self.on_partial, self.partial_s, self._last_partial, self.on_final = on_partial, partial_s, 0.0, on_final
         self.once, self.timeout = once, timeout
         self.seg = segmenter or Segmenter()
         self.paused = threading.Event()          # while set, what is heard is dropped (Mickey is busy working)
@@ -399,12 +487,21 @@ class Listener:
                 continue
             self._level(block)
             audio = self.seg.feed(block)
+            if audio is None and self.on_partial is not None and not self.paused.is_set():
+                self._stream_partial()
+            if audio is not None and self.paused.is_set():
+                log.info("heard %.1fs of speech but Mickey is busy, dropped", len(audio) / SAMPLE_RATE)
             if audio is None or self.paused.is_set():
                 continue
+            if self.on_final is not None:
+                try:
+                    self.on_final()
+                except Exception:  # noqa: BLE001
+                    pass
             try:
                 text = self._transcribe(audio) or ""
             except Exception as e:  # noqa: BLE001 -- one bad utterance must not end listening
-                log.warning("always-listen transcription failed: %s", e)
+                log.warning("always-listen transcription failed: %r", e, exc_info=True)
                 continue
             while not self._q.empty():               # what was said while transcribing is old now
                 try:
@@ -415,8 +512,30 @@ class Listener:
                 self.stop()
                 self._deliver(text)
                 return
+            log.info("listener heard %.1fs: %r", len(audio) / SAMPLE_RATE, text.strip()[:80])
             if text.strip():
                 self._deliver(text.strip())
+
+    def _stream_partial(self) -> None:
+        """While you are still talking: every `partial_s` the words so far are turned into text and shown, so the bar writes
+        along with you. The final pass (after you stop) still decides what runs."""
+        speech = self.seg._speech
+        now = time.monotonic()
+        if not speech or now - self._last_partial < self.partial_s or len(speech) < max(self.seg.min_n, int(0.5 * SAMPLE_RATE / BLOCK)):
+            return
+        self._last_partial = now
+        try:
+            import numpy as np
+            text = (self._transcribe(np.concatenate([np.asarray(b, dtype=np.float32).reshape(-1) for b in list(speech)])) or "").strip()
+        except Exception as e:  # noqa: BLE001 -- a live preview that fails is just missing
+            log.debug("live transcription: %r", e)
+            return
+        self._last_partial = time.monotonic()
+        if text and not self._stop.is_set():
+            try:
+                self.on_partial(text)
+            except Exception:  # noqa: BLE001
+                pass
 
     def _deliver(self, text: str) -> None:
         try:

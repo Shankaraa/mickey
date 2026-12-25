@@ -29,7 +29,7 @@ from ..memory.appmap import MapPolicy
 from ..memory.cards import CardBook, diff_screens
 from ..memory.habits import HabitBook, Link
 from ..memory.reflex import ReflexBook, anchor_of, fingerprint as look_of
-from . import habit_path, instant, reflex_path
+from . import habit_path, instant, launch, reflex_path
 from ..memory.replay import ReplayPolicy
 from ..memory.store import Store
 from ..perception.ids import make_locator
@@ -311,7 +311,11 @@ class Agent:
         self._queued = []
         win = self._target_window(task)
         if win is None:
-            self.emit(EV_ERROR, {"text": "I can't see a window to work in. Click into the app first."})
+            # Nothing usable in front (the desktop, or Mickey's own bar): work from the window the user was last in. The
+            # planner can still open the right site or app itself, so a request never fails just for lack of a window.
+            win = launch.fallback_window(self.p)
+        if win is None:
+            self.emit(EV_ERROR, {"text": "There's no window open for me to work in yet."})
             return {"ok": False, "summary": "no window"}
         if self.p.foreground_window() is None or self.p.foreground_window().handle != win.handle:
             self.p.focus_window(win)
@@ -444,7 +448,8 @@ class Agent:
         self.emit(EV_STATE, {"state": "acting", "text": "Working… (move the mouse or press Esc to stop)"})
         fails_in_row = 0
         recent: list[str] = []
-        self_tries = 0          # questions the planner answered itself this run
+        typed: dict[str, int] = {}   # how often each (field, text) was typed this run: retyping a failed query is a loop
+        self_tries = 0         # questions the planner answered itself this run
         rescues = 0             # times a stuck loop was handed back to the planner with "try something different"
         cur_prop: Optional[Proposal] = None
         cur_step = 0
@@ -539,6 +544,55 @@ class Agent:
                                 replay_episode=task.replay_episode, context=task.context, auto_approve=task.auto_approve)
                     ctx.user_text += " " + reply
                     continue
+
+                if a.type == "open":
+                    # Go straight to a web address or an app, in one step, instead of clicking there. The task then
+                    # carries on in whatever window that brought to the front.
+                    self._stop_if_tripped()
+                    self.emit(EV_STEP, {"index": step_i, "desc": a.reason or f"Open {a.text[:60]}", "source": prop.source,
+                                        "ms": timings.total(), "target_rect": None, "confidence": prop.confidence})
+                    new_win, how = launch.open_target(self.p, a.text, task.text, win)
+                    self.audit.write("open", target=redact(a.text)[:200], ok=new_win is not None, how=how)
+                    if new_win is None:
+                        history.append({"desc": f"Open {a.text[:60]}", "ok": False, "detail": how})
+                        fails_in_row += 1
+                        continue
+                    win, app = new_win, new_win.key()
+                    ctx.app_known = self.store.known_app(app)
+                    self.observer.invalidate(win)
+                    obs = self.observer.observe(win, force=True)
+                    after_obs, after_ts = None, 0.0
+                    history.append({"desc": f"Opened {a.text[:60]}", "ok": True, "detail": how})
+                    n_steps += 1
+                    continue
+
+                # loop guard, wide: typing the very same text into the same field again (a search that found nothing,
+                # retyped) is never progress, even with other steps in between. Skip it and tell the planner, once; the
+                # second time, ask the person instead of repeating.
+                if a.type == "type" and (a.text or "").strip():
+                    tsig = self._action_sig(a, obs)
+                    typed[tsig] = typed.get(tsig, 0) + 1
+                    if typed[tsig] >= 2:
+                        if typed[tsig] == 2 and self.planner.available:
+                            history.append({"desc": f'Typed "{a.text[:60]}" again', "ok": False,
+                                            "detail": "you already typed exactly this earlier in this task and it did not "
+                                                      "get the task done. Do NOT type it again: try a broader or "
+                                                      "different query (fewer words, no operators), another route, "
+                                                      "or ask the user"})
+                            self.audit.write("rescue", action="retype", n=typed[tsig])
+                            continue
+                        self.kill.disarm()
+                        reply = self._ask_text(f'I already tried "{a.text[:40]}" and it didn\'t work. '
+                                               "What should I look for instead?", obs)
+                        self.kill.arm()
+                        self._stop_if_tripped()
+                        if reply is None:
+                            summary = "Stopped: I was going in circles."
+                            break
+                        task = Task(text=f"{task.text}\n(User: {reply})", mode=task.mode, context=task.context,
+                                    auto_approve=task.auto_approve, replay_episode=task.replay_episode)
+                        ctx.user_text += " " + reply
+                        continue
 
                 # loop guard: the same action on the same thing three times means we're stuck, not progressing
                 sig = self._action_sig(a, obs)
@@ -1103,6 +1157,14 @@ class Agent:
         under = task.context.get("under_cursor")
         if isinstance(under, Element) and under.name:
             bits.append(f'The user is pointing at: {under.role} "{under.name[:80]}"')
+        gaze = task.context.get("gaze")
+        if gaze:                                            # the third eye: a hint, never a click target
+            ug = task.context.get("under_gaze")
+            near = [f'{e.role} "{e.name[:50]}"' for e in task.context.get("near_gaze") or []]
+            bits.append(f"THE USER IS LOOKING NEAR ({gaze[0]}, {gaze[1]}) (an eye tracker, accurate to only about 250 px, so it is a hint "
+                        "for words like this, that, here; the user's words and the screen decide)"
+                        + (f': {ug.role} "{ug.name[:60]}"' if isinstance(ug, Element) and ug.name else "")
+                        + (f"; also close by: {', '.join(near)}" if near else ""))
         if obs is not None and obs.window is not None:
             try:
                 lines = self.cards.prompt_lines(obs.window.key(), obs.window.title, obs.elements)

@@ -1,0 +1,171 @@
+"""The table of short spoken commands that run instantly (see docs/VOICE_COMMANDS.txt).
+
+Each entry is a WHOLE phrase. "down" scrolls; "go down to the invoice and pay" does not match and goes the normal way.
+Everything here comes from this table, never from what the user said, so a spoken phrase can only ever pick one of
+these actions, it can't build a new one. Steps are:  ("scroll", dy) | ("key", combo) | ("click_here", "auto"|"single") |
+("launch", uri_or_folder).  An entry with `code=True` (closing, deleting) is not done on the phrase alone: Mickey shows
+a four digit number and does it only when the number is said or typed back.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from dataclasses import dataclass
+from typing import Optional
+
+_WORDS = {"zero": "0", "oh": "0", "one": "1", "two": "2", "three": "3", "four": "4", "for": "4", "five": "5", "six": "6",
+          "seven": "7", "eight": "8", "nine": "9"}
+
+
+@dataclass(frozen=True)
+class Spec:
+    steps: tuple
+    caption: str
+    code: bool = False          # needs the four digit number first
+    bare: bool = True           # may run in always-listening mode without "Mickey"
+    browser: bool = False       # browsers only
+
+
+def _S(kind, payload, caption, **kw) -> Spec:
+    return Spec(((kind, payload),), caption, **kw)
+
+
+_T: dict[str, Spec] = {}
+
+
+def _add(phrases: str, spec: Spec) -> None:
+    for p in phrases.split("|"):
+        _T[p.strip()] = spec
+
+
+# -- moving around
+for _p, _dy in (("down|go down|move down|scroll", -3), ("up|go up|move up", 3)):
+    _add(_p, _S("scroll", _dy, "Scroll " + ("down" if _dy < 0 else "up"), ))
+_add("top|go to top|go to the top|scroll to top|scroll to the top", _S("key", "ctrl+home", "Top"))
+_add("bottom|go to bottom|go to the bottom|scroll to bottom|scroll to the bottom", _S("key", "ctrl+end", "Bottom"))
+_add("left|move left", _S("key", "left", "Left", bare=False))
+_add("right|move right", _S("key", "right", "Right", bare=False))
+_add("next", _S("key", "down", "Next", bare=False))
+_add("previous", _S("key", "up", "Previous", bare=False))
+# -- in and out
+_add("go in|go inside|go into it|open it|open this|enter it", _S("click_here", "auto", "Open what is under the pointer"))
+_add("click|click here|click this|click it", _S("click_here", "single", "Click here"))
+_add("double click|double click here", _S("click_here", "double", "Double-click here"))
+_add("get out|go out|exit this|go up one folder|parent folder", _S("key", "alt+up", "Up one level"))
+_add("cancel|escape|never mind", _S("key", "esc", "Escape", bare=False))
+_add("first tab", _S("key", "ctrl+1", "First tab", browser=True))
+_add("last tab", _S("key", "ctrl+9", "Last tab", browser=True))
+_add("reopen tab|reopen the tab|reopen closed tab", _S("key", "ctrl+shift+t", "Reopen tab", browser=True))
+_add("new window", _S("key", "ctrl+n", "New window"))
+_add("close tab|close this tab|close the tab", _S("key", "ctrl+w", "Close the tab", code=True))
+_add("close window|close this window|close the window|close this", _S("key", "alt+f4", "Close the window", code=True))
+_add("delete|delete this|delete that|delete it|delete the file|delete file|delete this file|delete the selected file",
+     _S("key", "delete", "Delete", code=True))
+# -- keys by name
+_add("enter|press enter|submit|confirm", _S("key", "enter", "Enter"))
+_add("yes|okay|accept", _S("key", "enter", "Enter", bare=False))
+_add("no|decline", _S("key", "esc", "Escape", bare=False))
+_add("tab|next field", _S("key", "tab", "Tab", bare=False))
+_add("previous field", _S("key", "shift+tab", "Previous field"))
+_add("space", _S("key", "space", "Space", bare=False))
+_add("backspace|delete that word", _S("key", "backspace", "Backspace"))
+_add("select all", _S("key", "ctrl+a", "Select all"))
+_add("copy|copy that|copy it", _S("key", "ctrl+c", "Copy"))
+_add("cut|cut that", _S("key", "ctrl+x", "Cut"))
+_add("paste|paste it|paste that", _S("key", "ctrl+v", "Paste"))
+_add("redo", _S("key", "ctrl+y", "Redo"))
+_add("save|save it|save this", _S("key", "ctrl+s", "Save"))
+_add("print", _S("key", "ctrl+p", "Print", bare=False))
+_add("full screen|fullscreen", _S("key", "f11", "Full screen"))
+_add("reset zoom", _S("key", "ctrl+0", "Reset zoom"))
+# -- windows and desktop (lock, Run, Task Manager are refused by the safety gate on purpose, so they are not here)
+_add("show desktop|minimise everything|minimize everything", _S("key", "super+d", "Show desktop"))
+_add("minimise|minimize|minimise this|minimize this", _S("key", "super+down", "Minimise"))
+_add("maximise|maximize|maximise this|maximize this", _S("key", "super+up", "Maximise"))
+_add("switch window|next window", _S("key", "alt+tab", "Switch window"))
+_add("task view|show all windows", _S("key", "super+tab", "Task view"))
+_add("snap left", _S("key", "super+left", "Snap left"))
+_add("snap right", _S("key", "super+right", "Snap right"))
+_add("screenshot|take a screenshot", _S("key", "super+shift+s", "Screenshot"))
+_add("start menu|open start|open the start menu", _S("key", "super", "Start menu"))
+_add("open search", _S("key", "super+s", "Search"))
+_add("notifications", _S("key", "super+n", "Notifications"))
+_add("quick settings", _S("key", "super+a", "Quick settings"))
+_add("clipboard history", _S("key", "super+v", "Clipboard history"))
+# -- sound
+for _p, _k, _c, _n in (("volume up|louder", "volumeup", "Volume up", 5), ("volume down|quieter", "volumedown", "Volume down", 5),
+                       ("mute|unmute", "volumemute", "Mute", 1), ("play|pause|play pause", "mediaplay", "Play / pause", 1),
+                       ("next song|next track|skip", "medianext", "Next track", 1),
+                       ("previous song|previous track", "mediaprev", "Previous track", 1)):
+    _add(_p, Spec((("key", _k),) * _n, _c, bare=_p not in ("play|pause|play pause",)))
+# -- settings pages (Windows ms-settings links) and folders
+_SETTINGS = {
+    "settings": "", "bluetooth": "bluetooth", "wifi": "network-wifi", "wi-fi": "network-wifi", "network": "network",
+    "airplane mode": "network-airplanemode", "flight mode": "network-airplanemode",
+    "brightness": "display", "display": "display", "screen": "display", "night light": "nightlight", "night mode": "nightlight",
+    "sound": "sound", "audio": "sound", "speakers": "sound", "microphone": "sound", "mic": "sound",
+    "battery": "batterysaver", "battery saver": "batterysaver", "power": "powersleep", "sleep": "powersleep",
+    "notification": "notifications", "do not disturb": "quiethours", "focus": "quiethours",
+    "apps": "appsfeatures", "installed apps": "appsfeatures", "uninstall": "appsfeatures", "default apps": "defaultapps",
+    "startup apps": "startupapps", "storage": "storagesense", "disk space": "storagesense",
+    "windows update": "windowsupdate", "updates": "windowsupdate", "privacy": "privacy",
+    "camera privacy": "privacy-webcam", "microphone privacy": "privacy-microphone",
+    "personalise": "personalization-background", "personalize": "personalization-background",
+    "wallpaper": "personalization-background", "background": "personalization-background",
+    "dark mode": "colors", "colours": "colors", "colors": "colors", "theme": "themes", "taskbar": "taskbar",
+    "keyboard": "typing", "language": "regionlanguage", "mouse": "mousetouchpad", "pointer speed": "mousetouchpad",
+    "touchpad": "devices-touchpad", "printers": "printers", "scanners": "printers", "accessibility": "easeofaccess",
+    "ease of access": "easeofaccess", "date and time": "dateandtime", "time zone": "dateandtime", "vpn": "network-vpn",
+    "hotspot": "network-mobilehotspot", "mobile hotspot": "network-mobilehotspot", "about this pc": "about",
+    "system info": "about", "pc name": "about",
+}
+for _name, _uri in _SETTINGS.items():
+    _target = "ms-settings:" + _uri
+    _sp = _S("launch", _target, "Open settings" if not _uri else f"Open {_name} settings")
+    _forms = [f"open {_name} settings", f"{_name} settings", f"go to {_name} settings", f"open {_name}"]
+    if _name not in ("screen", "mouse", "sound", "power", "sleep", "focus", "mic", "background", "language", "keyboard",
+                     "network", "apps", "privacy", "display", "storage", "battery", "updates", "theme", "taskbar"):
+        _forms.append(_name)
+    elif _name in ("apps", "storage", "battery", "updates", "display"):
+        _forms.append(_name)
+    _add("|".join(_forms), _sp)
+_add("device manager|open device manager", _S("launch", "devmgmt.msc", "Device manager"))
+_add("control panel|open control panel", _S("launch", "control", "Control panel"))
+for _f, _target in (("downloads", "shell:Downloads"), ("documents", "shell:Personal"), ("desktop", "shell:Desktop"),
+                    ("pictures", "shell:My Pictures"), ("music", "shell:My Music"), ("videos", "shell:My Video")):
+    _add(f"open {_f}|open my {_f}|open the {_f} folder|{_f} folder", _S("launch", _target, f"Open {_f}"))
+
+LAUNCHABLE = {s.steps[0][1] for s in _T.values() if s.steps and s.steps[0][0] == "launch"}
+
+_NORM = re.compile(r"[^a-z0-9\- ]+")
+
+
+def normalise(text: str) -> str:
+    return " ".join(_NORM.sub(" ", (text or "").lower().replace("'", "")).split())
+
+
+def lookup(text: str, is_browser: bool = False) -> Optional[Spec]:
+    spec = _T.get(normalise(text))
+    if spec is None or (spec.browser and not is_browser):
+        return None
+    if any(k == "launch" for k, _ in spec.steps) and sys.platform != "win32":
+        return None
+    return spec
+
+
+def is_bare_command(text: str) -> bool:
+    """True for a whole sentence that is one of these phrases and is safe to run without the wake word."""
+    spec = _T.get(normalise(text))
+    return spec is not None and spec.bare
+
+
+def spoken_digits(text: str) -> str:
+    """'four eight two one' or '4821' or '48 21' -> '4821'."""
+    out = []
+    for w in normalise(text).split():
+        if w.isdigit():
+            out.append(w)
+        elif w in _WORDS:
+            out.append(_WORDS[w])
+    return "".join(out)

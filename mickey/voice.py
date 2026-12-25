@@ -211,6 +211,11 @@ def clean_command(text: str, wake=None) -> str:
     """Turns what was heard into a task: drops the wake word ("Hey Mickey,"), polite filler, and trailing noise."""
     t = (text or "").strip()
     t = (wake.strip(t) if wake is not None else _WAKE.sub("", t, count=1))
+    for _ in range(2):                                   # "Mickey, Mickey, open paint": the name said twice
+        t2 = _WAKE.sub("", t, count=1)
+        if t2 == t:
+            break
+        t = t2
     for _ in range(3):
         t2 = _FILLER.sub("", t, count=1)
         if t2 == t:
@@ -317,7 +322,23 @@ def _wake_heard(text: str, wake=None) -> bool:
     A trained profile (see `mickey wake train`) adds the way this person's voice gets written down."""
     if wake is not None:
         return wake.matches(text)
-    return bool(re.match(r"^\W*(?:[a-z]{1,6}[\s,.]+)?(?:mickey|mickie|micky|mikey|mikki|mickey's)\b", text or "", re.I))
+    if re.match(r"^\W*(?:[a-z]{1,6}[\s,.]+)?(?:mickey|mickie|micky|mikey|mikki|mickey's)\b", text or "", re.I):
+        return True
+    # an accent or a quiet voice writes the name down differently ("Miki", "Mickie's", "Nicky", "Mick"): the first word
+    # or the second (after "hey") that sounds close enough, but never a real name that is not ours
+    import difflib
+    words = re.findall(r"[a-z']+", (text or "").lower())[:2]
+    for w in words:
+        w = w.rstrip("'s") if w.endswith("'s") else w
+        if w in _NOT_MICKEY or not 3 <= len(w) <= 7 or w[0] not in "mn":
+            continue
+        if difflib.SequenceMatcher(None, w, "mickey").ratio() >= (0.6 if w[:2] in ("mi", "ni") else 0.72):
+            return True
+    return False
+
+
+_NOT_MICKEY = {"mike", "mark", "mac", "max", "milk", "make", "mix", "mic", "mini", "nick", "nicole", "mickel", "miguel", "mia",
+               "micah", "mica", "mikael", "nike", "nice", "nicely", "nine", "night", "mice", "mine", "micro", "name", "now", "next", "more", "move", "might", "mind", "my", "me"}
 
 
 _PAUSE = re.compile(r"^(?:pause|pause it|pause that|hold on|hold it|hang on|wait|wait a (?:second|sec|moment|minute)|"

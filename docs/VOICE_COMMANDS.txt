@@ -1,0 +1,180 @@
+MICKEY - INSTANT VOICE COMMANDS (proposal, for your review)
+=============================================================
+These are the short phrases that should run in well under a second: no screenshot, no LLM,
+just a key press, a scroll, or opening a Settings page. Anything not on this list still
+goes the normal (slower) way.
+
+Legend:  [HAVE] already works today     [NEW] to be added after you approve this list
+         "..." = any of the listed ways of saying it
+         Windows keys shown; Linux gets the equivalent where one exists.
+
+-------------------------------------------------------------
+1. MOVING AROUND A PAGE
+-------------------------------------------------------------
+"scroll down" / "scroll up"                          [HAVE]  3 notches
+"scroll down a lot" / "a little" / "five"            [HAVE]
+"down" / "up"                                        [NEW]   same as scroll down / up
+"go down" / "go up"                                  [NEW]   same as scroll down / up
+"move down" / "move up"                              [NEW]
+"scroll"  (alone)                                    [NEW]   scroll down (most common meaning)
+"again" / "more" / "a little more"                   [HAVE]  repeats the last scroll
+"page down" / "page up"                              [HAVE]
+"top" / "go to top" / "scroll to top"                [NEW]   ctrl+home
+"bottom" / "go to bottom" / "scroll to bottom"       [NEW]   ctrl+end
+"left" / "right"  (when a list/menu is focused)      [NEW]   arrow keys
+"next" / "previous"  (in a list, slideshow)          [NEW]   down/up or right/left arrow, by app
+
+-------------------------------------------------------------
+2. GOING BACK, FORWARD, IN, OUT
+-------------------------------------------------------------
+"go back" / "back"                                   [HAVE]  alt+left (browser only today)
+"go forward" / "forward"                             [HAVE]  alt+right (browser only today)
+"go back" in File Explorer / Settings                [NEW]   alt+left works there too
+"go up one folder" / "parent folder"                 [NEW]   alt+up (Explorer)
+"go in" / "go inside" / "open it" / "open this"      [NEW]   Enter on the selected item
+"go inside the folder"                               [NEW]   Enter
+"get out" / "go out" / "exit this" / "close this"    [NEW]   alt+left, else Esc
+"cancel" / "escape" / "never mind"                   [NEW]   Esc
+"next tab" / "previous tab"                          [HAVE]
+"first tab" / "last tab"                             [NEW]   ctrl+1 / ctrl+9
+"new tab" / "close tab" / "reopen tab"               [HAVE new tab] [NEW close = ctrl+w,
+                                                                     reopen = ctrl+shift+t]
+"new window" / "close window"                        [NEW]   ctrl+n / alt+f4  (asks before alt+f4)
+
+-------------------------------------------------------------
+3. KEYS BY NAME
+-------------------------------------------------------------
+"enter" / "press enter" / "submit" / "confirm"       [HAVE press enter] [NEW bare words]
+"yes" / "okay" / "accept"  (only when a dialog is up) [NEW]  Enter (never on a "delete" dialog)
+"no" / "decline"           (only when a dialog is up) [NEW]  Esc
+"tab" / "next field"                                 [NEW]   tab
+"previous field"                                     [NEW]   shift+tab
+"space"                                              [NEW]   space
+"backspace" / "delete that"                          [NEW]   backspace
+"select all"                                         [NEW]   ctrl+a
+"copy" / "copy that"                                 [NEW]   ctrl+c
+"cut"                                                [NEW]   ctrl+x
+"paste" / "paste it"                                 [NEW]   ctrl+v
+"undo" / "undo that"                                 [HAVE]
+"redo"                                               [NEW]   ctrl+y
+"save" / "save it"                                   [NEW]   ctrl+s
+"find" / "search this page"                          [HAVE]  ctrl+f (browser)
+"refresh" / "reload"                                 [HAVE]  (browser)
+"zoom in" / "zoom out"                               [HAVE]   "reset zoom" [NEW] ctrl+0
+"full screen"                                        [NEW]   F11
+"print"                                              [NEW]   ctrl+p
+
+-------------------------------------------------------------
+4. WINDOWS AND DESKTOP
+-------------------------------------------------------------
+"show desktop" / "minimise everything"               [NEW]   win+d
+"minimise" / "minimise this"                         [NEW]   win+down
+"maximise" / "maximise this"                         [NEW]   win+up
+"switch window" / "next window"                      [NEW]   alt+tab
+"task view" / "show all windows"                     [NEW]   win+tab
+"snap left" / "snap right"                           [NEW]   win+left / win+right
+"lock the screen"                                    [NEW]   win+l  (asks first)
+"screenshot" / "take a screenshot"                   [NEW]   win+shift+s
+"open start" / "start menu"                          [NEW]   win
+"open search"                                        [NEW]   win+s
+"notifications"                                      [NEW]   win+n
+"quick settings"                                     [NEW]   win+a
+"emoji"                                              [NEW]   win+.
+"clipboard history"                                  [NEW]   win+v
+"task manager"                                       [NEW]   ctrl+shift+esc
+"run"  (the Run box)                                 [NEW]   win+r
+
+-------------------------------------------------------------
+5. SOUND  (keys, no screen needed)
+-------------------------------------------------------------
+"volume up" / "louder"                               [NEW]   volume-up key x 5
+"volume down" / "quieter"                            [NEW]   volume-down key x 5
+"mute" / "unmute"                                    [NEW]   volume-mute key
+"volume up a lot" / "volume ten"                     [NEW]
+"pause" / "play" / "play pause"                      [NEW]   media play/pause key
+"next song" / "next track" / "skip"                  [NEW]   media next key
+"previous song" / "previous track"                   [NEW]   media prev key
+
+-------------------------------------------------------------
+6. SETTINGS  (opens the exact page, using the Windows ms-settings links)
+-------------------------------------------------------------
+Say "open ..." or "go to ..." or just the name, e.g. "bluetooth settings", "open bluetooth".
+
+"settings" / "open settings"                         [HAVE]  ms-settings:
+"bluetooth" / "bluetooth settings"                   [NEW]   ms-settings:bluetooth
+"wifi" / "wi-fi settings" / "network"                [NEW]   ms-settings:network-wifi
+"airplane mode" / "flight mode"                      [NEW]   ms-settings:network-airplanemode
+"brightness" / "display settings" / "screen"         [NEW]   ms-settings:display
+"night light" / "night mode"                         [NEW]   ms-settings:nightlight
+"sound settings" / "audio settings" / "speakers"     [NEW]   ms-settings:sound
+"microphone settings" / "mic settings"               [NEW]   ms-settings:sound  (input section)
+"battery" / "battery saver" / "power"                [NEW]   ms-settings:batterysaver
+"power and sleep" / "sleep settings"                 [NEW]   ms-settings:powersleep
+"notifications settings"                             [NEW]   ms-settings:notifications
+"do not disturb" / "focus"                           [NEW]   ms-settings:quiethours
+"apps" / "installed apps" / "uninstall"              [NEW]   ms-settings:appsfeatures
+"default apps"                                       [NEW]   ms-settings:defaultapps
+"startup apps"                                       [NEW]   ms-settings:startupapps
+"storage" / "disk space"                             [NEW]   ms-settings:storagesense
+"windows update" / "updates"                         [NEW]   ms-settings:windowsupdate
+"privacy" / "camera privacy" / "microphone privacy"  [NEW]   ms-settings:privacy-webcam / -microphone
+"personalise" / "wallpaper" / "background"           [NEW]   ms-settings:personalization-background
+"dark mode" / "colours" / "theme"                    [NEW]   ms-settings:colors
+"taskbar settings"                                   [NEW]   ms-settings:taskbar
+"keyboard settings" / "language settings"            [NEW]   ms-settings:typing / ms-settings:regionlanguage
+"mouse settings" / "pointer speed"                   [NEW]   ms-settings:mousetouchpad
+"touchpad settings"                                  [NEW]   ms-settings:devices-touchpad
+"printers" / "scanners"                              [NEW]   ms-settings:printers
+"accessibility" / "ease of access"                   [NEW]   ms-settings:easeofaccess
+"date and time" / "time zone"                        [NEW]   ms-settings:dateandtime
+"vpn"                                                [NEW]   ms-settings:network-vpn
+"hotspot" / "mobile hotspot"                         [NEW]   ms-settings:network-mobilehotspot
+"about this pc" / "system info" / "pc name"          [NEW]   ms-settings:about
+"device manager"                                     [NEW]   devmgmt.msc
+"control panel"                                      [NEW]   control
+"task manager"                                       [NEW]   (see section 4)
+
+Quick toggles (changes the thing, not just opens the page):
+"turn bluetooth on" / "off"                          [NEW, later]  opens quick settings, needs a check
+"turn wifi on" / "off"                               [NEW, later]  same
+"brightness up" / "brightness down"                  [NEW, later]  Windows has no brightness key;
+                                                                   would use the display's own control
+"brightness fifty" / "fifty percent"                 [NEW, later]  same
+These four need a real check on your laptop before I promise them. Until then, "brightness"
+opens the display page and Mickey does the rest the normal way.
+
+-------------------------------------------------------------
+7. OPENING THINGS FAST  (already instant when the app is installed)
+-------------------------------------------------------------
+"open calculator" / "calculator"                     [HAVE]
+"open notepad" / "open paint" / "open files"         [HAVE]
+"open browser" / "open chrome" / "open edge"         [HAVE]
+"open terminal" / "open command prompt"              [HAVE]
+"open task manager"                                  [NEW]
+"open downloads" / "open documents" / "open desktop" [NEW]   Explorer at that folder
+"open camera" / "open clock" / "open store"          [NEW]
+
+-------------------------------------------------------------
+8. THINGS I WILL NOT MAKE INSTANT (they stay careful on purpose)
+-------------------------------------------------------------
+- "yes" / "enter" on a dialog that says delete, uninstall, format, send, pay, or sign
+- shut down, restart, sign out (always asks first)
+- anything that clicks something by name ("click Save"): it needs to look at the screen
+- bare "enter" while Mickey is mid-task (it goes to the task, not the keyboard)
+
+-------------------------------------------------------------
+HOW IT WILL WORK
+-------------------------------------------------------------
+- One table of phrase -> action in mickey/agent/instant.py (the place scroll/back/zoom live now).
+- Matching is on the whole phrase only, after dropping "please", "Mickey", "can you".
+  So "go down" scrolls, but "go down to the bottom of the invoice and click pay" does not.
+- Short phrases are easy to mishear. A phrase this short must be heard clearly twice as
+  loud as the room, otherwise it is ignored (no accidental scrolling from background talk).
+- Each addition gets a test, and a log line saying how many milliseconds it took.
+
+DECISIONS (from you)
+1. In always-listening mode these run WITHOUT "Mickey" when the whole sentence is the phrase. Closing and deleting
+   ("close this tab", "close window", "delete the file") show a random 4 digit number, and run only when it is said or
+   typed back. Words that are easy to say in a chat ("yes", "no", "left", "next", "space", "tab", "play") still need "Mickey".
+2. "go in", "go inside", "open it" click whatever is under the pointer (double click in File Explorer).
+3. Your own daily phrases will be added as a learned layer (muscle memory), and also go into the default memory.  [NOT BUILT YET]
