@@ -74,9 +74,40 @@ def app_key(text: str) -> Optional[str]:
     return k if k in APPS else None
 
 
+# sites people name instead of giving an address
+SITES = {
+    "youtube": "https://www.youtube.com/", "gmail": "https://mail.google.com/", "google": "https://www.google.com/",
+    "wikipedia": "https://www.wikipedia.org/", "github": "https://github.com/", "google maps": "https://www.google.com/maps",
+    "google drive": "https://drive.google.com/", "google calendar": "https://calendar.google.com/",
+    "google docs": "https://docs.google.com/", "whatsapp web": "https://web.whatsapp.com/", "linkedin": "https://www.linkedin.com/",
+    "reddit": "https://www.reddit.com/", "chatgpt": "https://chatgpt.com/",
+}
+_OPEN = re.compile(r"^\W*(?:please\s+)?(?:open|launch|start|bring\s+up)\s+(?:up\s+)?(?:the\s+|my\s+|a\s+)?(.+?)"
+                   r"(?:\s+(?:app|application|website|site))?"
+                   r"(?:(?:\s*[,.]\s*(?:and\s+then\s+|and\s+|then\s+)?|\s+and\s+then\s+|\s+and\s+|\s+then\s+)(\S.*?))?[\s.!]*$", re.I)
+
+
+def split_open(text: str) -> Optional[tuple]:
+    """("calculator", "add 7 and 8") for "open the calculator and add 7 and 8", (address, "") for "open youtube", or None
+    when the sentence doesn't start by opening an app or a site known by name."""
+    m = _OPEN.match(text or "") if len(text or "") <= 300 else None
+    if m is None:
+        return None
+    name = " ".join(m[1].lower().split()).strip(" .")
+    target = SITES.get(name) or app_key(name)
+    return (target, (m[2] or "").strip()) if target else None
+
+
+def settings_page(text: str) -> Optional[str]:
+    """A Settings page or folder the planner may open: only the fixed list in phrases.py."""
+    from .phrases import LAUNCHABLE
+    t = (text or "").strip()
+    return t if sys.platform == "win32" and t in LAUNCHABLE else None
+
+
 def check_target(text: str) -> str:
     """'' when `open` may open this, otherwise why not (shown to the planner, which then picks another way)."""
-    if normalize_url(text) or app_key(text):
+    if normalize_url(text) or app_key(text) or settings_page(text):
         return ""
     return (f"open only takes an https:// address or one of these apps: {', '.join(sorted(set(APPS)))}. "
             f"{(text or '')[:40]!r} is neither")
@@ -110,18 +141,48 @@ def _start(exe: Optional[str], arg: Optional[str]) -> None:
     subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
+_TITLES = {"calculator": r"^calculator$", "calc": r"^calculator$", "notepad": r"notepad$", "text editor": r"notepad$",
+           "paint": r"paint$", "settings": r"^settings$"}
+
+
+ONE_WINDOW = ("calculator", "calc", "settings")
+
+
+def _window_of(p, key: Optional[str]):
+    """The window of the app that was asked for, wherever it is in the pile."""
+    rx = _TITLES.get(key or "")
+    exe = (APPS[key][0] or "").lower() if key in APPS else ""
+    exe = exe if exe.endswith(".exe") and exe != "explorer.exe" else ""
+    try:
+        for w in p.list_windows():
+            if (rx and re.search(rx, (w.title or "").strip(), re.I)) or (exe and exe == (w.app or "").lower()):
+                return w
+    except Exception as e:  # noqa: BLE001
+        log.debug("window list failed: %s", e)
+    return None
+
+
 def open_target(p, text: str, task_text: str = "", cur_win=None, wait_s: float = 8.0):
     """Opens a URL or a known app. Returns (the window it brought up or changed, how it went)."""
     url = normalize_url(text)
-    key = None if url else app_key(text)
+    page = None if url else settings_page(text)
+    key = None if url else ("settings" if page and page.startswith("ms-settings:") else app_key(text))
+    if page and key is None:
+        key = page
     if url is None and key is None:
         return None, check_target(text)
+    if key in ONE_WINDOW and not page:
+        mine = _window_of(p, key)                             # already open: use it, don't open a second one
+        if mine is not None and p.focus_window(mine):
+            return mine, "it was already open"
     before = p.foreground_window()
     before_sig = (before.handle, before.title) if before is not None else None
     try:
         if url:
             b = browser_for(task_text, cur_win)
             _start((b[0] if sys.platform == "win32" else b[1]) if b else None, url)
+        elif page:
+            _start(page, None)
         else:
             win_exe, lin = APPS[key]
             exe = win_exe if sys.platform == "win32" else lin
@@ -132,15 +193,29 @@ def open_target(p, text: str, task_text: str = "", cur_win=None, wait_s: float =
         return None, f"couldn't open it: {e}"
     deadline = time.monotonic() + wait_s
     seen = None
+    t0, asked = time.monotonic(), 0.0
     while time.monotonic() < deadline:
         time.sleep(0.15)
         w = p.foreground_window()
+        if key is not None and time.monotonic() - t0 > 0.4:
+            # Windows often opens an app behind the one you are in (or it was already open): bring it forward
+            mine = _window_of(p, key)
+            if mine is not None:
+                if w is not None and w.handle == mine.handle:
+                    return w, "opened"
+                if time.monotonic() - asked > 1.0:
+                    asked = time.monotonic()
+                    p.focus_window(mine)
+                continue
         if w is None:
             continue
         if before_sig is None or (w.handle, w.title) != before_sig:
             if seen is not None and (w.handle, w.title) == (seen.handle, seen.title):
                 return w, "opened"                         # the same new window twice in a row: it has arrived
             seen = w
+    if key in _TITLES:
+        # we know what its window is called, and it never came to the front: say so. Carrying on would act in the wrong window
+        return None, f"{key} opened, but Windows would not let me bring it to the front"
     w = p.foreground_window()
     if w is not None:
         return w, "opened (the window looked the same as before)"

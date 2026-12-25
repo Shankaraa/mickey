@@ -380,7 +380,7 @@ class Segmenter:
     background, and ends after `silence_s` of quiet. A short pre-roll keeps the first syllable. Feed it blocks; it hands
     back one float32 array per utterance (or None)."""
 
-    def __init__(self, start_db: float = -62.0, margin_db: float = 12.0, silence_s: float = 0.8, min_s: float = 0.4,
+    def __init__(self, start_db: float = -62.0, margin_db: float = 12.0, silence_s: float = 0.8, min_s: float = 0.2,
                  max_s: float = 15.0, preroll_s: float = 0.3, warm_s: float = 0.6):
         self.start_db, self.margin_db = start_db, margin_db
         per = SAMPLE_RATE / BLOCK

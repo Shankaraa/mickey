@@ -174,6 +174,7 @@ class Action:
     reason: str = ""                       # short caption shown to the user
     source: str = ""                       # replay | world | memory | scorer | llm | user
     confidence: float = 0.0
+    replace: bool = False                  # type: replace what the field holds instead of adding to it
 
     def to_dict(self) -> dict:
         d = asdict(self)

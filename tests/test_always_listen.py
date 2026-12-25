@@ -15,6 +15,7 @@ def _app(require=True):
         _context={},
         _say_at_pointer=lambda text, state="listening", ms=0: posted.append(("pointer", text)),
     )
+    app._bare_ok = lambda t: App._bare_ok(app, t)
     return app, posted
 
 

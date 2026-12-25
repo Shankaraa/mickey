@@ -54,7 +54,7 @@ MAX_OPS_RUN = 20_000
 MAX_POINTS = 600_000
 MAX_MINUTES = 120
 
-INPUT_OPS = {"click", "double_click", "right_click", "type", "key", "drag", "scroll", "draw", "pick_color"}
+INPUT_OPS = {"click", "double_click", "right_click", "type", "key", "drag", "scroll", "draw", "sketch", "pick_color"}
 COMPUTE_OPS = {"capture", "palette", "quantize", "edges", "fill", "merge"}
 OTHER_OPS = {"for_each", "observe", "say", "wait", "compare"}
 OPS = INPUT_OPS | COMPUTE_OPS | OTHER_OPS
@@ -74,6 +74,7 @@ SPEC: dict[str, tuple[set, set]] = {
     "drag": ({"on", "from", "to"}, set()),
     "scroll": ({"on"}, set()),
     "draw": ({"paths", "on"}, {"paths"}),
+    "sketch": ({"shapes", "on"}, set()),
     "pick_color": ({"color"}, set()),
     "wait": (set(), set()), "observe": (set(), set()), "say": ({"text"}, set()),
     "for_each": ({"as", "do"}, set()),
@@ -124,6 +125,31 @@ class ProgramError(Exception):
 
 
 # ----------------------------------------------------------------------------------------------- validation
+def sketch_paths(shapes: Any) -> list:
+    """Strokes for a hand-made picture: lines, rectangles and circles given as fractions of the canvas. A circle comes back
+    as [("c", x, y, r)] and a square as [("q", x, y, side)]: they need the canvas's proportions to come out even."""
+    if not isinstance(shapes, list) or not 1 <= len(shapes) <= 80:
+        raise ProgramError("sketch needs 1 to 80 shapes")
+    out = []
+    try:
+        for s in shapes:
+            if "line" in s:
+                pts = [(float(x), float(y)) for x, y in s["line"]]
+            elif "rect" in s:
+                a, b, c, d = map(float, s["rect"])
+                pts = [(a, b), (c, b), (c, d), (a, d), (a, b)]
+            elif "square" in s:
+                pts = [("q", *map(float, s["square"]))]
+            else:
+                pts = [("c", *map(float, s["circle"]))]
+            if (len(pts[0]) != 4) if pts[0][0] in ("c", "q") else not 2 <= len(pts) <= 200:
+                raise ValueError("wrong number of points")
+            out.append(pts)
+    except (TypeError, ValueError, KeyError, IndexError) as e:
+        raise ProgramError('sketch shapes are {"line":[[x,y],...]}, {"rect":[x0,y0,x1,y1]} or {"circle":[x,y,r]}') from e
+    return out
+
+
 def validate_program(prog: Any, obs: Optional[Observation] = None) -> dict:
     """Checks a program's structure before anything runs. Returns the normalised program, or raises ProgramError."""
     if isinstance(prog, list):
@@ -190,6 +216,8 @@ def validate_program(prog: Any, obs: Optional[Observation] = None) -> dict:
                     raise ProgramError("only unmodified navigation keys and ctrl+navigation keys are allowed")
             if name == "pick_color" and isinstance(op["color"], str) and "{" not in op["color"]                     and not _HEX.match(op["color"]):
                 raise ProgramError(f"step {i + 1} (pick_color): color must look like #rrggbb")
+            if name == "sketch":
+                sketch_paths(op["shapes"])
             if name == "draw" and "point_delay" in op and not 0.001 <= float(op["point_delay"]) <= 0.1:
                 raise ProgramError("point_delay must be 0.001..0.1 seconds")
             if name == "draw" and "region" in op:
@@ -982,6 +1010,22 @@ class Program:
             self._say(f"{label} · stroke {k + 1:,} of {len(lines):,}")
         if lines:
             self._dirty = True
+
+    def _op_sketch(self, op: dict, env: dict, loop: dict) -> None:
+        el = self._element(op["on"])
+        asp = (el.rect.width / max(1, el.rect.height)) if el is not None else 1.0
+        lines = []
+        for pts in sketch_paths(op["shapes"]):
+            if pts[0][0] in ("c", "q"):                 # even on the screen, whatever the canvas's proportions
+                kind, cx, cy, r = pts[0]
+                t = np.linspace(0, 2 * np.pi, 40) if kind == "c" else np.pi / 4 + np.arange(5) * np.pi / 2
+                r = r if kind == "c" else r / 2 * 2 ** 0.5
+                ln = np.column_stack([cx + r * np.cos(t) / max(1.0, asp), cy + r * np.sin(t) * min(1.0, asp)])
+            else:
+                ln = np.array(pts, dtype=float)
+            lines.append(np.clip(ln, 0.0, 1.0))
+        self._op_draw({"op": "draw", "on": op["on"], "paths": sk.Paths(lines, asp), "margin": 0.02, "fit": "fill",
+                       "label": op.get("label") or "Drawing"}, env, loop)
 
     def _op_wait(self, op: dict, env: dict, loop: dict) -> None:
         ms = max(0, min(5000, int(op.get("ms", 300))))

@@ -81,7 +81,7 @@ _add("copy|copy that|copy it", _S("key", "ctrl+c", "Copy"))
 _add("cut|cut that", _S("key", "ctrl+x", "Cut"))
 _add("paste|paste it|paste that", _S("key", "ctrl+v", "Paste"))
 _add("redo", _S("key", "ctrl+y", "Redo"))
-_add("save|save it|save this", _S("key", "ctrl+s", "Save"))
+_add("save|save it|save this|save this file|save file|save this document|save my work", _S("key", "ctrl+s", "Save"))
 _add("print", _S("key", "ctrl+p", "Print", bare=False))
 _add("full screen|fullscreen", _S("key", "f11", "Full screen"))
 _add("reset zoom", _S("key", "ctrl+0", "Reset zoom"))
@@ -152,8 +152,47 @@ def normalise(text: str) -> str:
     return " ".join(_NORM.sub(" ", (text or "").lower().replace("'", "")).split())
 
 
+_SPELL = {"colour": "color", "colours": "color", "savour": "saver", "saviour": "saver", "minimise": "minimize", "maximise": "maximize"}
+
+
+def _fold(text: str) -> str:
+    """The phrase with the differences a speech model makes up removed: spaces ("night light" / "nightlight"), a final s
+    ("printer settings" / "printers settings") and British or American spelling."""
+    out = []
+    for w in normalise(text).replace("-", " ").split():
+        if w in ("the", "my"):
+            continue
+        w = _SPELL.get(w, w)
+        out.append(w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w)
+    return "".join(out)
+
+
+_FOLDED: dict[str, Optional[Spec]] = {}
+for _p, _sp in _T.items():
+    _k = _fold(_p)
+    _o = _FOLDED.get(_k, _sp)
+    _FOLDED[_k] = _sp if _o is not None and (_o.steps, _o.code, _o.bare) == (_sp.steps, _sp.code, _sp.bare) else None          # two commands that fold to the same text: neither
+
+
+_SHOW = re.compile(r"^(?:show me|take me to|bring up|go to|open up|open|show)\s+(?:the\s+|my\s+)?(.+?)"
+                   r"(?:\s+(?:page|list|screen|panel|menu|options))?$")
+
+
+_WHERE = re.compile(r"^(?:where|how) (?:can|do|could|should) i (?:change|set|find|see|adjust|open|get to) (?:the |my )?(.+?)(?: settings)?$")
+
+
+def find(text: str) -> Optional[Spec]:
+    t = normalise(text)
+    spec = _T.get(t) or _FOLDED.get(_fold(t))
+    m = (_WHERE.match(t) or _SHOW.match(t)) if spec is None else None
+    if m:                                       # "show me the wifi settings", "go to windows update", "open the installed apps list"
+        cand = _T.get("open " + m[1]) or _FOLDED.get(_fold("open " + m[1]))
+        spec = cand if cand is not None and cand.steps[0][0] == "launch" else None
+    return spec
+
+
 def lookup(text: str, is_browser: bool = False) -> Optional[Spec]:
-    spec = _T.get(normalise(text))
+    spec = find(text)
     if spec is None or (spec.browser and not is_browser):
         return None
     if any(k == "launch" for k, _ in spec.steps) and sys.platform != "win32":
@@ -163,7 +202,7 @@ def lookup(text: str, is_browser: bool = False) -> Optional[Spec]:
 
 def is_bare_command(text: str) -> bool:
     """True for a whole sentence that is one of these phrases and is safe to run without the wake word."""
-    spec = _T.get(normalise(text))
+    spec = find(text)
     return spec is not None and spec.bare
 
 

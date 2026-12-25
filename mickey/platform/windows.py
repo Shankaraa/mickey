@@ -266,7 +266,28 @@ class WindowsPlatform(Platform):
             if attached:
                 user32.AttachThreadInput(cur_tid, fg_tid, False)
         time.sleep(0.05)
-        return int(user32.GetForegroundWindow() or 0) == int(window.handle)
+
+        def there() -> bool:
+            return int(user32.GetForegroundWindow() or 0) == int(window.handle)
+        if there():
+            return True
+        # Windows can refuse a background program (which is what Mickey is) the right to bring a window forward. It allows
+        # the program that sent the last input, so send a key that does nothing; then ask through accessibility.
+        try:
+            self._send(self._key(vk=0xFC), self._key(vk=0xFC, flags=0x0002))
+            user32.SetForegroundWindow(hwnd)
+            time.sleep(0.05)
+            if not there() and self._auto is not None:
+                with self._auto.UIAutomationInitializerInThread(debug=False):
+                    self._auto.ControlFromHandle(window.handle).SetFocus()
+                time.sleep(0.08)
+            if not there():
+                user32.ShowWindow(hwnd, 6)           # minimise and restore: restoring always activates
+                user32.ShowWindow(hwnd, 9)
+                time.sleep(0.15)
+        except Exception as e:  # noqa: BLE001
+            log.debug("could not bring the window forward: %s", e)
+        return there()
 
     def screen_rect(self) -> Rect:
         x, y = user32.GetSystemMetrics(SM_XVIRTUALSCREEN), user32.GetSystemMetrics(SM_YVIRTUALSCREEN)
@@ -358,7 +379,7 @@ class WindowsPlatform(Platform):
                                     pass
                             if not name and role in ("pane", "other", "group") and not value:
                                 continue
-                            out.append(Element(id="", role=role, name=name, value=value[:200],
+                            out.append(Element(id="", role=role, name=name, value=value[:2000 if role in ("edit", "document") else 200],
                                                rect=Rect(r.left, r.top, r.right, r.bottom), source="a11y",
                                                enabled=bool(ctrl.IsEnabled), focused=bool(ctrl.HasKeyboardFocus),
                                                automation_id=ctrl.AutomationId or "", native_role=ct,

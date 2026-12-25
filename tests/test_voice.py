@@ -72,7 +72,7 @@ class TestTranscriberOptions(unittest.TestCase):
                 tr = voice.FasterWhisperTranscriber()
             self.assertEqual(seen["model"], "base.en")
             self.assertEqual(tr.transcribe([0.0]), "export invoice 1003")
-            self.assertIn("invoice", seen["initial_prompt"])
+            self.assertIn("Hey Mickey", seen["initial_prompt"])
             self.assertEqual(voice.FasterWhisperTranscriber("tiny.en") and seen["model"], "tiny.en")
 
 

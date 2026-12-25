@@ -296,6 +296,18 @@ class App:
             talk.always_stop()
         self.ui.post("always", {"on": False, "mode": "off"})
 
+    def _bare_ok(self, text: str) -> bool:
+        """A short command that needs no "Mickey" and does something in the window that is in front now."""
+        from .agent import instant
+        from .agent.safety import BROWSER_APPS
+        try:
+            browser = bool(BROWSER_APPS.search(self.p.foreground_window().app or ""))
+        except Exception:  # noqa: BLE001 -- no window to ask about: the instant path checks again before it acts
+            browser = True
+        last = getattr(self.agent, "_instant_last", None)
+        fresh = last is not None and time.monotonic() - last[0] <= instant.REPEAT_WINDOW_S
+        return instant.is_bare(text, is_browser=browser, last_scroll=last[1] if fresh else None)
+
     def _always_heard(self, text: str) -> None:
         """A sentence heard in always-listen mode: it grows out of the capsule into the text box and runs (the plan preview
         and the safety gate apply as to anything typed). Ignored while a task is running."""
@@ -310,10 +322,9 @@ class App:
         if self.busy():
             log.info("heard while busy, ignored: %r", text[:80])
             return
-        from .agent import phrases
-        from .voice import _heard_as
+        from .voice import _heard_as, _wake_heard
         fixed = _heard_as(text.strip())                # "scrolled down", "go bag": what a poor microphone writes
-        if self.cfg.voice.require_wake_word and phrases.is_bare_command(fixed):
+        if self.cfg.voice.require_wake_word and not _wake_heard(text) and self._bare_ok(fixed):
             log.info("heard a short command, running: %r", fixed[:60])      # "down", "go back", "bluetooth": no wake word needed
             self.ui.post("heard", {"text": fixed, "run": True})
             return
@@ -333,6 +344,7 @@ class App:
             self._woke = False
             from .languages import clean_for
             text = clean_command(text, prof)
+            text = re.sub(r"^(?:right|rite)\s+(?!click|arrow|side|hand|now|here|there|align|tab\b|one\b)(?=\w+\s+\w)", "write ", text, flags=re.I)   # "write a letter"
             lang = getattr(getattr(self.cfg, "ui", None), "language", "en")
             if lang != "en":
                 text = clean_for(text, lang)

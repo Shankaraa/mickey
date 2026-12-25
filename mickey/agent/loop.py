@@ -11,11 +11,12 @@ Everything is cancellable: the kill switch is checked between every low-level in
 from __future__ import annotations
 
 import json
+import re
 import threading
 import itertools
 import time
 from collections import Counter, deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable, Optional
 
 from ..core.log import Timings, get_logger
@@ -29,7 +30,8 @@ from ..memory.appmap import MapPolicy
 from ..memory.cards import CardBook, diff_screens
 from ..memory.habits import HabitBook, Link
 from ..memory.reflex import ReflexBook, anchor_of, fingerprint as look_of
-from . import habit_path, instant, launch, reflex_path
+from ..platform.base import PlatformError
+from . import arith, habit_path, instant, launch, reflex_path
 from ..memory.replay import ReplayPolicy
 from ..memory.store import Store
 from ..perception.ids import make_locator
@@ -332,6 +334,18 @@ class Agent:
             if quick is not None:
                 return quick
 
+        if self.instant_enabled and task.mode == "act" and task.replay_episode is None:
+            try:
+                quick = arith.try_arith(self, task, win, t_start)
+            except Exception as e:  # noqa: BLE001 -- before anything ran: the normal path takes over
+                log.warning("calculator path failed before acting, using the normal path: %s", e)
+                quick = None
+            if quick is not None:
+                return quick
+            opened = self._open_first(task, win, t_start)
+            if opened is not None:
+                return opened
+
         if self.habit_enabled:
             try:
                 quick = habit_path.try_habit(self, task, win, t_start)
@@ -386,6 +400,92 @@ class Agent:
                     self.store.end_episode(episode, None)
                 except Exception as e:  # noqa: BLE001
                     log.warning("could not close episode %s: %s", episode, e)
+
+    def _open_first(self, task: Task, win, t_start: float) -> Optional[dict]:
+        """"open the calculator and add 7 and 8": the app or site is opened straight away, with no model call, and what is
+        left of the sentence runs in the window that came up. None when the sentence doesn't start like that."""
+        plan = launch.split_open(task.text)
+        if plan is None:
+            return None
+        target, rest = plan
+        name = launch.app_key(target) or launch.urlsplit(target).netloc.replace("www.", "")
+        self.audit.write("decide", task=task.text, app=win.key(), step=0, action={"type": "open", "text": target},
+                         desc=f"Open {name}", source="instant", confidence=1.0, gate="allow")
+        self.emit(EV_STEP, {"index": 0, "desc": f"Open {name}", "source": "instant", "ms": 0, "target_rect": None, "confidence": 1.0})
+        self.kill.arm()
+        new_win, how = launch.open_target(self.p, target, task.text, win)
+        self.audit.write("open", target=target[:200], ok=new_win is not None, how=how)
+        tripped = self.kill.tripped
+        if tripped or new_win is None or not rest:
+            episode = self.store.begin_episode(win.key(), task.text, source="agent")
+            self._open_episode = episode
+            if tripped:
+                return self._finish(episode, None, f"Stopped. {tripped}", 1, t_start)
+            return self._finish(episode, new_win is not None, f"Opened {name}." if new_win is not None else f"I couldn't open {name}: {how}", 1, t_start)
+        time.sleep(0.4)                                    # a window that has just appeared is still drawing itself
+        self.observer.invalidate(new_win)
+        return self._run(replace(task, text=rest, context={**task.context, "window": new_win}))
+
+    _ITEM_ROLES = ("listitem", "treeitem", "row", "cell")
+    _ITEM_KEYS = ("delete", "shift+delete", "ctrl+x", "ctrl+c", "f2")
+    _ITEM_BUTTONS = re.compile(r"^(delete|remove|cut|copy|rename|move to (the )?(recycle bin|trash))\b", re.I)
+
+    def _wrong_item(self, a: Action, obs: Observation, task: Task) -> Optional[str]:
+        """The task names an item in the list, but another one is selected: deleting (or cutting, copying, renaming) now
+        would hit the wrong thing. Returns what to tell the planner, or None."""
+        el = obs.by_id(a.target) if a.target else None
+        if a.type == "key":
+            from ..platform.base import parse_combo
+            try:
+                hit = "+".join(parse_combo(a.text)) in self._ITEM_KEYS
+            except ValueError:
+                hit = False
+        else:
+            hit = a.type == "click" and el is not None and el.role in ("button", "menuitem") and bool(self._ITEM_BUTTONS.match(el.name or ""))
+        items = [e for e in obs.elements if e.role in self._ITEM_ROLES and (e.name or "").strip()] if hit else []
+        chosen = next((e for e in items if e.focused), None)
+        if chosen is None:
+            return None
+        said = re.split(r"\b(?:into|to|inside|onto|in)\b", task.text.split("\n")[0].lower())[0]      # "copy X into Y": X is the item
+
+        def named(e) -> bool:
+            stem = re.sub(r"\.\w{1,5}$", "", e.name.lower()).strip()
+            return len(stem) > 1 and re.search(rf"(?<!\w){re.escape(stem)}(?!\w)", said) is not None
+        meant = [e for e in items if named(e)]
+        if not meant or named(chosen):
+            return None
+        return (f'"{chosen.name}" is selected, but the task is about "{meant[0].name}" ({meant[0].id}). '
+                f"Nothing was done. Click {meant[0].id} first, then do this.")
+
+    @staticmethod
+    def _even(a: Action, obs: Observation, task_text: str) -> Action:
+        """"draw a circle" with a shape tool: the drag must be as wide as it is tall, or it comes out as an oval."""
+        if not re.search(r"\b(circle|square)\b", task_text, re.I) or re.search(r"\b(oval|rectangle|slider)\b", task_text, re.I):
+            return a
+
+        def fix(p0, p1):
+            side = min(abs(p1[0] - p0[0]), abs(p1[1] - p0[1]))
+            return (p0[0] + (side if p1[0] >= p0[0] else -side), p0[1] + (side if p1[1] >= p0[1] else -side))
+        if a.type == "drag" and a.point and a.to_point:
+            return replace(a, to_point=fix(a.point, a.to_point))
+        if a.type == "program" and '"drag"' in a.text:
+            try:
+                prog = json.loads(a.text)
+                for op in prog["steps"]:
+                    el = obs.by_id(op.get("on")) if op.get("op") == "drag" and isinstance(op.get("on"), str) else None
+                    if el is not None:
+                        w, h = max(1, el.rect.width), max(1, el.rect.height)
+                        x, y = fix((op["from"][0] * w, op["from"][1] * h), (op["to"][0] * w, op["to"][1] * h))
+                        op["to"] = [round(x / w, 4), round(y / h, 4)]
+                return replace(a, text=json.dumps(prog, separators=(",", ":")))
+            except (ValueError, KeyError, TypeError, IndexError):
+                return a
+        return a
+
+    @staticmethod
+    def _screen_key(obs: Observation) -> int:
+        """The same screen gives the same number: what it says, not where things are or what they are called inside."""
+        return hash(tuple((e.role, e.name, e.value) for e in obs.elements)) ^ hash(obs.window.title if obs.window else "")
 
     def _preview_plan(self, task: Task, obs: Observation, ctx: GateContext) -> bool:
         """Shows the plan and waits for the user's go. Fills the approved targets used by the plan-drift check."""
@@ -450,6 +550,10 @@ class Agent:
         recent: list[str] = []
         typed: dict[str, int] = {}   # how often each (field, text) was typed this run: retyping a failed query is a loop
         self_tries = 0         # questions the planner answered itself this run
+        seen: dict = {}         # (action, screen) -> how often: the same thing on the same screen is a circle
+        opens: dict = {}
+        counts: dict = {}       # action -> how often this run
+        prog_fails = exec_fails = sketched = 0
         rescues = 0             # times a stuck loop was handed back to the planner with "try something different"
         cur_prop: Optional[Proposal] = None
         cur_step = 0
@@ -480,6 +584,8 @@ class Agent:
                     with timings.stage("decide"):
                         prop = self._queued_proposal(obs, history) or self._decide(task, obs, history, replay, episode, step_i)
                 a = prop.action
+                if a.type in ("drag", "program"):
+                    a = self._even(a, obs, task.text)
                 cur_prop, cur_step = prop, step_i
                 if prop.source == "llm" and not approved_plan and a.type not in ("done", "ask"):
                     # The model is about to act (a recording ran out, or a surprise handed it over) and the user
@@ -493,9 +599,22 @@ class Agent:
                     # it from memory or a screen instruction without a fresh, explicit preview from the user.
                     if prop.source not in ("llm", "user"):
                         raise ProgramError("programs require a fresh planner decision")
+                    if sketched and '"sketch"' in a.text:
+                        # the model can't see its own drawing and would draw it over and over on top of itself
+                        ok, summary = True, "I've drawn it. Have a look."
+                        break
                     try:
                         result = self._run_program(a, task, obs, ctx)
                     except ProgramError as e:
+                        prog_fails += 1
+                        if prog_fails <= 2 and self.planner.available and "approved" not in str(e):
+                            # nothing (or not everything) was done: tell the planner why and let it take another route
+                            self.audit.write("rescue", action="program", n=prog_fails, why=str(e)[:200])
+                            history.append({"desc": "Ran a program", "ok": False,
+                                            "detail": f"{e}. Fix the program, or do it with ordinary steps instead"})
+                            self.observer.invalidate(win)
+                            after_obs, after_ts, cur_prop = None, 0.0, None
+                            continue
                         self.emit(EV_ERROR, {"text": str(e)})
                         summary = f"I couldn't run the program: {e}"
                         break
@@ -511,6 +630,10 @@ class Agent:
                                     executed="other|", source="program")
                     n_steps += 1
                     obs, cur_prop = after, None
+                    if '"sketch"' in a.text:
+                        sketched += 1
+                        history[-1]["desc"] += (" (the picture is on the canvas now; SCREEN never lists drawings, so you won't see it "
+                                                "there. Do not draw it again: say done, or do what else the task asks)")
                     continue
                 if a.type == "done":
                     self._decide_outcome(episode, step_i, prop, "done|", True)
@@ -549,6 +672,15 @@ class Agent:
                     # Go straight to a web address or an app, in one step, instead of clicking there. The task then
                     # carries on in whatever window that brought to the front.
                     self._stop_if_tripped()
+                    opens[a.text] = opens.get(a.text, 0) + 1
+                    if opens[a.text] > 2:
+                        if opens[a.text] > 4:
+                            summary = f"Stopped: opening {a.text[:40]} again and again didn't help."
+                            break
+                        history.append({"desc": f"Open {a.text[:60]} (not done)", "ok": False,
+                                        "detail": "you have already opened this. Work with the window that is on SCREEN, or say done"})
+                        self.audit.write("rescue", action="open", n=opens[a.text])
+                        continue
                     self.emit(EV_STEP, {"index": step_i, "desc": a.reason or f"Open {a.text[:60]}", "source": prop.source,
                                         "ms": timings.total(), "target_rect": None, "confidence": prop.confidence})
                     new_win, how = launch.open_target(self.p, a.text, task.text, win)
@@ -619,6 +751,28 @@ class Agent:
                                 auto_approve=task.auto_approve, replay_episode=task.replay_episode)
                     continue
 
+                # the wrong item is selected: never delete, cut, copy or rename it on a guess
+                wrong = self._wrong_item(a, obs, task) if prop.source == "llm" else None
+                # the same action on a screen that looks exactly the same, or the same control over and over: a circle
+                counting = bool(re.search(r"\d|\b(times|all|every|each|twice)\b", task.text))
+                skey = (sig, self._screen_key(obs))
+                if a.type not in ("scroll", "wait") and prop.source == "llm":
+                    seen[skey] = seen.get(skey, 0) + 1
+                    counts[sig] = counts.get(sig, 0) + 1
+                circle = seen.get(skey, 0) >= 3 or (not counting and a.type in ("click", "double_click") and counts.get(sig, 0) >= 4)
+                if wrong or circle:
+                    rescues += 1
+                    self.audit.write("rescue", action=a.type, n=rescues, why="wrong item" if wrong else "circle")
+                    if rescues > 4:
+                        summary = "Stopped: I wasn't sure which item you meant." if wrong else "Stopped: I was going in circles."
+                        break
+                    history.append({"desc": f"{a.describe(obs)} (not done)", "ok": False, "detail": wrong or (
+                        "you have done exactly this several times and it does not get the task done. Read SCREEN again: choose "
+                        "a DIFFERENT element or key, or say done if the result is already there")})
+                    counts[sig] = 2
+                    seen[skey] = 1
+                    continue
+
                 self._bind_focus(a, obs)
                 with timings.stage("gate"):
                     verdict = self.gate.check(a, obs, ctx)
@@ -661,8 +815,23 @@ class Agent:
                                     "target_rect": target_rect, "confidence": prop.confidence})
                 self._stop_if_tripped()
                 self._refocus(win)   # a card we showed may hold focus; keys must go to the app
-                with timings.stage("act"):
-                    res = self._execute(a, obs)
+                try:
+                    if a.type in ("type", "key"):
+                        fg = self.p.foreground_window()
+                        if fg is not None and fg.handle != win.handle and fg.pid != win.pid:
+                            raise PlatformError(f"{fg.app} is in front, so the keys would have gone there")
+                    with timings.stage("act"):
+                        res = self._execute(a, obs)
+                except (PlatformError, ValueError) as e:      # a key that doesn't exist, a drag with no end: not a crash
+                    exec_fails += 1
+                    self._release_all()
+                    if exec_fails > 2 or not self.planner.available:
+                        raise
+                    history.append({"desc": desc, "ok": False, "detail": f"{e}. Do it another way"})
+                    self.audit.write("rescue", action=a.type, n=exec_fails, why=str(e)[:200])
+                    self.observer.invalidate(win)
+                    after_obs, after_ts, cur_prop = None, 0.0, None
+                    continue
                 ctx.last_action = a
                 self.observer.invalidate(win)
                 st = None
@@ -716,7 +885,16 @@ class Agent:
                     fails_in_row = 0
                 else:
                     fails_in_row += 1
-                    if fails_in_row >= 2:
+                    if fails_in_row >= 2 and rescues < 3 and self.planner.available and prop.source == "llm":
+                        # not seeing a change isn't proof of failure, and the planner can often see what to do next: only
+                        # when it stays stuck is the person asked
+                        rescues += 1
+                        fails_in_row = 0
+                        self.audit.write("rescue", action=a.type, n=rescues, why="two steps without a visible effect")
+                        history.append({"desc": "The last two steps showed no change", "ok": False,
+                                        "detail": "read SCREEN again. If it already shows the result, say done. Otherwise take a "
+                                                  "different route (another element, a menu, a keyboard shortcut)"})
+                    elif fails_in_row >= 2:
                         self.kill.disarm()
                         reply = self._ask_text("That didn't seem to work twice in a row. Retry, or tell me what "
                                                "to do differently?", after)
@@ -797,7 +975,11 @@ class Agent:
         """Asks the user about one step. Returns (action, observation) to carry out, re-checked against a fresh
         screen, or None when declined. Raises _Retarget if the screen changed in a way that needs a new decision."""
         self.kill.disarm()
-        self.emit(EV_CONFIRM, {"desc": a.describe(obs), "reason": verdict.reason, "target_rect": self._rect_of(a, obs)})
+        desc = a.describe(obs)
+        if self._ITEM_BUTTONS.match((obs.by_id(a.target).name or "") if a.target and obs.by_id(a.target) else "") or a.text.lower() in ("delete", "shift+delete"):
+            item = next((e.name for e in obs.elements if e.focused and e.role in self._ITEM_ROLES and e.name), "")
+            desc += f" (selected: {item})" if item else ""          # "Delete" alone doesn't say what goes
+        self.emit(EV_CONFIRM, {"desc": desc, "reason": verdict.reason, "target_rect": self._rect_of(a, obs)})
         ans = self._wait_answer(timeout=120)
         self.kill.arm()
         self._stop_if_tripped()
@@ -928,7 +1110,14 @@ class Agent:
             raise ProgramError("the target window lost focus during preview; please retry")
         # The desktop may have changed during the preview. Never run a precomputed program against a stale screen.
         fresh = self.observer.observe(obs.window, force=True)
-        if (fresh.fingerprint != obs.fingerprint or (fresh.window and obs.window and
+        if self.auto_approve_programs:
+            # nobody was reading a preview, so only the controls have to be where they were: a status bar that shows the
+            # pointer's position changes all the time
+            def controls(o):
+                return [(e.role, e.name, e.rect) for e in o.elements if e.interactive]
+            if (fresh.window and obs.window and fresh.window.rect != obs.window.rect) or controls(fresh) != controls(obs):
+                raise ProgramError("the screen changed just before the program started")
+        elif (fresh.fingerprint != obs.fingerprint or (fresh.window and obs.window and
                                                     fresh.window.rect != obs.window.rect) or
                 [(e.role, e.name, e.rect) for e in fresh.elements] !=
                 [(e.role, e.name, e.rect) for e in obs.elements]):
@@ -1018,7 +1207,7 @@ class Agent:
     def _action_sig(a: Action, obs: Observation) -> str:
         el = obs.by_id(a.target) if a.target else None
         tgt = f"{el.role}:{el.name}" if el is not None else str(a.point)
-        return f"{a.type}|{tgt}|{a.text}"
+        return f"{a.type}|{tgt}|{a.text}" + (f"|{a.point}>{a.to_point}" if a.type == "drag" else "")
 
     def _any_learned(self, app: str) -> bool:
         return self.store.count(app) > 0
@@ -1316,7 +1505,7 @@ class Agent:
         t0 = time.perf_counter()
         g = self.kill.guard
         el = obs.by_id(a.target) if a.target else None
-        pt = el.center if el is not None else a.point
+        pt = el.center if el is not None and not (a.type == "drag" and a.point) else a.point
         cx, cy = self.p.cursor_pos()
         dur = self.motion_ms(int(((pt[0] - cx) ** 2 + (pt[1] - cy) ** 2) ** 0.5)) if pt else 0
         act_fn = getattr(self.p, "act_on_element", None)   # Wayland: an a11y action with no coordinates (review #1)
@@ -1332,10 +1521,19 @@ class Agent:
         elif t == "move":
             self.p.move_to(*pt, duration_ms=dur, guard=g)
         elif t == "type":
+            field = el is not None and el.role in ("edit", "document", "combobox")
             if pt and not (el is not None and el.focused):
                 self.p.click(*pt, duration_ms=dur, guard=g)
                 time.sleep(0.08)
-            self._type_text(a.text, el, g)
+                if field and el.value and not a.replace and el.role != "combobox":
+                    self.p.key("ctrl+end", guard=g)          # the click put the caret in the middle of the text: add at the end
+            if a.replace and field:
+                self.p.key("ctrl+a", guard=g)
+                time.sleep(0.04)
+                if not a.text:
+                    self.p.key("delete", guard=g)
+            if a.text:
+                self._type_text(a.text, el, g)
         elif t == "key":
             self.p.key(a.text, guard=g)
         elif t == "scroll":

@@ -250,7 +250,9 @@ class LLMClient:
                 if content.strip():
                     return content
                 last = LLMError(f"empty reply (finish_reason={(body.get('choices') or [{}])[0].get('finish_reason')})")
-                payload["max_tokens"] = min(int(payload["max_tokens"] * 2), 4000)  # reasoning models can use up the token budget
+                if payload["max_tokens"] >= 8000:
+                    break
+                payload["max_tokens"] = 8000                # a reasoning model used up its budget: once more, with plenty
             except urllib.error.HTTPError as e:
                 detail = self._scrub(e.read().decode("utf-8", "replace"))[:300]
                 last = LLMError(f"HTTP {e.code}: {detail}")

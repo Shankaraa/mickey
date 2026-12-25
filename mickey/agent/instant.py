@@ -79,6 +79,10 @@ _BROWSER_PHRASES = (
 )
 
 
+_FIND_WORD = re.compile(r"^(?:find|search\s+for|look\s+for)\s+(?:the\s+)?(?:word|words|text)\s+(.{1,40}?)"
+                        r"(?:\s+(?:on|in)\s+(?:this|the)\s+(?:page|document|file|note|text))?$", re.I)
+
+
 def _count(word: str) -> int:
     word = word.lower()
     return int(word) if word.isdigit() else _NUM.get(word, 1)
@@ -160,11 +164,24 @@ def parse(text: str, is_browser: bool = False, last_scroll: Optional[int] = None
         if not all(_is_keyname(p) for p in parts):
             return None
         return Parsed([("key", "+".join(parts))], f"Press {raw}")
+    m = _FIND_WORD.match(t)
+    if m:
+        return Parsed([("key", "ctrl+f"), ("type", m[1])], f"Find “{m[1]}”")
     spec = phrases.lookup(t, is_browser)
     if spec is not None:
         dy = next((p for k, p in spec.steps if k == "scroll"), None)
         return Parsed(list(spec.steps), spec.caption, scroll=dy, code=spec.code)
     return None
+
+
+def is_bare(text: str, is_browser: bool = True, last_scroll: Optional[int] = None) -> bool:
+    """May this whole sentence run in always-listen mode without "Mickey" in front, in the window that is in front now?
+    Only what this file can do by itself: a short phrase that means nothing here ("go back" outside a browser, "again" with
+    nothing to repeat) is ignored rather than handed to the planner, which would think about it for seconds."""
+    if parse(text, is_browser=is_browser, last_scroll=last_scroll) is None:
+        return False
+    spec = phrases.find(clean(text))
+    return spec.bare if spec is not None else not _PRESS.match(clean(text))
 
 
 _NAMED_KEYS = {"enter", "esc", "tab", "space", "backspace", "delete", "insert", "home", "end", "pageup", "pagedown",
@@ -247,7 +264,8 @@ def try_instant(agent, task, win, t_start: float) -> Optional[dict]:
             pt = (cx, cy) if win.rect.contains(cx, cy) else None
             actions.append(Action("scroll", point=pt, dy=payload, reason=parsed.caption, source="instant", confidence=1.0))
         else:
-            actions.append(Action("key", text=payload, reason=parsed.caption, source="instant", confidence=1.0))
+            actions.append(Action("type" if kind == "type" else "key", text=payload, reason=parsed.caption, source="instant",
+                                  confidence=1.0))
     unique = {(a.type, a.text, a.dy): a for a in actions}.values()      # a repeated key is checked once
     verdicts = [agent.gate.check(a, obs, ctx) for a in unique]
     if parsed.code:
@@ -279,7 +297,7 @@ def try_instant(agent, task, win, t_start: float) -> Optional[dict]:
             agent._stop_if_tripped()
             agent._execute(a, obs)
             if i + 1 < len(actions):
-                time.sleep(KEY_GAP_S)
+                time.sleep(0.35 if actions[i + 1].type == "type" else KEY_GAP_S)     # the find box needs a moment to open
         agent.observer.invalidate(win)
         if parsed.scroll is not None:
             agent._instant_last = (time.monotonic(), parsed.scroll)
