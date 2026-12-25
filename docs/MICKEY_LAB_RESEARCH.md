@@ -71,3 +71,32 @@ Read NOCA's source and API docs (github.com/NVIDIA/NOCA) to settle these.
 ### Open ideas
 - Thumbs up / down for Mickey's yes/no questions (never for the close/delete code, which stays a number).
 - Pick feedback when a gesture is recognised (rim flash), reusing the existing LED pick, no new UI.
+
+---
+
+## 3. Mickey One: our own small model (planned, not started)
+
+**Idea:** fine-tune a small model on Mickey's own kind of work and publish it as **Mickey One**. No base model, data set or
+licence has been chosen, and nothing has been trained.
+
+**Its job:** turn what was said, plus the list of controls on screen, into the next actions, on the user's own computer.
+The instant commands stay as they are: they need no model and are faster than any model can be.
+
+### Order of work
+1. **Offline test, 100 commands.** No network and no model, only speech recognition: move, click, open that folder, go in,
+   delete, type by voice. Shows what needs no model at all.
+2. **Long-task test, 100 tasks, with today's model.** Each is a series of actions given one after another, for example a long
+   run of sums, or filling a spreadsheet by voice point by point until the tally is right, without touching the computer.
+3. **Fine-tune on what is left:** the steps where 1 cannot help and 2 is slow or wrong.
+4. **Run 1 and 2 again** with Mickey One in place of today's model, and publish both sets of numbers.
+
+### Measured for every command and task
+- Time from the end of speech to the first action, and to the finished result.
+- Right or wrong, checked in the app itself, never from what Mickey says it did. Also: stuck, or asked for help.
+- Model calls, and whether anything left the computer.
+
+### To settle before training
+- Training data must be written for the purpose or given by people who agreed. Nobody's screens, speech or history are used.
+- The outputs of some hosted models may not be used to train another model. Check the terms before using any as data.
+- The base model's licence must allow publishing a fine-tuned version.
+- Test tasks stay out of the training data, or the score means nothing.
