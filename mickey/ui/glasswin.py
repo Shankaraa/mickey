@@ -58,7 +58,7 @@ class GlassWindow:
 
     # ------------------------------------------------------------------------------------------------------------ glass
     def paint(self, x: int, y: int, w: int, h: int, tint: Optional[tuple] = None, radius: int = glassui.RADIUS,
-              decorate: Optional[Callable] = None):
+              decorate: Optional[Callable] = None, solid: bool = False):
         """Makes the window a w x h glass panel with its top-left corner at (x, y) on the screen (plus the shadow margin
         round it). `decorate(img)` may draw fields and circles into the glass before it is shown. Returns the image."""
         self.glow_stop()
@@ -69,6 +69,29 @@ class GlassWindow:
             visible = False
         back = None
         _exclude_from_capture(self.win)
+        if solid and sys.platform == "win32":
+            # no picture of the screen: a flat pill whose surroundings are truly see-through, so nothing can bleed
+            key = glassui._hex(glassui.solid_key(self.theme))
+            try:
+                self.win.attributes("-transparentcolor", key)
+            except tk.TclError:
+                solid = False
+        else:
+            solid = False
+        if solid:
+            img = glassui.solid_panel(w, h, self.theme, radius=radius)
+            if decorate is not None:
+                decorate(img)
+            self.img = img
+            self._back = None
+            self._photo = ImageTk.PhotoImage(self.img, master=self.win)
+            self.c.delete("glass")
+            self.c.create_image(0, 0, anchor="nw", image=self._photo, tags="glass")
+            self.c.tag_lower("glass")
+            self.c.configure(width=W, height=H, bg=key)
+            self.win.geometry(f"{W}x{H}+{X}+{Y}")
+            self.geo, self.size, self.radius = (X, Y, W, H), (w, h), radius
+            return self.img
         # Windows leaves Mickey's own windows out of a screen capture, so a visible surface can be captured again; elsewhere
         # a visible one would capture itself, so it reuses the last capture (blurred, a stretch never shows)
         if not visible or sys.platform == "win32":

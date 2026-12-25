@@ -33,6 +33,7 @@ from ..core.log import get_logger
 from ..core.types import Rect
 from . import companion as companion_mod
 from . import iconset
+from .curtain import Curtain
 from . import theme as th
 
 log = get_logger("ui.overlay")
@@ -294,6 +295,8 @@ class Overlay:
     # does), text buttons for the rest, system icons rather than emoji, and key hints only in a quiet footer.
     BAR_W, CARD_W, PLAN_W, SNACK_MAX = 640, 420, 460, 560
     PLACEHOLDER = "Ask Mickey to do something"
+    WAKE_HINT = "Say \u201cMickey\u201d, then ask"
+    LOCK_HINT = "Locked \u00b7 Esc to unlock"
 
     def _glass(self, win):
         return glasswin.GlassWindow(win, self.look_name, self.icon_font)
@@ -302,6 +305,9 @@ class Overlay:
         lk = self.lk
         self.bar = _make_overlay(self.root, focus=True)
         self.bar_g = self._glass(self.bar)
+        # the arrow above it, and the curtain that rises from the arrow
+        self.curtain = Curtain(self, _make_overlay(self.root))
+        self.gaze_win = _make_overlay(self.root)                        # the faint dot of the third eye
         self.entry = tk.Entry(self.bar_g.c, font=self.f_bar, relief="flat", bd=0, highlightthickness=0, fg=lk.text,
                               insertbackground=lk.accent, insertwidth=2, selectbackground=lk.accent, selectforeground="#ffffff")
         self._placeholder = False
@@ -309,11 +315,15 @@ class Overlay:
         self._shine_after = None
         self._send_items: tuple = ()
         self.entry.bind("<Return>", lambda e: self._submit())
-        self.entry.bind("<Escape>", lambda e: self.hide_bar())
+        self.entry.bind("<Escape>", lambda e: self._escape())
+        # the hint is only a faint background line: a click in the field clears it, and it comes back when the
+        # field is left empty
+        self.entry.bind("<Button-1>", lambda e: self._clear_placeholder(), add="+")
+        self.entry.bind("<FocusOut>", lambda e: (not self.entry.get().strip()) and self._set_placeholder(), add="+")
         self.entry.bind("<Up>", lambda e: self._hist(-1))
         self.entry.bind("<Down>", lambda e: self._hist(1))
         self.entry.bind("<Key>", self._on_key, add="+")
-        self.entry.bind("<KeyRelease>", lambda e: (self._live_hint(), self._shine(), self._send_state()))
+        self.entry.bind("<KeyRelease>", lambda e: (self._live_hint(), self._shine(), self._send_state(), self._maybe_widen()))
         self.bar.bind("<FocusOut>", lambda e: self.root.after(150, self._maybe_hide_on_blur))
 
     def _build_pill(self):
@@ -558,8 +568,12 @@ class Overlay:
                 pass
         return self.root.winfo_pointerxy()
 
+    def _curtain_windows(self) -> list:
+        c = getattr(self, "curtain", None)
+        return [c.win] if c is not None else []
+
     def _own_windows(self) -> list:
-        own = [self.bar, self.pill, self.ring, self.card, self.toast, self.plan, self.lockbox] + self.edges + self._badges
+        own = [self.bar, *self._curtain_windows(), self.gaze_win, self.pill, self.ring, self.card, self.toast, self.plan, self.lockbox] + self.edges + self._badges
         if getattr(self, "companion", None) is not None:
             own.append(self.companion.win)
         return own
@@ -655,80 +669,9 @@ class Overlay:
         else:
             self.pill_hide()
         self._autorun = bool(run and text)
-        lk, g, c = self.lk, self.bar_g, self.bar_g.c
-        U, S = self._u, glasswin.S
-        W, pad = U(self.BAR_W), U(14)
         self._cancel_reveal()
-        g.clear()
         heard = bool(text)
-        # the context chip
-        label = context_label or "Ask about what's under your pointer"
-        chip_h = self._line(self.f_small) + U(12)
-        cy0 = S + pad
-        label = self._fit(label, self.f_small, W - 2 * pad - U(60))
-        chip_w = U(12) + U(14) + U(8) + self._measure(self.f_small, label) + U(14)
-        chip = (S + pad, cy0, S + pad + chip_w, cy0 + chip_h)
-        g.glyph(chip[0] + U(12) + U(7), cy0 + chip_h / 2, "mic" if heard else "pin", 9, lk.accent if heard else lk.subtle)
-        g.text(chip[0] + U(12) + U(14) + U(8), cy0 + chip_h / 2, label, self.f_small, lk.text if heard else lk.subtle, anchor="w")
-        # the field
-        fy = chip[3] + U(10)
-        fh = max(U(58), self._line(self.f_bar) + U(28))
-        fx0, fx1 = S + pad, S + W - pad
-        field = (fx0, fy, fx1, fy + fh)
-        ico = U(34)
-        g.image(fx0 + U(12), fy + fh / 2, iconset.glass("listening" if heard else "idle", ico), anchor="w", tags=("baricon",))
-        d = fh - U(18)
-        scx, scy = fx1 - U(9) - d / 2, fy + fh / 2
-        on = g.image(scx - d / 2, scy - d / 2, glassui.pill_button(d, d, self.look_name, True), tags=("send", "send_on"))
-        off = g.image(scx - d / 2, scy - d / 2, glassui.pill_button(d, d, self.look_name, False), tags=("send", "send_off"))
-        sg = g.glyph(scx, scy, "send", 12, "#ffffff", tags=("send",))
-        self._send_items = (on, off, sg)
-        g._clickable("send", self._submit)
-        ex = fx0 + U(12) + ico + U(12)
-        ew = int(scx - d / 2 - U(10) - ex)
-        eh = self._line(self.f_bar) + U(6)
-        self._shine_span = (fx0 + fh / 2, fx1 - fh / 2, fy + fh - U(1))
-        c.create_line(fx0, fy, fx0, fy, fill=lk.accent, width=U(2), capstyle="round", state="hidden", tags=("ui", "shine"))
-        # recent requests as chips
-        chips = []
-        ry = field[3] + U(12)
-        chh = self._line(self.f_small) + U(14)
-        cx = S + pad
-        for s in (suggestions or [])[:3]:
-            lab = self._fit(s, self.f_small, U(230))
-            cw = U(12) + U(14) + U(8) + self._measure(self.f_small, lab) + U(14)
-            if cx + cw > S + W - pad:
-                break
-            tag = g._tag()
-            g.glyph(cx + U(12) + U(7), ry + chh / 2, "history", 9, lk.subtle, tags=(tag,))
-            g.text(cx + U(12) + U(14) + U(8), ry + chh / 2, lab, self.f_small, lk.text, anchor="w", tags=(tag,))
-            hit = c.create_rectangle(cx, ry, cx + cw, ry + chh, outline="", fill="", tags=("ui", tag))
-            c.tag_lower(hit)
-            g._clickable(tag, lambda s=s: self._run_suggestion(s))
-            chips.append((cx, ry, cx + cw, ry + chh))
-            cx += cw + U(8)
-        foot = (ry + chh + U(12)) if chips else ry + U(2)
-        fl = self._line(self.f_small)
-        self.bar_hint = g.text(S + pad + U(4), foot + fl / 2, "", self.f_small, lk.accent, anchor="w")
-        g.text(S + W - pad - U(4), foot + fl / 2, "Enter to run   ·   Esc to close", self.f_small, lk.faint, anchor="e")
-        h = foot + fl + pad - S
-
-        def deco(img):
-            glassui.field(img, chip, self.look_name)
-            glassui.field(img, field, self.look_name, focus=True)
-            for r in chips:
-                glassui.field(img, r, self.look_name)
-        if from_aura and self.aura.winfo_viewable():
-            ax, ay = self.aura_g.panel_xy()
-            px, py = (self._screen().width - W) // 2, ay - h - U(14)
-        else:
-            px, py = self._spot(x, y, W, h, U(12), U(18))
-        g.paint(px, py, W, h, radius=U(26), decorate=deco)
-        bg = g.colour_at(ex, fy + fh / 2 - U(3), ex + U(30), fy + fh / 2 + U(3))
-        self.entry.configure(bg=bg, disabledbackground=bg, fg=lk.text)
-        c.delete("entry")
-        c.create_window(ex, fy + (fh - eh) / 2, window=self.entry, anchor="nw", width=ew, height=eh, tags=("ui", "entry"))
-        c.tag_raise("send")
+        self._paint_bar(self.BAR_W_SMALL, heard)
         self.entry.delete(0, "end")
         self._placeholder = False
         self._mode = "bar"
@@ -736,6 +679,7 @@ class Overlay:
         self._show(self.bar, rise=src is None)
         self.bar.after(30, self._grab_focus)
         if heard:
+            g = self.bar_g
             self.entry.delete(0, "end")
 
             def begin():
@@ -750,6 +694,778 @@ class Overlay:
         self._live_hint()
         self._send_state()
 
+    # The bar is one small field pinned in the middle, just above the taskbar: [mic] text [lock] [send]. It widens once
+    # what you type no longer fits. It never follows the pointer and has no chips or footers.
+    BAR_W_SMALL, BAR_W_WIDE = 440, 640
+
+    def _work_bottom(self) -> int:
+        """The top of the taskbar (the bottom of the work area), so the bar sits just above it."""
+        if sys.platform == "win32":
+            try:
+                import ctypes
+                from ctypes import wintypes
+                r = wintypes.RECT()
+                if ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(r), 0):   # SPI_GETWORKAREA
+                    return int(r.bottom)
+            except Exception:  # noqa: BLE001
+                pass
+        return self._screen().bottom - self._u(56)
+
+    def _paint_bar(self, width: int, heard: bool = False):
+        lk, g, c = self.lk, self.bar_g, self.bar_g.c
+        U, S = self._u, glasswin.S
+        W, pad = U(width), U(6)
+        self._bar_w = width
+        keep = self.entry.get() if not self._placeholder else None
+        g.clear()
+        fh = max(U(44), self._line(self.f_bar) + U(18))
+        fx0, fx1, fy = S + pad, S + W - pad, S + pad
+        field = (fx0, fy, fx1, fy + fh)
+        d = fh - U(12)
+        cy = fy + fh / 2
+        # the microphone, on the left: talking is the main way to use Mickey
+        mcx = fx0 + U(6) + d / 2
+        state = "listening" if heard else getattr(self, "_bar_icon", "idle")
+        mode = self._lock_state()
+        if state == "idle" and mode != "off":
+            state = "always"                              # the microphone is locked open
+        if state == "idle" and getattr(self, "_eye_on", False):
+            state = "eye"                                 # the third eye is on: the button is an eye
+        glyph, ck = self.DOCK_ICON.get(state, ("mic", "subtle"))
+        colour = self.STATE_COLOUR.get(state) or getattr(lk, ck, lk.subtle)
+        live = state in ("listening", "always", "eye")
+        if state == "eye":                                 # the third eye: an eye turned a quarter turn, black on the blue button
+            g.icon_button(mcx, cy, d, "", 11, lambda: None, primary=True, fg="#000000")
+            self._draw_eye(f"w{g._n}", mcx, cy, d)
+        elif live:                                         # listening: the whole button turns blue, the mic goes black
+            g.icon_button(mcx, cy, d, glyph, 11, lambda: None, primary=True, fg="#000000")
+        else:
+            g.icon_button(mcx, cy, d, glyph, 11, lambda: None, fg=colour)
+        self._mic_glow_set(live, mcx, cy, d, "#2dd4bf" if state == "eye" else lk.accent)
+        if state in ("idle", "listening", "always", "eye"):
+            self._mic_gestures(f"w{g._n}", mcx, cy, d)           # click = talk; drag up = keep listening
+        # send, on the right; the lock just left of it
+        scx = fx1 - U(6) - d / 2
+        on = g.image(scx - d / 2, cy - d / 2, glassui.pill_button(d, d, self.look_name, True), tags=("send", "send_on"))
+        off = g.image(scx - d / 2, cy - d / 2, glassui.pill_button(d, d, self.look_name, False), tags=("send", "send_off"))
+        working = bool(getattr(self, "_working", False))
+        sg = g.glyph(scx, cy, "stop" if working else "send", 11, "#ffffff", tags=("send",))
+        self._send_items = (on, off, sg)
+        g._clickable("send", lambda: (self._submit() if self._entry_text() or not working else self.on_stop()))
+        lcx = scx - d - U(4)
+        locked = mode == "full"
+        g.glyph(lcx, cy, "lock" if locked else "unlock", 11, lk.accent if locked else lk.faint, tags=("lockbtn",))
+        hit = c.create_rectangle(lcx - d / 2, cy - d / 2, lcx + d / 2, cy + d / 2, outline="", fill="",
+                                 tags=("ui", "lockbtn"))
+        c.tag_lower(hit)
+        g._clickable("lockbtn", self._lock_click)
+        acx = lcx - d + U(2)                                  # the curtain's arrow, inside the field
+        self.curtain.draw_arrow(acx, cy, d)
+        ex = mcx + d / 2 + U(10)
+        ew = int(acx - d / 2 - U(4) - ex)
+        eh = self._line(self.f_bar) + U(6)
+        self._shine_span = (fx0 + fh / 2, fx1 - fh / 2, fy + fh - U(1))
+        c.create_line(fx0, fy, fx0, fy, fill=lk.accent, width=U(2), capstyle="round", state="hidden", tags=("ui", "shine"))
+        self.bar_hint = c.create_text(-100, -100, text="", tags=("ui",))      # hints are gone; the item stays for old callers
+        h = fh + 2 * pad
+
+        line_col = self.STATE_COLOUR.get(state)
+
+        # the close badge sits on the bar's top-right corner, inside the bar's own window (a separate window is what
+        # let the screen behind show through before)
+        bcx, bcy, br = S + W - U(3), S + U(3), U(9)
+
+        def deco(img):
+            glassui.field(img, field, self.look_name, focus=True, line_colour=line_col)
+            glassui.solid_badge(img, bcx, bcy, br, self.look_name)
+        px = (self._screen().width - W) // 2
+        py = self._work_bottom() - h - U(10) - S
+        g.paint(px, py, W, h, radius=U(24), decorate=deco, solid=True)
+        self._close_widgets(bcx, bcy, br)
+        self.curtain.place()
+        bg = g.colour_at(ex, cy - U(3), ex + U(30), cy + U(3))
+        self.entry.configure(bg=bg, disabledbackground=bg, fg=lk.text)
+        c.delete("entry")
+        c.create_window(ex, cy - eh / 2, window=self.entry, anchor="nw", width=ew, height=eh, tags=("ui", "entry"))
+        c.tag_raise("send")
+        if keep is not None:
+            self.entry.delete(0, "end")
+            self.entry.insert(0, keep)
+            self.entry.icursor("end")
+        self._send_state()
+
+    def _close_widgets(self, cx: float, cy: float, r: float):
+        """The little × on the bar's corner, and pulling the bar down (from any empty part of it) to put it away. Ctrl
+        twice, the hotkey or the tray icon bring it back."""
+        g, c, U = self.bar_g, self.bar_g.c, self._u
+        fill = glassui._hex(glassui.SOLID["light" if self.look_name == "light" else "dark"])
+        c.create_oval(cx - r + 1, cy - r + 1, cx + r - 1, cy + r - 1, fill=fill, outline=fill, tags=("ui", "closebtn"))
+        item = g.glyph(cx, cy, "close", 7, self.lk.faint, tags=("closebtn",))
+        g._clickable("closebtn", self.dock_close, item, self.lk.text, self.lk.faint)
+        st = {"y0": None}
+
+        def down(e):
+            cur = c.gettags("current")
+            st["y0"] = e.y_root if (not cur or "glass" in cur) else None      # only an empty part of the bar
+
+        def move(e):
+            if st["y0"] is not None and e.y_root - st["y0"] >= U(30):
+                st["y0"] = None
+                self.dock_close()
+        c.bind("<ButtonPress-1>", down)
+        c.bind("<B1-Motion>", move)
+
+    def dock_close(self):
+        self.docked = False
+        self.curtain.hide_all()
+        if self._mode == "bar":
+            self._mode = "idle"
+        self._hide(self.bar)
+
+    def _maybe_widen(self):
+        """Grow the bar once the text no longer fits; shrink back when it is cleared."""
+        if self._mode != "bar":
+            return
+        t = self._entry_text()
+        want = self.BAR_W_WIDE if self._measure(self.f_bar, t) > self._u(self.BAR_W_SMALL - 150) else self.BAR_W_SMALL
+        if want != getattr(self, "_bar_w", self.BAR_W_SMALL):
+            self._paint_bar(want)
+            self.entry.focus_set()
+        # a sentence too long for the bar rises into the curtain, which keeps showing it as it grows
+        cur = self.curtain
+        too_long = self._measure(self.f_bar, t) > self._u(self.BAR_W_WIDE - 170)
+        if too_long and not cur.is_open:
+            cur.open(auto=True)
+        if cur.is_open:
+            cur.set_draft(t)
+            if cur.auto and not too_long:
+                cur.close_soon(2500)
+
+    # ---- the dock: the bar never goes away. It says what Mickey is doing, in its own text, and its send button turns
+    # into Stop while Mickey works. Typing into it while Mickey works corrects the task.
+    def dock_show(self):
+        first = not getattr(self, "dock_mode", False)
+        self.dock_mode = True
+        self.docked = True
+        if not self.bar.winfo_viewable():
+            self.show_bar(0, 0)
+        if first:
+            self._keep_on_top()
+            self.root.after(2500, lambda: self._show_tip(5000))        # once, so the drag-up is discovered
+
+    def _keep_on_top(self):
+        """Other always-on-top windows (a video, a game launcher) can cover it: put it back in front every second.
+        The frosted glass is a picture of what is behind the bar, so when that changes it is taken again (at most
+        every 2 s, and only when the picture really differs)."""
+        try:
+            if getattr(self, "docked", False):
+                for w in (self.bar,) + ((self.curtain.win,) if self.curtain.is_open else ()):
+                    if not w.winfo_viewable():
+                        w.deiconify()
+                    _to_top(w)
+        except Exception:  # noqa: BLE001
+            pass
+        self.root.after(1000, self._keep_on_top)
+
+    # icon on the bar's left for each state: (glyph, colour key). Idle is the microphone.
+    DOCK_ICON = {"eye": ("eye", "accent"), "idle": ("mic", "subtle"), "always": ("mic", "accent"), "listening": ("mic", "accent"), "thinking": ("sparkle", "accent"),
+                 "acting": ("sparkle", "accent"), "locked": ("lock", "accent"), "confirm": ("warning", "warn"),
+                 "ask": ("help", "accent"), "choices": ("list", "accent"), "plan": ("list", "accent"),
+                 "done": ("check", "accent"), "error": ("warning", "warn"), "stopped": ("stop", "subtle"),
+                 "info": ("bulb", "accent")}
+
+    # Only the outline and the icon take the state's colour; the bar itself stays as it is. Idle keeps the usual look.
+    STATE_COLOUR = {"eye": "#2dd4bf", "always": "#3b82f6", "listening": "#3b82f6", "thinking": "#a78bfa", "acting": "#3b82f6", "locked": "#22d3ee",
+                    "confirm": "#f59e0b", "ask": "#f59e0b", "choices": "#f59e0b", "plan": "#f59e0b",
+                    "done": "#22c55e", "error": "#ef4444", "stopped": "#94a3b8", "info": "#3b82f6"}
+
+    def bar_status(self, text: str, working: Optional[bool] = None, icon: Optional[str] = None,
+                   clear_ms: int = 0):
+        """Puts a message in the bar (its faint text) and sets the left icon. Everything Mickey says goes here."""
+        self._status = " ".join((text or "").split())[:110]
+        repaint = False
+        if working is not None and working != getattr(self, "_working", False):
+            self._working = working
+            repaint = True
+        icon = icon or ("acting" if getattr(self, "_working", False) else "idle")
+        if getattr(self, "_locked", False) and icon in ("acting", "thinking"):
+            icon = "locked"
+        if icon != getattr(self, "_bar_icon", "idle"):
+            self._bar_icon = icon
+            repaint = True
+        if repaint:
+            if not self._entry_text():
+                self._placeholder = True
+            self._paint_bar(getattr(self, "_bar_w", self.BAR_W_SMALL))
+        if self._placeholder:
+            self._set_placeholder()
+        if getattr(self, "_status_after", None):
+            self.root.after_cancel(self._status_after)
+            self._status_after = None
+        if clear_ms:
+            self._status_after = self.root.after(clear_ms, self._status_reset)
+
+    def say(self, text: str):
+        """Records something Mickey said in the chat. One too long for the bar makes the curtain rise to show it."""
+        self.curtain.add("mickey", text)
+        if self._measure(self.f_bar, text) > self._u(getattr(self, "_bar_w", self.BAR_W_SMALL) - 150):
+            self.curtain.open(auto=True)
+            self.curtain.close_soon(12000)
+
+    def _status_reset(self):
+        self._status_after = None
+        if not getattr(self, "_working", False) and getattr(self, "_bar_q", None) is None:
+            self.bar_status("", working=False, icon="idle")
+
+    def _bar_question(self, kind: str, text: str, data=None):
+        """A question from Mickey, answered in the bar: Enter = yes / send, Esc = no / stop."""
+        self._bar_q = (kind, data)
+        self.say(text)
+        self.bar_status(text, icon=kind)
+        self._mode = "bar"
+        self.bar.after(30, self._grab_focus)
+
+    def _bar_answer(self, value):
+        q, self._bar_q = getattr(self, "_bar_q", None), None
+        if q is None:
+            return False
+        kind, data = q
+        self.clear_badges()
+        if kind == "plan" or kind == "ask" or kind == "confirm":
+            self._reply(value)
+        elif kind == "choices":
+            if value is None:
+                self._reply(None)
+            else:
+                self._pick(value)
+        elif kind == "offer":
+            cb = getattr(self, "_card_cb", None)
+            self._card_cb = None
+            if cb:
+                (cb[0] if value else cb[1])()
+        self._set_placeholder("")
+        self.bar_status("", icon="acting" if getattr(self, "_working", False) else "idle")
+        return True
+
+    def _dock_handle(self, kind: str, d: dict) -> bool:
+        """With the dock, everything Mickey shows is words and an icon in the bar: no capsules, cards, toasts, rings
+        or frames over the screen. True = handled here."""
+        if kind == "bar":
+            if not getattr(self, "docked", False):
+                self.dock_show()                       # closed with ×: Ctrl twice, the hotkey or the tray bring it back
+            self.bar.deiconify()
+            self.bar.lift()
+            _to_top(self.bar)
+            self._mode = "bar"
+            self._bar_shown_at = time.monotonic()
+            self.bar.after(30, self._grab_focus)
+            if d.get("text"):
+                self._clear_placeholder()
+                if getattr(self, "_live_words", False):           # the live words become the final ones, not added to them
+                    self._live_words = False
+                    self.entry.delete(0, "end")
+                self.entry.insert(0, d["text"])
+            return True
+        if kind == "words":                             # what you are saying, written in the bar as you say it
+            if self._placeholder or getattr(self, "_live_words", False) or not self._entry_text():
+                self._clear_placeholder()
+                self.entry.delete(0, "end")
+                self.entry.insert(0, d.get("text", ""))
+                self.entry.configure(fg=self.lk.text)
+                self._live_words = True
+            return True
+        if kind == "heard":
+            self._live_words = False
+            self._clear_placeholder()
+            self.entry.delete(0, "end")
+            self.entry.insert(0, d.get("text", ""))
+            self.bar_status("", icon="idle")
+            if d.get("run"):
+                self.root.after(700, self._submit)
+            return True
+        if kind == "hide_bar":
+            self.hide_bar()
+            return True
+        if kind == "state":
+            st = d.get("state")
+            if st in ("thinking", "acting"):
+                self.bar_status(d.get("text", "") or "Working…", working=True, icon=st)
+            elif st == "listening":
+                self.bar_status(d.get("text", "") or "Listening…", icon="listening")
+            elif st == "previewing":
+                self.bar_status(d.get("text", ""), icon="plan")
+            elif st == "asking":
+                if getattr(self, "_bar_q", None) is None:
+                    self._bar_question("ask", f"{d.get('text', '')}  (type, Enter · Esc stops)")
+            elif st == "stopped":
+                self._bar_q = None
+                self.clear_badges()
+                self.bar_status(d.get("text", "Stopped."), working=False, icon="stopped", clear_ms=4000)
+            return True
+        if kind == "step":
+            self.bar_status(d.get("desc", ""), working=True, icon="acting")
+            return True
+        if kind == "result":
+            if not d.get("ok"):
+                self.bar_status(f"{d.get('how', 'That did not work')}. Trying another way.", icon="acting")
+            return True
+        if kind == "lock":
+            self._locked = bool(d.get("locked"))
+            self.bar_status("Your mouse is locked while I work · Esc stops me" if self._locked else self._status,
+                            icon="locked" if self._locked else None)
+            return True
+        if kind == "confirm":
+            self._bar_question("confirm", f"{d.get('desc', '')}? {d.get('reason', '')}  Enter = do it · Esc = no")
+            return True
+        if kind == "plan":
+            steps = d.get("steps") or []
+            self._bar_question("plan", f"{d.get('summary', '')} ({len(steps)} steps)  Enter = go · Esc = cancel")
+            return True
+        if kind == "choices":
+            opts = d.get("options", [])
+            self.show_choices_badges(opts)
+            lst = "  ".join(f"{o['mark']} {o['label'][:18]}" for o in opts[:5])
+            self._bar_question("choices", f"{d.get('question', 'Which one?')}  {lst}  (type a number)", opts)
+            return True
+        if kind == "guide":
+            self.bar_status(d.get("desc", ""), icon="info", clear_ms=5000)
+            return True
+        if kind == "done":
+            self._bar_q = None
+            self.clear_badges()
+            secs = d.get("ms", 0) / 1000.0
+            meta = f"  ·  {secs:.1f} s" if secs else ""
+            self.say(d.get("summary", "Done."))
+            self.bar_status(d.get("summary", "Done.") + meta, working=False, icon="done" if d.get("ok") else "error",
+                            clear_ms=6000)
+            return True
+        if kind == "error":
+            self.say(d.get("text", "Something went wrong."))
+            self.bar_status(d.get("text", "Something went wrong."), working=False, icon="error", clear_ms=7000)
+            return True
+        if kind == "toast":
+            t = d.get("text", "")
+            meta = d.get("meta", "")
+            if d.get("ok") is False:
+                self.say(f"{t} {meta}".strip())            # the whole message, readable in the curtain
+            self.bar_status(f"{t} · {meta}" if meta and d.get("meta") not in ("microphone", "voice") else t,
+                            icon="error" if d.get("ok") is False else "info", clear_ms=5000)
+            return True
+        if kind == "idle":
+            self._bar_q = None
+            if getattr(self, "_live_words", False):                   # words that never became a request: gone with the listening
+                self._live_words = False
+                self.entry.delete(0, "end")
+                self._set_placeholder()
+            if getattr(self, "_bar_icon", "idle") == "listening" and self._lock_state() == "off":
+                self.bar_status("", working=False, icon="idle")      # the listening ended (or was cancelled): blue off
+            elif getattr(self, "_working", False):
+                self.bar_status(self._status, working=False, icon="idle", clear_ms=6000)
+            return True
+        if kind == "always":                           # always-listening really is on (or really is off)
+            mode = d.get("mode") or ("listen" if d.get("on") else "off")
+            if mode != self._lock_state():
+                self._apply_mode(mode)
+            return True
+        if kind in ("frame", "offer_always", "offer_answer", "level"):
+            return True                                # nothing floats over the screen any more
+        return False
+
+    def show_choices_badges(self, options: list):
+        """The numbers on the candidates themselves stay: they point at the things on screen you are choosing from."""
+        self.clear_badges()
+        self._choices = options
+        for o in options[:9]:
+            r = Rect.from_list(o["rect"])
+            b = _make_overlay(self.root)
+            lb = tk.Label(b, text=str(o["mark"]), font=self.f_badge, fg="#ffffff", bg=self.lk.accent, padx=8, pady=1)
+            lb.pack()
+            lb.bind("<Button-1>", lambda e, m=o["mark"]: self._bar_answer(m))
+            b.geometry(f"+{max(0, r.left - 10)}+{max(0, r.top - 10)}")
+            b.deiconify()
+            b.lift()
+            self._badges.append(b)
+
+    def _escape(self):
+        if getattr(self, "_bar_q", None) is not None:
+            self._bar_answer(None)
+        elif getattr(self, "_working", False) and not self._entry_text():
+            self.on_stop()
+        else:
+            self.hide_bar()
+
+    def _mic_click(self):
+        if getattr(self, "_eye_on", False):         # the third eye is on: one tap on the mic turns it off
+            self._request_eye(False)
+            return
+        if self._lock_state() != "off":          # listening all the time: one tap on the mic ends it
+            self._request_mode("off")
+            return
+        fn = getattr(self, "on_mic", None)
+        if callable(fn):
+            if not getattr(self, "docked", False):
+                self.hide_bar()
+            else:                                # it answers the finger at once; Mickey's own state then confirms or springs it back
+                if getattr(self, "_bar_icon", "idle") == "listening":
+                    self.bar_status("", icon="idle")
+                elif getattr(self, "_bar_icon", "idle") == "idle":
+                    self._mic_hide_tip_now()
+                    self.bar_status("Listening…", icon="listening")
+            fn()
+        else:
+            self.toast_show("Voice isn't set up yet", "Install the voice add-on to talk to Mickey.", ok=False, feedback=False)
+
+    # ---- the lock. Off; "listen" (the mic dragged up: the microphone stays open); "full" (the lock: the microphone stays
+    # open AND your mouse is held until Esc).
+    def _lock_state(self) -> str:
+        return getattr(self, "_lock_mode", "off")
+
+    def _apply_mode(self, mode: str):
+        self._lock_mode = mode
+        if mode == "off" and getattr(self, "_bar_icon", "idle") == "listening":
+            self._bar_icon = "idle"                    # turning listening off turns the blue off with it, in the same repaint
+            self._status = ""
+        self._paint_bar(getattr(self, "_bar_w", self.BAR_W_SMALL))
+        if self._placeholder:
+            self._set_placeholder()
+        if mode == "full":
+            self._hint_flip = False
+            self._rotate_hint()
+
+    def _draw_eye(self, tag: str, cx: float, cy: float, d: float):
+        """An eye on its side (the third eye is the vertical one): an almond standing up with its iris, in black."""
+        import math
+        c, U = self.bar_g.c, self._u
+        hh, hw = d * 0.34, d * 0.2                        # half height, half width of the almond
+        pts = []
+        for i in range(0, 25):
+            t = -1 + i / 12
+            pts += [cx + hw * (1 - t * t) ** 0.9, cy + t * hh]
+        for i in range(0, 25):
+            t = 1 - i / 12
+            pts += [cx - hw * (1 - t * t) ** 0.9, cy + t * hh]
+        c.create_polygon(*pts, fill="", outline="#000000", width=max(2, U(2)), joinstyle="round", tags=("ui", tag))
+        r = d * 0.085
+        c.create_oval(cx - r, cy - r, cx + r, cy + r, fill="#000000", outline="", tags=("ui", tag))
+
+    def _request_eye(self, on: bool):
+        """The mic dragged left: the third eye (where you look) on, or off again. Mickey answers with an "eye" event."""
+        fn = getattr(self, "on_eye", None)
+        if not callable(fn):
+            self.toast_show("The third eye isn't set up", "Install it with: pip install -e \".[eye]\"", ok=False, feedback=False)
+            return
+        if on:
+            self.bar_status("Starting the third eye…", icon="idle")
+        fn(on)
+
+    def _eye_event(self, d: dict):
+        """What the app says about the third eye: starting, calibrating (the dots), on, off, or a plain-words error."""
+        st = d.get("state")
+        if st == "dot":
+            self._eye_dot(d)
+            return
+        if st == "on":
+            self._eye_on = True
+            self._eye_close_dots()
+            self.bar_status(d.get("text") or self.EYE_ON, icon="idle")
+            self._gaze_tick()
+        elif st in ("off", "error"):
+            self._eye_on = False
+            self._eye_close_dots()
+            self._gaze_hide()
+            self.bar_status(d.get("text", "") if st == "error" else "", icon="error" if st == "error" else "idle", clear_ms=6000 if st == "error" else 0)
+            if st == "error" and d.get("text"):
+                self.say(d["text"])
+        elif st == "starting":
+            self.bar_status(d.get("text", "Starting the third eye…"), icon="idle")
+        self._paint_bar(getattr(self, "_bar_w", self.BAR_W_SMALL))      # the mic button becomes the eye, or the mic again
+        if self._placeholder:
+            self._set_placeholder()
+        self._eye_pick()
+
+    EYE_ON = "Third eye on · tap to stop"
+
+    # -- the dot that shows where Mickey thinks you are looking: faint, click-through, only while the third eye is on
+    def _gaze_tick(self):
+        j = getattr(self, "_gaze_job", None)
+        if j is not None:
+            return
+        def tick():
+            self._gaze_job = None
+            if not getattr(self, "_eye_on", False):
+                return
+            try:
+                pt = self.eye_point() if callable(getattr(self, "eye_point", None)) else None
+                if pt is None:
+                    self._gaze_hide(keep_job=True)
+                    self._gaze_xy = None
+                else:                                              # the dot glides to the estimate instead of jumping to it
+                    cur = getattr(self, "_gaze_xy", None) or pt
+                    k = 1.0 if self.reduce_motion else 0.22
+                    cur = (cur[0] + (pt[0] - cur[0]) * k, cur[1] + (pt[1] - cur[1]) * k)
+                    self._gaze_xy = cur
+                    self._gaze_show(int(cur[0]), int(cur[1]))
+            except Exception as e:  # noqa: BLE001
+                log.debug("gaze dot: %s", e)
+            self._gaze_job = self.root.after(33, tick)
+        self._gaze_job = self.root.after(0, tick)
+
+    def _gaze_show(self, x: int, y: int):
+        from . import companion as comp, glass
+        from PIL import Image, ImageDraw, ImageFilter
+        w = self.gaze_win
+        d = self._u(34)
+        if getattr(self, "_gaze_img", None) is None:
+            img = Image.new("RGBA", (d, d), (0, 0, 0, 0))
+            dr = ImageDraw.Draw(img)
+            dr.ellipse((d * 0.12, d * 0.12, d * 0.88, d * 0.88), fill=(45, 212, 191, 70))
+            img = img.filter(ImageFilter.GaussianBlur(d * 0.06))
+            dr = ImageDraw.Draw(img)
+            dr.ellipse((d * 0.30, d * 0.30, d * 0.70, d * 0.70), outline=(45, 212, 191, 190), width=max(1, d // 16))
+            self._gaze_img = img
+        px, py = int(x - d / 2), int(y - d / 2)
+        if sys.platform == "win32":
+            if not w.winfo_viewable():
+                w.deiconify()
+                w.update_idletasks()
+                glass.show_layered(int(w.wm_frame(), 16), self._gaze_img, px, py)
+                self.root.after(20, self._register_own)
+            else:
+                comp._win_move(int(w.wm_frame(), 16), px, py)
+
+    def _gaze_hide(self, keep_job: bool = False):
+        if not keep_job:
+            j = getattr(self, "_gaze_job", None)
+            if j is not None:
+                try:
+                    self.root.after_cancel(j)
+                except Exception:  # noqa: BLE001
+                    pass
+                self._gaze_job = None
+        try:
+            self.gaze_win.withdraw()
+        except Exception:  # noqa: BLE001
+            pass
+
+    # -- calibration: a dim screen with one dot at a time (the app moves it and watches your eyes)
+    def _eye_dot(self, d: dict):
+        win = getattr(self, "_eye_cal", None)
+        if d.get("done"):
+            self._eye_close_dots()
+            return
+        if win is None:
+            win = tk.Toplevel(self.root)
+            win.overrideredirect(True)
+            win.attributes("-topmost", True)
+            try:
+                win.attributes("-alpha", 0.9)
+            except Exception:  # noqa: BLE001
+                pass
+            s = self._screen()
+            win.geometry(f"{s.right}x{s.bottom}+0+0")
+            cv = tk.Canvas(win, width=s.right, height=s.bottom, bg="#0b0d12", highlightthickness=0)
+            cv.pack()
+            win.bind("<Escape>", lambda e: self._request_eye(False))
+            win.focus_force()
+            self._eye_cal, self._eye_cv = win, cv
+            _exclude_hint = getattr(glasswin, "_exclude_from_capture", None)
+            if callable(_exclude_hint):
+                _exclude_hint(win)
+        cv = self._eye_cv
+        cv.delete("all")
+        x, y, U = d["x"], d["y"], self._u
+        cv.create_text(self._screen().right // 2, self._screen().bottom // 2, text=f"Look at the dot  ({d.get('n', 1)} of {d.get('of', 9)})   ·   Esc to cancel",
+                       fill="#5b6478", font=self.f_body)
+        for r, col in ((U(26), "#16303a"), (U(16), "#1d5a68"), (U(8), "#2dd4bf")):
+            cv.create_oval(x - r, y - r, x + r, y + r, fill=col, outline="")
+        win = self._eye_cal
+        win.lift()
+        self.root.after(30, self._register_own)
+
+    def _eye_close_dots(self):
+        w = getattr(self, "_eye_cal", None)
+        if w is not None:
+            try:
+                w.destroy()
+            except Exception:  # noqa: BLE001
+                pass
+        self._eye_cal = None
+
+    def _eye_pick(self):
+        """While the third eye is on the pick's rim is teal (an LED, like the other states)."""
+        if not getattr(self, "pick_cursor", 0) or getattr(self, "_pointer_on", False):
+            return
+        if getattr(self, "_eye_on", False):
+            self._pick_face = "eye"                        # the pick shows an eye while the third eye is on
+            self._pick_t0 = time.monotonic()
+            self._pick_tick()
+        else:
+            self._pick_reset()
+
+    def _request_mode(self, mode: str):
+        """What you did (clicked the lock, dragged the mic up). It shows at once and springs back if Mickey can't do it."""
+        fn = getattr(self, "on_lock", None)
+        self._apply_mode(mode)
+        if callable(fn):
+            fn(mode)
+
+    def _rotate_hint(self):
+        """With the mouse held, the empty bar alternates how to get out (Esc) with what to say."""
+        t, self._hint_timer = getattr(self, "_hint_timer", None), None
+        if t is not None:
+            try:
+                self.root.after_cancel(t)
+            except Exception:  # noqa: BLE001
+                pass
+        if self._lock_state() != "full":
+            return
+        self._hint_flip = not getattr(self, "_hint_flip", False)
+        if self._placeholder and not getattr(self, "_status", "") and getattr(self, "_bar_q", None) is None:
+            self._set_placeholder()
+        self._hint_timer = self.root.after(3000, self._rotate_hint)
+    def _lock_click(self):
+        self._request_mode("off" if self._lock_state() == "full" else "full")
+        self.entry.focus_set()
+
+    MIC_TIP, MIC_READY = "Drag the mic up to keep listening, left for the third eye", "Release to keep listening"
+    EYE_READY = ("Release to turn the third eye on", "Release to turn the third eye off")
+
+    def _mic_gestures(self, tag: str, cx: float, cy: float, d: float):
+        """The mic: a click talks (or turns listening off); dragged up it stays open without holding the mouse. The tip is
+        in the bar's own text area, and the button itself shows the way: a shadow of it rises, nothing else opens."""
+        c, U = self.bar_g.c, self._u
+        st = {"y0": 0, "x0": 0, "drag": False, "dir": None}
+        self._mic_geo, self._mic_tag = (cx, cy, d), tag
+
+        def down(e):
+            st.update(y0=e.y_root, x0=e.x_root, drag=False, dir=None)
+            self._cancel_tip()
+
+        def move(e):
+            rise, left = st["y0"] - e.y_root, st["x0"] - e.x_root
+            if not st["drag"] and max(rise, left) > U(10):
+                st["drag"], st["dir"] = True, ("up" if rise >= left else "left")
+                self._show_tip()
+            if st["drag"]:
+                if st["dir"] == "up":
+                    self._mic_ghost_pull(rise, rise >= U(34), "up")
+                    self._mic_tip_text(self.MIC_READY if rise >= U(34) else self.MIC_TIP)
+                else:
+                    self._mic_ghost_pull(left, left >= U(34), "left")
+                    self._mic_tip_text(self.EYE_READY[1 if getattr(self, "_eye_on", False) else 0] if left >= U(34) else self.MIC_TIP)
+
+        def up(e):
+            rise, left = st["y0"] - e.y_root, st["x0"] - e.x_root
+            moved = abs(e.x_root - st["x0"]) + abs(e.y_root - st["y0"])
+            self._hide_tip()
+            if st["drag"] and st["dir"] == "up" and rise >= U(34) and self._lock_state() == "off":
+                self._request_mode("listen")
+            elif st["drag"] and st["dir"] == "left" and left >= U(34):
+                self._request_eye(not getattr(self, "_eye_on", False))
+            elif not st["drag"] and moved < U(8):
+                self._mic_click()
+            st["drag"] = False
+
+        c.tag_bind(tag, "<ButtonPress-1>", down)
+        c.tag_bind(tag, "<B1-Motion>", move)
+        c.tag_bind(tag, "<ButtonRelease-1>", up)
+        c.tag_bind(tag, "<Enter>", lambda e: (c.configure(cursor="hand2"), self._tip_soon()))
+        c.tag_bind(tag, "<Leave>", lambda e: (c.configure(cursor=""), self._cancel_tip(), None if st["drag"] else self._hide_tip()))
+
+    def _tip_soon(self, ms: int = 500):
+        self._cancel_tip()
+        if self._lock_state() == "off":
+            self._tip_after = self.root.after(ms, self._show_tip)
+
+    def _cancel_tip(self):
+        a = getattr(self, "_tip_after", None)
+        if a is not None:
+            try:
+                self.root.after_cancel(a)
+            except Exception:  # noqa: BLE001
+                pass
+            self._tip_after = None
+
+    def _show_tip(self, ms: int = 0):
+        """The words go in the bar's text area; a shadow of the mic button rises from the button itself."""
+        self._tip_after = None
+        if self._lock_state() != "off" or not self.bar.winfo_viewable() or getattr(self, "_bar_icon", "idle") != "idle":
+            return
+        self._mic_tip_text(self.MIC_TIP)
+        self._mic_ghost_start()
+        if ms:
+            self.root.after(ms, self._hide_tip)
+
+    def _mic_hide_tip_now(self):
+        self._cancel_tip()
+        self._mic_ghost_stop()
+        self._mic_hint = None
+
+    def _hide_tip(self):
+        self._cancel_tip()
+        self._mic_ghost_stop()
+        self._mic_tip_text(None)
+
+    def _mic_tip_text(self, text):
+        self._mic_hint = text
+        if self._placeholder and not getattr(self, "_status", "") and getattr(self, "_bar_q", None) is None:
+            self._set_placeholder()
+
+    def _mic_ghost_start(self):
+        """A shadow of the mic button lifts off it and fades, again and again: the button is showing which way to drag."""
+        self._mic_ghost_stop()
+        if getattr(self, "_mic_geo", None) is None:
+            return
+        self._ghost_pull = None
+        self._ghost_t = 0
+        self._ghost_tick()
+
+    def _mic_ghost_pull(self, rise: float, ready: bool, direction: str = "up"):
+        """While you drag: the shadow follows your hand (up, or left for the third eye), as far as the bar's own frame allows."""
+        self._ghost_pull = (rise, ready, direction)
+
+    def _ghost_tick(self):
+        g = self.bar_g
+        geo = getattr(self, "_mic_geo", None)
+        if geo is None:
+            return
+        c, U = g.c, self._u
+        cx, cy, d = geo
+        panel = "#%02x%02x%02x" % glassui.SOLID["light" if g.theme == "light" else "dark"]
+        c.delete("micghost")
+        pull = getattr(self, "_ghost_pull", None)
+        side = pull is not None and pull[2] == "left"
+        if pull is not None:
+            lift, a = min(pull[0], U(40)) * 0.5, (0.9 if pull[1] else 0.55)
+        else:
+            p = (self._ghost_t % 80) / 80.0
+            lift, a = (1 - (1 - p) ** 3) * d * 0.55, 0.6 * min(1.0, p * 5) * min(1.0, (1 - p) * 3)
+            self._ghost_t += 1
+        r = d / 2
+        for k, (dy, al) in enumerate(((lift, a), (lift * 0.55, a * 0.45))):
+            col = glassui.mix(panel, self.lk.accent, al)
+            if side:
+                c.create_oval(cx - r - dy, cy - r, cx + r - dy, cy + r, fill=col, outline="", tags=("ui", "micghost"))
+            else:
+                c.create_oval(cx - r, cy - r - dy, cx + r, cy + r - dy, fill=col, outline="", tags=("ui", "micghost"))
+        c.tag_raise("micghost")
+        c.tag_raise(self._mic_tag)                       # the real button stays on top of its own shadow
+        self._ghost_job = self.root.after(16, self._ghost_tick)
+
+    def _mic_ghost_stop(self):
+        j = getattr(self, "_ghost_job", None)
+        if j is not None:
+            try:
+                self.root.after_cancel(j)
+            except Exception:  # noqa: BLE001
+                pass
+            self._ghost_job = None
+        self._ghost_pull = None
+        try:
+            self.bar_g.c.delete("micghost")
+        except Exception:  # noqa: BLE001
+            pass
+
     def _fit(self, s: str, font, width: int) -> str:
         """`s`, cut with an ellipsis to fit `width` pixels."""
         if self._measure(font, s) <= width:
@@ -763,7 +1479,7 @@ class Overlay:
         if not self._send_items:
             return
         on, off, sg = self._send_items
-        has = bool(self._entry_text())
+        has = bool(self._entry_text()) or bool(getattr(self, "_working", False))
         c = self.bar_g.c
         c.itemconfigure(on, state="normal" if has else "hidden")
         c.itemconfigure(off, state="hidden" if has else "normal")
@@ -776,9 +1492,18 @@ class Overlay:
         self._submit()
 
     # the placeholder: Tk has none, so the hint is the entry's own text in a faint colour until the first key
-    def _set_placeholder(self):
+    def _hint(self) -> str:
+        """The faint line in an empty bar: with the lock on it tells you the word that wakes Mickey."""
+        mode = self._lock_state()
+        if getattr(self, "_mic_hint", None) and mode == "off":
+            return self._mic_hint
+        if mode == "full":
+            return self.WAKE_HINT if getattr(self, "_hint_flip", False) else self.LOCK_HINT
+        return self.WAKE_HINT if mode == "listen" else self.PLACEHOLDER
+
+    def _set_placeholder(self, text: Optional[str] = None):
         self.entry.delete(0, "end")
-        self.entry.insert(0, self.PLACEHOLDER)
+        self.entry.insert(0, text or getattr(self, "_status", "") or self._hint())
         self.entry.configure(fg=self.lk.faint)
         self.entry.icursor(0)
         self._placeholder = True
@@ -876,26 +1601,53 @@ class Overlay:
     def hide_bar(self):
         self._cancel_reveal()
         self._autorun = False
+        if getattr(self, "docked", False):
+            # the dock stays: it only empties, and gives the keyboard back to the app you were in
+            self._set_placeholder()
+            self._send_state()
+            if self._paint_w_small():
+                self._paint_bar(self.BAR_W_SMALL)
+            return
         if self._mode == "bar":
             self._mode = "idle"
         self._hide(self.bar)
+
+    def _paint_w_small(self) -> bool:
+        return getattr(self, "_bar_w", self.BAR_W_SMALL) != self.BAR_W_SMALL
 
     def _maybe_hide_on_blur(self):
         try:
             focused = self.root.focus_get()
         except Exception:  # noqa: BLE001
             focused = None
+        if getattr(self, "docked", False):
+            return
         if self._mode == "bar" and focused is None and time.monotonic() - self._bar_shown_at > 0.6:
             self.hide_bar()
 
     def _submit(self):
         self._cancel_reveal()
         text = self._entry_text()
+        q = getattr(self, "_bar_q", None)
+        if q is not None:                       # Mickey asked something in the bar: this is the answer
+            kind = q[0]
+            if kind in ("confirm", "plan", "offer"):
+                self._bar_answer(True if not text or text.lower() in ("y", "yes", "ok", "go", "do it") else None)
+            elif kind == "choices":
+                if text.strip().isdigit():
+                    self._bar_answer(int(text.strip()))
+                return
+            elif text:
+                self._bar_answer(text)
+            return
         if not text:
             return
         if not self._history or self._history[-1] != text:
             self._history.append(text)
         self._hist_i = len(self._history)
+        self.curtain.add("you", text)
+        self.curtain.set_draft("")
+        self.curtain.close_soon(2500)
         self.hide_bar()
         self.on_submit(text)
 
@@ -936,13 +1688,14 @@ class Overlay:
         h = max(U(48), self._line(self.f_body) + U(22))
         self._pill_h = h
         text = self._fit(text, self.f_body, U(420))
+        ico = U(32)
         listening = state == "listening"
         busy = state in ("acting", "thinking")
         self._stop_busy()
         g.clear()
         x = S + U(8)
-        g.image(x, S + h / 2, iconset.glass(state, U(32)), anchor="w")
-        x += U(32) + U(10)
+        g.image(x, S + h / 2, iconset.glass(state, ico), anchor="w")
+        x += ico + U(8)
         colour = {"asking": lk.warn, "done": lk.ok, "error": lk.danger}.get(state, lk.text)
         g.text(x, S + h / 2, text, self.f_body, colour, anchor="w")
         x += self._measure(self.f_body, text)
@@ -985,6 +1738,184 @@ class Overlay:
             self._busy_span = (S + h / 2, S + w - h / 2, S + h - U(4))
             c.create_line(0, 0, 0, 0, fill=lk.accent, width=U(2), capstyle="round", tags=("ui", "busy"))
             self._busy()
+
+    # ---- the mic glows while it listens (a tap, the drag-up, the lock, or "Mickey"): two soft rings that breathe
+    def _mic_glow_set(self, on: bool, cx: float, cy: float, d: float, colour: str):
+        t = getattr(self, "_mic_glow_after", None)
+        if t is not None:
+            try:
+                self.root.after_cancel(t)
+            except Exception:  # noqa: BLE001
+                pass
+            self._mic_glow_after = None
+        self._mic_rings = []
+        if not on:
+            return
+        c, U = self.bar_g.c, self._u
+        for k, grow in enumerate((U(2), U(4.5))):
+            r = d / 2 + grow
+            self._mic_rings.append(c.create_oval(cx - r, cy - r, cx + r, cy + r, outline=colour, width=U(2 - k * 0.5), tags=("ui", "micglow")))
+        self._mic_glow_colour = colour
+        self._mic_glow_tick()
+
+    def _mic_glow_tick(self, i: int = 0):
+        import math
+        rings = getattr(self, "_mic_rings", [])
+        if not rings:
+            return
+        panel = "#%02x%02x%02x" % glassui.SOLID["light" if self.bar_g.theme == "light" else "dark"]
+        for k, it in enumerate(rings):
+            a = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(i / 7.0 - k * 1.1)) if not self.reduce_motion else 0.8
+            try:
+                self.bar_g.c.itemconfigure(it, outline=glassui.mix(panel, self._mic_glow_colour, a * (1 - 0.45 * k)))
+            except Exception:  # noqa: BLE001
+                return
+        self._mic_glow_after = self.root.after(40, lambda: self._mic_glow_tick(i + 1))
+
+    # ---- the pointer's own voice. The bar is the remote control ("Ask Mickey anything"); the pointer is Mickey, so what it
+    # says comes from it, in the first person, next to your mouse arrow: a glow while it listens, "Yes?", what it heard.
+    # The names: the BAR is the remote control, the PICK is the pointer (all the animation lives in it: listening bars, the
+    # thinking ring, the tick), the CAPSULE is only words coming out of the pick. It follows the pick and grows as the words stream in.
+    _POINTER_FACE = {"listening": "listening", "thinking": "thinking", "acting": "acting", "done": "done", "error": "error",
+                     "stopped": "stopped", "asking": "asking"}
+
+    def _pointer_say(self, d: dict):
+        t = getattr(self, "_pointer_timer", None)
+        if t is not None:
+            try:
+                self.root.after_cancel(t)
+            except Exception:  # noqa: BLE001
+                pass
+            self._pointer_timer = None
+        text, state = d.get("text", ""), d.get("state", "listening")
+        if len(text) > 44:                                  # the newest words matter most: keep the end
+            text = "…" + text[-43:].lstrip()
+        face = self._POINTER_FACE.get(state, "idle")
+        if getattr(self, "pick_cursor", 0):                 # ONE pick: the mouse pointer itself changes its face
+            if face != getattr(self, "_pick_face", None) or getattr(self, "_pick_job", None) is None:
+                self._pick_face = face
+                self._pick_t0 = time.monotonic()
+                self._pick_tick()
+        else:                                               # no pick pointer installed: a small pick beside the arrow
+            c = getattr(self, "companion", None)
+            if c is not None:
+                try:
+                    if c.face != face or not c.visible:
+                        c.show_face(face)
+                        self.root.after(20, self._register_own)
+                except Exception as e:  # noqa: BLE001
+                    log.warning("pick face failed: %s", e)
+        self._capsule_show(text)
+        self._pointer_on = True
+        self._pointer_follow()
+        ms = int(d.get("ms", 0) or 0)
+        if ms:
+            self._pointer_timer = self.root.after(ms, self._pointer_hide)
+
+    def _pick_tick(self):
+        """Draws the pointer's current face, and again a few times a second while the face moves (voice bars, turning ring)."""
+        self._pick_job = None
+        if not getattr(self, "_pointer_on", False) and getattr(self, "_pick_face", None) is None:
+            return
+        from . import pointer as pointer_mod
+        face = getattr(self, "_pick_face", "idle")
+        t = 0.3 if self.reduce_motion else time.monotonic() - getattr(self, "_pick_t0", time.monotonic())
+        eye = bool(getattr(self, "_eye_on", False))
+        pointer_mod.set_face(face, t, getattr(self, "_pick_level", 0.5), self.pick_cursor, self._lock_state() != "off", eye)
+        if (face in ("listening", "thinking", "asking") or face == "eye") and not self.reduce_motion:
+            self._pick_job = self.root.after(50, self._pick_tick)
+
+    def _pick_reset(self):
+        """The pointer back to the plain pick."""
+        j = getattr(self, "_pick_job", None)
+        if j is not None:
+            try:
+                self.root.after_cancel(j)
+            except Exception:  # noqa: BLE001
+                pass
+            self._pick_job = None
+        if getattr(self, "_pick_face", None) is not None:
+            self._pick_face = None
+            from . import pointer as pointer_mod
+            pointer_mod.install(self.pick_cursor)
+        if getattr(self, "_eye_on", False) and getattr(self, "pick_cursor", 0):
+            self._pick_face = "eye"                        # back to the eye pick, with the third eye's teal rim
+            self._pick_t0 = time.monotonic()
+            self._pick_tick()
+
+    def _capsule_show(self, text: str):
+        """Just words on a flat capsule. No icon, no glow, no button: nothing but the text."""
+        g, U, S = self.pill_g, self._u, glasswin.S
+        h = max(U(30), self._line(self.f_body) + U(10))
+        text = self._fit(text, self.f_body, U(420))
+        self._stop_busy()
+        self._meter_on = False
+        self._waves.pop("pill", None)
+        g.clear()
+        w = int(self._measure(self.f_body, text) + U(26))
+        g.text(S + U(13), S + h / 2, text, self.f_body, self.lk.text, anchor="w")
+        x, y = self._capsule_xy(w, h)
+        g.paint(x, y, w, h, radius=h // 2, solid=True)
+        self._capsule_wh = (w, h)
+        if not self.pill.winfo_viewable():
+            self._show(self.pill)
+            self.root.after(20, self._register_own)
+
+    def _capsule_xy(self, w: int, h: int) -> tuple[int, int]:
+        """Right of the pick, which sits just below-right of the arrow; flips to the left or up at the screen's edge."""
+        try:
+            cx, cy = self.p.cursor_pos() if self.p is not None else self.root.winfo_pointerxy()
+        except Exception:  # noqa: BLE001
+            cx, cy = self.root.winfo_pointerxy()
+        U, s, m = self._u, self._screen(), glasswin.S
+        x, y = (cx + U(26), cy + U(16)) if getattr(self, "pick_cursor", 0) else (cx + U(52), cy + U(22))
+        if x + w > s.right - m:
+            x = cx - U(20) - w
+        if y + h > s.bottom - m:
+            y = cy - U(20) - h
+        return int(max(m, x)), int(max(m, y))
+
+    def _pointer_follow(self):
+        """Keeps the pick and its capsule on the mouse arrow while they are shown."""
+        if getattr(self, "_follow_job", None) is not None or not getattr(self, "_pointer_on", False):
+            return
+
+        def tick():
+            self._follow_job = None
+            if not getattr(self, "_pointer_on", False):
+                return
+            try:
+                c = getattr(self, "companion", None)
+                if c is not None and c.visible:
+                    cx, cy = self.p.cursor_pos() if self.p is not None else self.root.winfo_pointerxy()
+                    c.follow(cx, cy)
+                if self.pill.winfo_viewable() and getattr(self, "_capsule_wh", None):
+                    x, y = self._capsule_xy(*self._capsule_wh)
+                    self.pill.geometry(f"+{x - glasswin.S}+{y - glasswin.S}")
+            except Exception as e:  # noqa: BLE001
+                log.debug("pointer follow: %s", e)
+            self._follow_job = self.root.after(16, tick)
+        self._follow_job = self.root.after(0, tick)
+
+    def _pointer_hide(self):
+        self._pointer_timer = None
+        was = getattr(self, "_pointer_on", False)
+        self._pointer_on = False
+        j = getattr(self, "_follow_job", None)
+        if j is not None:
+            try:
+                self.root.after_cancel(j)
+            except Exception:  # noqa: BLE001
+                pass
+            self._follow_job = None
+        self.pill_hide()
+        self._pick_reset()
+        c = getattr(self, "companion", None)
+        if was and c is not None and not getattr(self, "pick_cursor", 0):
+            try:
+                c.hide()
+            except Exception as e:  # noqa: BLE001
+                log.warning("pick hide failed: %s", e)
 
     def _busy(self, i: int = 0):
         """Google's indeterminate progress: a short light sliding along the bottom of the pill while Mickey works."""
@@ -1395,6 +2326,21 @@ class Overlay:
             self._prompt = d["prompt"]
         if kind in ("done", "idle") or (kind == "state" and d.get("state") == "stopped"):
             self._dismiss_prompts()
+        if kind in ("done", "idle", "error") or (kind == "state" and d.get("state") == "stopped"):
+            if getattr(self, "_pointer_on", False):
+                self._pointer_hide()                     # a finished or stopped task leaves nothing of the pointer's tag behind
+        if kind == "level" and getattr(self, "_pointer_on", False) and getattr(self, "companion", None) is not None:
+            self._pick_level = float(d.get("level", 0.0))                 # the pick's bars follow your voice, docked or not
+            if getattr(self, "companion", None) is not None and not getattr(self, "pick_cursor", 0):
+                self.companion.set_level(self._pick_level)
+        if kind == "eye":                                 # the third eye: camera on, calibration dots, the gaze dot
+            self._eye_event(d)
+            return
+        if kind in ("pointer", "pointer_hide"):          # the pointer is Mickey: it speaks for itself, even with the dock
+            self._pointer_say(d) if kind == "pointer" else self._pointer_hide()
+            return
+        if getattr(self, "dock_mode", False) and self._dock_handle(kind, d):
+            return
         if kind == "bar":
             self.show_bar(*d["at"], context_label=d.get("label", ""), suggestions=d.get("suggestions"),
                           text=d.get("text", ""))
@@ -1486,6 +2432,8 @@ class Overlay:
         c = getattr(self, "companion", None)
         if c is None:
             return
+        if getattr(self, "dock_mode", False):
+            return                                  # with the dock nothing chases the pointer: the bar says it all
         try:
             if what == "fly":
                 c.fly_to(rect, state, linger_ms)
