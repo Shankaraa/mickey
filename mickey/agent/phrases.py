@@ -15,7 +15,9 @@ from dataclasses import dataclass
 from typing import Optional
 
 _WORDS = {"zero": "0", "oh": "0", "one": "1", "two": "2", "three": "3", "four": "4", "for": "4", "five": "5", "six": "6",
-          "seven": "7", "eight": "8", "nine": "9"}
+          "seven": "7", "eight": "8", "nine": "9",
+          # what a poor microphone writes instead (only ever compared with the random code, so a stray word can't match it)
+          "to": "2", "too": "2", "won": "1", "ate": "8", "tree": "3", "free": "3", "fore": "4", "nein": "9", "sicks": "6"}
 
 
 @dataclass(frozen=True)
@@ -42,6 +44,9 @@ def _add(phrases: str, spec: Spec) -> None:
 # -- moving around
 for _p, _dy in (("down|go down|move down|scroll", -3), ("up|go up|move up", 3)):
     _add(_p, _S("scroll", _dy, "Scroll " + ("down" if _dy < 0 else "up"), ))
+_add("scroll down|scroll down a bit|page down", _S("scroll", -3, "Scroll down"))
+_add("scroll up|scroll up a bit|page up", _S("scroll", 3, "Scroll up"))
+_add("go back|back|navigate back", _S("key", "alt+left", "Back", browser=True))
 _add("top|go to top|go to the top|scroll to top|scroll to the top", _S("key", "ctrl+home", "Top"))
 _add("bottom|go to bottom|go to the bottom|scroll to bottom|scroll to the bottom", _S("key", "ctrl+end", "Bottom"))
 _add("left|move left", _S("key", "left", "Left", bare=False))
@@ -63,7 +68,8 @@ _add("close window|close this window|close the window|close this", _S("key", "al
 _add("delete|delete this|delete that|delete it|delete the file|delete file|delete this file|delete the selected file",
      _S("key", "delete", "Delete", code=True))
 # -- keys by name
-_add("enter|press enter|submit|confirm", _S("key", "enter", "Enter"))
+_add("enter|press enter", _S("key", "enter", "Enter"))
+_add("submit|confirm", _S("key", "enter", "Submit", bare=False))      # a video saying "confirm" must not press Enter
 _add("yes|okay|accept", _S("key", "enter", "Enter", bare=False))
 _add("no|decline", _S("key", "esc", "Escape", bare=False))
 _add("tab|next field", _S("key", "tab", "Tab", bare=False))
@@ -101,6 +107,7 @@ for _p, _k, _c, _n in (("volume up|louder", "volumeup", "Volume up", 5), ("volum
     _add(_p, Spec((("key", _k),) * _n, _c, bare=_p not in ("play|pause|play pause",)))
 # -- settings pages (Windows ms-settings links) and folders
 _SETTINGS = {
+    "blue tooth": "bluetooth",
     "settings": "", "bluetooth": "bluetooth", "wifi": "network-wifi", "wi-fi": "network-wifi", "network": "network",
     "airplane mode": "network-airplanemode", "flight mode": "network-airplanemode",
     "brightness": "display", "display": "display", "screen": "display", "night light": "nightlight", "night mode": "nightlight",

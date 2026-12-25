@@ -311,9 +311,11 @@ class App:
             log.info("heard while busy, ignored: %r", text[:80])
             return
         from .agent import phrases
-        if self.cfg.voice.require_wake_word and phrases.is_bare_command(text):
-            log.info("heard a short command, running: %r", text[:60])      # "down", "go back", "bluetooth": no wake word needed
-            self.ui.post("heard", {"text": text.strip(), "run": True})
+        from .voice import _heard_as
+        fixed = _heard_as(text.strip())                # "scrolled down", "go bag": what a poor microphone writes
+        if self.cfg.voice.require_wake_word and phrases.is_bare_command(fixed):
+            log.info("heard a short command, running: %r", fixed[:60])      # "down", "go back", "bluetooth": no wake word needed
+            self.ui.post("heard", {"text": fixed, "run": True})
             return
         if self.cfg.voice.require_wake_word:           # like "Alexa": only a sentence that starts with "Hey Mickey" counts
             from .voice import _wake_heard, clean_command

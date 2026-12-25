@@ -40,14 +40,15 @@ def voice_installed() -> bool:
 
 
 # ------------------------------------------------------------------------------------------------ the meter
-def rms_db(block) -> float:
+def rms_db(block, floor_db: float = None) -> float:
     """Loudness of one block of float audio in dBFS (0 = full scale), floored at FLOOR_DB."""
     import numpy as np
+    lo = FLOOR_DB if floor_db is None else floor_db
     a = np.asarray(block, dtype=np.float64).reshape(-1)
     if a.size == 0:
-        return FLOOR_DB
+        return lo
     r = float(np.sqrt(np.mean(a * a)))
-    return max(FLOOR_DB, 20.0 * math.log10(r)) if r > 0 else FLOOR_DB
+    return max(lo, 20.0 * math.log10(r)) if r > 0 else lo
 
 
 class LevelMeter:
@@ -313,9 +314,16 @@ class Talk:
         """Always listen: the microphone stays open and every sentence comes back through on_text, until always_stop().
         False if the microphone can't be opened."""
         self.always_stop()
+        check = None
+        if self._stream_factory is None:             # the real microphone: also listen to what the speakers are doing
+            from . import speakers
+            w = speakers.watch()
+            check = w.playing
+            if not w.available:
+                log.warning("can't read the speaker level here, so a video or call can't be told apart from you")
         try:
             self._always = Listener(self._stt_raw, on_text, self.on_level, self._stream_factory,
-                                    on_partial=lambda t: self.on_partial and self.on_partial(t, True))
+                                    on_partial=lambda t: self.on_partial and self.on_partial(t, True), speaker_check=check)
         except Exception as e:  # noqa: BLE001
             log.warning("always listen unavailable: %s", e)
             self._always = None
@@ -372,8 +380,8 @@ class Segmenter:
     background, and ends after `silence_s` of quiet. A short pre-roll keeps the first syllable. Feed it blocks; it hands
     back one float32 array per utterance (or None)."""
 
-    def __init__(self, start_db: float = -42.0, margin_db: float = 12.0, silence_s: float = 0.8, min_s: float = 0.4,
-                 max_s: float = 15.0, preroll_s: float = 0.3):
+    def __init__(self, start_db: float = -62.0, margin_db: float = 12.0, silence_s: float = 0.8, min_s: float = 0.4,
+                 max_s: float = 15.0, preroll_s: float = 0.3, warm_s: float = 0.6):
         self.start_db, self.margin_db = start_db, margin_db
         per = SAMPLE_RATE / BLOCK
         self.silence_n, self.min_n, self.max_n = int(silence_s * per), int(min_s * per), int(max_s * per)
@@ -386,6 +394,7 @@ class Segmenter:
         self._speech: list = []
         self._quiet = 0
         self._voiced = 0
+        self._warm = int(warm_s * per)    # the first 0.6 s only listens to the room, so a fan is never mistaken for a voice
 
     def _learn(self, db: float) -> None:
         """The background level is the quiet fifth of the last 5 s. It follows a fan or a noisy mic up and down by itself,
@@ -393,14 +402,18 @@ class Segmenter:
         self._hist.append(db)
         del self._hist[:-self._hist_n]
         self._since += 1
-        if len(self._hist) >= self._hist_n // 5 and self._since >= 5:
+        if (len(self._hist) >= self._hist_n // 5 and self._since >= 5) or (self._warm > 0 and len(self._hist) >= 8 and self._since >= 4):
             self._since = 0
             srt = sorted(self._hist)
             self.floor = srt[len(srt) // 5]
 
     def feed(self, block):
-        db = rms_db(block)
+        db = rms_db(block, -90.0)           # a very quiet microphone sits below the meter's -60 dB floor
         self._learn(db)
+        if self._warm > 0 and not self._speech:
+            self._warm -= 1
+            self._pre = (self._pre + [block])[-self.pre_n:]
+            return None
         loud = db > max(self.start_db, self.floor + self.margin_db)
         if self._speech:
             loud = db > self.floor + self.margin_db * 0.6          # inside a sentence: anything clearly above the room still counts
@@ -432,12 +445,14 @@ class Listener:
     def __init__(self, transcribe: Callable, on_text: Callable[[str], None], on_level: Optional[Callable[[float], None]] = None,
                  stream_factory=None, once: bool = False, timeout: float = 0.0, segmenter: Optional[Segmenter] = None,
                  on_partial: Optional[Callable[[str], None]] = None, partial_s: float = 0.35,
-                 on_final: Optional[Callable[[], None]] = None):
+                 on_final: Optional[Callable[[], None]] = None,
+                 speaker_check: Optional[Callable[[float], Optional[bool]]] = None):
         import queue
+        self.speaker_check = speaker_check       # (seconds) -> True if the computer's own speakers were playing meanwhile
         self._transcribe, self.on_text, self.on_level = transcribe, on_text, on_level
         self.on_partial, self.partial_s, self._last_partial, self.on_final = on_partial, partial_s, 0.0, on_final
         self.once, self.timeout = once, timeout
-        self.seg = segmenter or Segmenter()
+        self.seg = segmenter or Segmenter(warm_s=0.0 if once else 0.6)     # a tap is you pressing a button: no warm-up
         self.paused = threading.Event()          # while set, what is heard is dropped (Mickey is busy working)
         self._q: "queue.Queue" = queue.Queue()
         self._stop = threading.Event()
@@ -493,6 +508,15 @@ class Listener:
                 log.info("heard %.1fs of speech but Mickey is busy, dropped", len(audio) / SAMPLE_RATE)
             if audio is None or self.paused.is_set():
                 continue
+            if self.speaker_check is not None:
+                secs = len(audio) / SAMPLE_RATE
+                try:
+                    from_speakers = self.speaker_check(secs + 1.0)
+                except Exception:  # noqa: BLE001
+                    from_speakers = None
+                if from_speakers:                    # the computer was playing sound: a video or a call, not the user
+                    log.info("heard %.1fs while the speakers were playing: dropped, not transcribed", secs)
+                    continue
             if self.on_final is not None:
                 try:
                     self.on_final()

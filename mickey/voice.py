@@ -27,7 +27,7 @@ SAMPLE_RATE = 16000
 # "export invoice 1003" (tested on a real machine). It only biases spelling; it never adds words.
 VOCAB_HINT = "Mickey, export invoice 1003 as a PDF. Click the Save button. Open the File menu. Type your name."
 
-_WAKE = re.compile(r"^\W*(?:(?:hey|hi|ok|okay|hello|name|a)[\s,]+)?(?:mickey|mickie|micky|mikey)[\s,:.!-]*", re.I)
+_WAKE = re.compile(r"^\W*(?:(?:[a-z]{1,6})[\s,]+)?(?:mickey|mickie|micky|mikey|mikki|mic[\s-]key)[\s,:.!-]*", re.I)   # "Play Mickey": any short word before the name
 _FILLER = re.compile(r"^\s*(?:please|um+|uh+|so|can you|could you|i want you to|i'd like you to)[\s,]+", re.I)
 
 
@@ -222,6 +222,7 @@ def clean_command(text: str, wake=None) -> str:
             break
         t = t2
     t = t.strip(" \t\r\n.,;!?")
+    t = re.sub(r"[\s,.]+(?:thank you|thanks|please)[\s.!]*$", "", t, flags=re.I) if " " in t else t     # a polite tail is not part of the task
     return (t[:1].lower() + t[1:]) if t else ""
 
 
@@ -297,11 +298,38 @@ _KEYS = {"escape": "esc", "esc": "esc", "return": "enter", "enter": "enter", "ta
 _COUNT_HOMOPHONES = {"to": "two", "too": "two", "for": "four", "won": "one", "ate": "eight", "tree": "three"}
 
 
+_SOUNDS_LIKE = (                      # what a poor microphone or an accent writes for these exact short commands
+    (re.compile(r"^(?:scrolled|scrawl|scrawled|skroll|scrol|scroll to|scrolling|scroll of)\b", re.I), "scroll"),
+    (re.compile(r"^(scroll)\s+(?:dawn|doun|downe|dun|town)\b", re.I), r"\1 down"),
+    (re.compile(r"^(scroll)\s+(?:app|op|uh|of)[\s.!]*$", re.I), r"\1 up"),
+    (re.compile(r"^go\s*(?:bag|bark|bach|buck)[\s.!]*$", re.I), "go back"),
+    (re.compile(r"^goback[\s.!]*$", re.I), "go back"),
+    (re.compile(r"^(?:pagedown|page dawn)[\s.!]*$", re.I), "page down"),
+    (re.compile(r"^pageup[\s.!]*$", re.I), "page up"),
+)
+
+
+def _heard_as(t: str) -> str:
+    """Only the START of a short sentence or the whole of it is rewritten, and only into the same command, so a long
+    request that happens to contain these words is left alone."""
+    if len(t.split()) > 6:
+        return t
+    for rx, to in _SOUNDS_LIKE:
+        t2 = rx.sub(to, t, count=1)
+        if t2 != t:
+            t = t2
+    return t
+
+
 def spoken_to_text(text: str) -> str:
     """Rewrites how people say a command into how the instant-command parser reads it: "press control S" becomes
     "press ctrl+s", "scroll down for" becomes "scroll down four". Anything that is not one of these is returned
     unchanged, so a normal request is never altered."""
     t = " ".join((text or "").split())
+    t = _heard_as(t)
+    m = re.match(r"^(?:press\s+)?((?:(?:control|ctrl|alt|shift|windows)\s+)+[a-z0-9])$", t, re.I)
+    if m:                                                    # "control S" said on its own
+        t = "press " + m.group(1)
     m = re.match(r"^(press|hit|push)\s+(.+)$", t, re.I)
     if m:
         words = [w for w in re.split(r"[\s+\-]+|\bplus\b", m.group(2).strip(" .,!?").lower()) if w and w != "plus"]
@@ -322,7 +350,7 @@ def _wake_heard(text: str, wake=None) -> bool:
     A trained profile (see `mickey wake train`) adds the way this person's voice gets written down."""
     if wake is not None:
         return wake.matches(text)
-    if re.match(r"^\W*(?:[a-z]{1,6}[\s,.]+)?(?:mickey|mickie|micky|mikey|mikki|mickey's)\b", text or "", re.I):
+    if re.match(r"^\W*(?:[a-z]{1,6}[\s,.]+)?(?:mickey|mickie|micky|mikey|mikki|mickey's|mic[\s-]key)\b", text or "", re.I):
         return True
     # an accent or a quiet voice writes the name down differently ("Miki", "Mickie's", "Nicky", "Mick"): the first word
     # or the second (after "hey") that sounds close enough, but never a real name that is not ours
@@ -338,7 +366,7 @@ def _wake_heard(text: str, wake=None) -> bool:
 
 
 _NOT_MICKEY = {"mike", "mark", "mac", "max", "milk", "make", "mix", "mic", "mini", "nick", "nicole", "mickel", "miguel", "mia",
-               "micah", "mica", "mikael", "nike", "nice", "nicely", "nine", "night", "mice", "mine", "micro", "name", "now", "next", "more", "move", "might", "mind", "my", "me"}
+               "micah", "mica", "michael", "mickael", "mikhail", "mitchell", "mickelson", "nikki", "nicki", "nikita", "mackie", "macky", "mickel", "mikael", "nike", "nice", "nicely", "nine", "night", "mice", "mine", "micro", "name", "now", "next", "more", "move", "might", "mind", "my", "me"}
 
 
 _PAUSE = re.compile(r"^(?:pause|pause it|pause that|hold on|hold it|hang on|wait|wait a (?:second|sec|moment|minute)|"
