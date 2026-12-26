@@ -12,6 +12,8 @@ Licence: Apache-2.0
 - Models: any OpenAI-compatible server (DeepSeek, OpenAI, OpenRouter, Ollama, vLLM, llama.cpp, LM Studio). None is called tested until someone sends a report.
 - Safety: delete, pay, submit, overwrite and closing always ask first; send asks unless the user's own words asked to send or reply. Esc stops everything. Long jobs lock the mouse behind a visible box.
 - New: instant voice commands (about 460 everyday phrases, no model), "Hey Mickey" always-listening when the mic is dragged up, a one-step open for web addresses and known apps, an experimental webcam gaze hint (the third eye, off by default, pictures never leave the computer), and faster screen reading (one accessibility request per window; Chrome 0.35 s instead of 0.83 s on one laptop).
+- Mouse and keyboard: click, double-click, right-click, hover, drag, scroll and type with the real pointer; 68 built-in shortcuts on Windows (56 on Linux) that are only used where they mean the request (no Ctrl+B in a browser, no Ctrl+C in a terminal).
+- Offline: with a model on the computer (Ollama, vLLM, llama.cpp, LM Studio) Mickey works with the Wi-Fi off. Voice-to-text (faster-whisper; 75 MB model downloaded once), screen reading, shortcuts and repeated tasks all run locally.
 - Privacy: voice is turned into text on your computer. Screenshots are off by default. No cookies or trackers on the website.
 - MCP: `mickey mcp` exposes observe/find/act tools to MCP clients such as Claude Desktop.
 - Status: early alpha. Run on real Windows 11 and Linux X11 desktops and a simulated one. First packaged release: v0.1.0, for Windows and Linux; voice not tried with a real microphone.
