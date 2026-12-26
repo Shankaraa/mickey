@@ -220,6 +220,34 @@ gate, a new model provider) please open an issue first so we can agree on the pl
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for the longer guide. Mickey can control a real mouse and keyboard, so please read its
 safety notes before touching the safety gate or input code. To report a vulnerability privately, see [SECURITY.md](../SECURITY.md).
 
+## Use Mickey from Claude and other AI tools (MCP)
+
+Mickey is also an MCP server, so Claude Desktop, Claude Code or any other MCP client can use it as eyes and hands on your
+Windows or Linux desktop. The client's model does the thinking; Mickey reads the screen, moves the pointer, and keeps its
+safety gate and kill switch.
+
+| Tool | What it does |
+|---|---|
+| `observe` | The foreground window as a numbered list of controls (id, role, name, value, position). Read-only |
+| `find` | Ranks controls for a description, such as "the Save button". Read-only |
+| `act` | One click, double-click, right-click, typing, key or scroll on a control. The reply carries the new screen, so the client rarely needs to observe again. Risky actions are refused with the reason, so the human does them |
+| `do` | A whole task through Mickey's own loop. Off unless you set `MICKEY_MCP_ALLOW_DO=1` |
+
+**Add it to Claude Code:** `claude mcp add mickey -- python -m mickey mcp` (run from your clone, after `pip install -e .`).
+**Add it to Claude Desktop:** in its MCP settings, a server with the command `python` and the arguments `-m mickey mcp`, with
+`PYTHONPATH` set to your clone if Mickey isn't installed.
+
+**Measured (26 Dec 2026, one Windows 11 laptop, Calculator):** a client speaking the same stdio protocol as Claude asked for
+7 + 5. Starting the server took 1.6 s; reading the whole window took 0.13&ndash;0.21 s (83 controls); finding a button about
+0.01 s; each click about 0.8 s, including the visible pointer moving there and Mickey checking that the click worked. The
+display read 12. Asking for Alt+F4 was refused: "Needs the human". The client's own thinking time comes on top of this and
+depends on the model; it wasn't part of this test.
+
+**MCP or Mickey's own loop?** Through MCP a strong model like Claude plans every step, which helps on unfamiliar or tricky
+tasks, but each step costs a full model turn. Mickey's own loop is quicker for everyday tasks: it answers many steps from
+memory or instant commands with no model call, and asks its model only when it has to. Use MCP when you are already working
+in Claude and want it to reach into your desktop apps.
+
 ## Reference
 
 <details>

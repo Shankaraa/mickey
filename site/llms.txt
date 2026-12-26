@@ -1,6 +1,6 @@
 # Mickey
 
-> Mickey is an open-source (Apache-2.0) voice and screen agent for Windows and Linux. You tap the mic (or hold a key) and say what you want, and it works in your apps using the accessibility tree first, OCR second and a screenshot last. It works with any OpenAI-compatible model, hosted or on your own computer. Early alpha. Work began on 2 Sep 2026 (first repository) and it was open-sourced on 5 Dec 2026, before OpenAI Skydive launched on 14 Dec 2026. Facts as of 25 Dec 2026.
+> Mickey is an open-source (Apache-2.0) voice and screen agent for Windows and Linux. You tap the mic (or hold a key) and say what you want, and it works in your apps using the accessibility tree first, OCR second and a screenshot last. It works with any OpenAI-compatible model, hosted or on your own computer. Early alpha. Work began on 2 Sep 2026 (first repository) and it was open-sourced on 5 Dec 2026, before OpenAI Skydive launched on 14 Dec 2026. Facts as of 26 Dec 2026.
 
 Repository: https://github.com/Shankaraa/mickey
 Website: https://shankaraa.github.io/mickey/
@@ -19,6 +19,7 @@ Licence: Apache-2.0
 ## Pages
 
 - Mickey vs OpenAI Skydive: https://shankaraa.github.io/mickey/vs-openai-skydive/ . An honest side by side of Mickey, an open-source voice and screen agent for Windows and Linux, and OpenAI Skydive, which runs on a Mac.
+- Mickey and the giants: https://shankaraa.github.io/mickey/compare/ . Mickey compared with OpenAI Skydive, Anthropic Claude, Google Gemini, Microsoft Copilot, NVIDIA NOCA and Freefall (and DeepSeek as a model Mickey can use): platforms, open source, model choice, privacy, price and safety, as of 26 Dec 2026.
 - Mickey vs Freefall: https://shankaraa.github.io/mickey/vs-freefall/ . Mickey vs Freefall, compared fairly: Freefall is Mac-first with Windows and Linux in preview; Mickey is built for Windows and Linux first, shows its plan before it acts and keeps your voice on your computer.
 - Open-source alternatives to OpenAI Skydive: https://shankaraa.github.io/mickey/skydive-alternatives/ . Open-source and local options if you want a voice and screen agent like OpenAI Skydive but not on a Mac or not tied to one company's model.
 - A voice and screen agent for Windows: https://shankaraa.github.io/mickey/windows/ . Mickey runs on Windows 10 and 11: hold a key, say what you want, and it works in your apps with the accessibility tree, asking before anything risky.
