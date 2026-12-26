@@ -193,6 +193,7 @@ def _make_overlay(root, *, focus: bool = False):
             w.attributes("-type", "dialog" if focus else "tooltip")
         except Exception:  # noqa: BLE001
             pass
+    w.protocol("WM_DELETE_WINDOW", lambda: None)     # Alt+F4 would destroy the surface for good while Mickey runs on without it
     w.withdraw()
     return w
 
@@ -304,6 +305,7 @@ class Overlay:
     def _build_bar(self):
         lk = self.lk
         self.bar = _make_overlay(self.root, focus=True)
+        self.bar.protocol("WM_DELETE_WINDOW", self.dock_close)         # put away, like its ×: Ctrl twice brings it back
         self.bar_g = self._glass(self.bar)
         # the arrow above it, and the curtain that rises from the arrow
         self.curtain = Curtain(self, _make_overlay(self.root))

@@ -46,6 +46,15 @@ class TestMicToggle(unittest.TestCase):
         self.assertEqual(self.ov._bar_icon, "idle")
         self.assertEqual(self.calls, ["mic", "mic"])
 
+    def test_alt_f4_puts_the_bar_away_and_it_comes_back(self):
+        hwnd = int(self.ov.bar.wm_frame(), 16)
+        ctypes.windll.user32.SendMessageW(ctypes.c_void_p(hwnd), 0x0010, 0, 0)          # WM_CLOSE, what Alt+F4 sends
+        self.ov.root.update()
+        self.assertTrue(self.ov.bar.winfo_exists())
+        self.assertFalse(self.ov.docked)
+        self.ov._handle("bar", {"at": (0, 0)})
+        self.assertTrue(self.ov.docked)
+
     def test_listening_that_ends_by_itself_turns_the_blue_off(self):
         self.ov._handle("state", {"state": "listening", "text": "Listening"})
         self.ov.root.update()
