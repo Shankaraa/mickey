@@ -119,7 +119,7 @@ def how(theme: str) -> Image.Image:
     img = k.canvas(900, theme)
     y = k.para(img, W // 2, 143, "Every request goes through the same steps, and every action passes one safety gate before it touches your screen.",
                theme, LEAD - 5, 1520)        # no title: the section opens straight on its sentence
-    k.columns(img, y + 50, [("Hearing", "Hold a key and talk, or type. Your voice becomes text on your computer."),
+    k.columns(img, y + 50, [("Hearing", "Tap the mic and talk, or type. Your voice becomes text on your computer."),
                             ("Seeing", "It reads the app's controls: accessibility, OCR and a pixel detector."),
                             ("Deciding", "Memory of a run you approved first, then a quick local choice, then your model."),
                             ("Acting", "The real mouse and keyboard, in any app. Then it checks the result.")],
@@ -224,7 +224,7 @@ def safety(theme: str) -> Image.Image:
     img = k.canvas(1000, theme)
     y = section_head(img, theme, "You stay in charge",
                      "Mickey moves a real mouse, so safety comes first. These always ask you first, and name the exact button.")
-    chips = ["Delete", "Send", "Pay", "Submit", "Overwrite"]
+    chips = ["Delete", "Pay", "Submit", "Overwrite", "Close"]
     cw, ch, gap = 236, 80, 24
     x = (W - (len(chips) * cw + (len(chips) - 1) * gap)) // 2
     cy = y + 80
@@ -233,7 +233,9 @@ def safety(theme: str) -> Image.Image:
         ImageDraw.Draw(img).ellipse((x + 40, cy - 8, x + 56, cy + 8), fill=t["red"])
         k.text(img, (x + 74, cy), c, 30, t["ink"], "Semibold", anchor="lm")
         x += cw + gap
-    b = k.columns(img, cy + 110, [("Esc stops it", "Or move the mouse. Any key unlocks a locked drawing."),
+    k.text(img, (W // 2, cy + 82), "Send asks too, unless your own words asked Mickey to send or reply.", COL_B, t["sub"],
+           anchor="mm")
+    b = k.columns(img, cy + 150, [("Esc stops it", "Or move the mouse. Any key unlocks a locked drawing."),
                                   ("Your voice stays here", "It is turned into text on your computer."),
                                   ("No screenshots", "Unless you switch them on yourself."),
                                   ("Local model", "With a model on your computer, nothing leaves it.")],

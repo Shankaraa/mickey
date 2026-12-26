@@ -66,7 +66,7 @@ Say or type what you want. Mickey shows you the plan, moves the real mouse in an
   <a href="https://shankaraa.github.io/mickey/#how"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/readme/how-it-works-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="assets/readme/how-it-works-light.png">
-    <img src="assets/readme/how-it-works-light.png" alt="Every request goes through the same steps, and every action passes one safety gate before it touches your screen. Hearing: hold a key and talk, or type; your voice becomes text on your computer. Seeing: it reads the app's controls through accessibility, OCR and a pixel detector. Deciding: memory of a run you approved first, then a quick local choice, then your model. Acting: the real mouse and keyboard, in any app, then it checks the result. Hear, see, decide, safety gate, act." width="100%">
+    <img src="assets/readme/how-it-works-light.png" alt="Every request goes through the same steps, and every action passes one safety gate before it touches your screen. Hearing: tap the mic and talk, or type; your voice becomes text on your computer. Seeing: it reads the app's controls through accessibility, OCR and a pixel detector. Deciding: memory of a run you approved first, then a quick local choice, then your model. Acting: the real mouse and keyboard, in any app, then it checks the result. Hear, see, decide, safety gate, act." width="100%">
   </picture></a>
 </p>
 
@@ -108,7 +108,7 @@ Say or type what you want. Mickey shows you the plan, moves the real mouse in an
   <a href="https://shankaraa.github.io/mickey/#safety"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/readme/safety-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="assets/readme/safety-light.png">
-    <img src="assets/readme/safety-light.png" alt="You stay in charge. Delete, send, pay, submit and overwrite always ask you first, and name the exact button. Esc stops it, or move the mouse; any key unlocks a locked drawing. Your voice is turned into text on your computer. No screenshots unless you switch them on. With a model on your computer, nothing leaves it." width="100%">
+    <img src="assets/readme/safety-light.png" alt="You stay in charge. Delete, pay, submit, overwrite and close always ask you first, and name the exact button. Send asks too, unless your own words asked Mickey to send or reply. Esc stops it, or move the mouse; any key unlocks a locked drawing. Your voice is turned into text on your computer. No screenshots unless you switch them on. With a model on your computer, nothing leaves it." width="100%">
   </picture></a>
   <br>
   <sub>Send asks first unless your own words asked Mickey to send or reply ("reply hi to Sam"). Delete, pay and closing always ask.</sub><br>
