@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import os
 import queue
+import re
 import sys
 import time
 from typing import Callable, Optional
@@ -831,23 +832,33 @@ class Overlay:
             self._mode = "idle"
         self._hide(self.bar)
 
-    def _maybe_widen(self):
+    def _want_width(self, icon=None) -> int:
+        """Small, unless your words (or a question or an error of Mickey's) don't fit in it."""
+        s = self._entry_text() or (getattr(self, "_status", "") if icon in self.WIDE_FOR else "")
+        return self.BAR_W_WIDE if self._measure(self.f_bar, s) > self._room(self.BAR_W_SMALL) else self.BAR_W_SMALL
+
+    def _maybe_widen(self, spoken: bool = False):
         """Grow the bar once the text no longer fits; shrink back when it is cleared."""
-        if self._mode != "bar":
+        if self._mode != "bar" and not spoken:
             return
         t = self._entry_text()
-        want = self.BAR_W_WIDE if self._measure(self.f_bar, t) > self._u(self.BAR_W_SMALL - 150) else self.BAR_W_SMALL
+        want = self._want_width()
         if want != getattr(self, "_bar_w", self.BAR_W_SMALL):
             self._paint_bar(want)
-            self.entry.focus_set()
+            if not spoken:
+                self.entry.focus_set()
+        if spoken:
+            self.root.after(30, lambda: self.entry.xview_moveto(0.0 if self._placeholder else 1.0))     # the newest words stay in sight
         # a sentence too long for the bar rises into the curtain, which keeps showing it as it grows
         cur = self.curtain
-        too_long = self._measure(self.f_bar, t) > self._u(self.BAR_W_WIDE - 170)
+        too_long = self._measure(self.f_bar, t) > self._room(self.BAR_W_WIDE)
         if too_long and not cur.is_open:
             cur.open(auto=True)
         if cur.is_open:
             cur.set_draft(t)
-            if cur.auto and not too_long:
+            if cur.auto and too_long:
+                cur._cancel_close()
+            elif cur.auto:
                 cur.close_soon(2500)
 
     # ---- the dock: the bar never goes away. It says what Mickey is doing, in its own text, and its send button turns
@@ -891,11 +902,14 @@ class Overlay:
     def bar_status(self, text: str, working: Optional[bool] = None, icon: Optional[str] = None,
                    clear_ms: int = 0):
         """Puts a message in the bar (its faint text) and sets the left icon. Everything Mickey says goes here."""
-        self._status = " ".join((text or "").split())[:110]
+        self._status = " ".join((text or "").split())[:400]
         repaint = False
         if working is not None and working != getattr(self, "_working", False):
             self._working = working
             repaint = True
+        want = self._want_width(icon)
+        if want != getattr(self, "_bar_w", self.BAR_W_SMALL):
+            self._bar_w, repaint = want, True
         icon = icon or ("acting" if getattr(self, "_working", False) else "idle")
         if getattr(self, "_locked", False) and icon in ("acting", "thinking"):
             icon = "locked"
@@ -915,11 +929,31 @@ class Overlay:
             self._status_after = self.root.after(clear_ms, self._status_reset)
 
     def say(self, text: str):
-        """Records something Mickey said in the chat. One too long for the bar makes the curtain rise to show it."""
+        """Records something Mickey said in the chat. It never opens the chat: that is for you to do (the arrow). By
+        itself the chat opens for one thing only, your own words when they no longer fit in the bar."""
         self.curtain.add("mickey", text)
-        if self._measure(self.f_bar, text) > self._u(getattr(self, "_bar_w", self.BAR_W_SMALL) - 150):
-            self.curtain.open(auto=True)
-            self.curtain.close_soon(12000)
+
+    @staticmethod
+    def _brief(summary: str) -> str:
+        """A result as the bar shows it: "Done: scroll down. (instant, 121.3 ms)" is "Scroll down". The chat keeps it whole."""
+        s = re.sub(r"\s*\([^()]*\b\d+(?:\.\d+)?(?:e[+-]?\d+)? ms\)\s*$", "", summary or "")
+        s = re.sub(r"^Done: (?=\S)", "", s)
+        return s[:1].upper() + s[1:]
+
+    WIDE_FOR = ("confirm", "plan", "ask", "choices", "error", "done")        # worth a wider bar when they don't fit; the rest is cut
+
+    NOT_WORDS = 172                                                  # the bar's buttons and edges, on the way to the words' width
+
+    def _room(self, width: Optional[int] = None) -> int:
+        """How many pixels of words the bar holds (at this width, or now)."""
+        return self._u((width or getattr(self, "_bar_w", self.BAR_W_SMALL)) - self.NOT_WORDS)
+
+    def _bar_line(self, s: str) -> str:
+        """What Mickey says, cut to fit the bar. The keys that answer a question ("Enter = go") are never cut off."""
+        m = re.search(r"\s*(Enter = .*|\(type[^()]*\))$", s)
+        tail = "  " + m[1] if m else ""
+        head = s[:m.start()] if m else s
+        return self._fit(head, self.f_bar, max(self._u(60), self._room() - self._measure(self.f_bar, tail))) + tail
 
     def _status_reset(self):
         self._status_after = None
@@ -992,6 +1026,7 @@ class Overlay:
                     self._live_words = False
                     self.entry.delete(0, "end")
                 self.entry.insert(0, d["text"])
+                self._maybe_widen(spoken=True)
             return True
         if kind == "words":                             # what you are saying, written in the bar as you say it
             if self._placeholder or getattr(self, "_live_words", False) or not self._entry_text():
@@ -1000,6 +1035,7 @@ class Overlay:
                 self.entry.insert(0, d.get("text", ""))
                 self.entry.configure(fg=self.lk.text)
                 self._live_words = True
+                self._maybe_widen(spoken=True)
             return True
         if kind == "heard":
             self._live_words = False
@@ -1007,6 +1043,7 @@ class Overlay:
             self.entry.delete(0, "end")
             self.entry.insert(0, d.get("text", ""))
             self.bar_status("", icon="idle")
+            self._maybe_widen(spoken=True)
             if d.get("run"):
                 self.root.after(1 if d.get("fast") else 700, self._submit)        # a short command runs now; a request can be read first
             return True
@@ -1064,9 +1101,9 @@ class Overlay:
             self._bar_q = None
             self.clear_badges()
             secs = d.get("ms", 0) / 1000.0
-            meta = f"  ·  {secs:.1f} s" if secs else ""
+            meta = f"  ·  {secs:.1f} s" if secs >= 1 else ""
             self.say(d.get("summary", "Done."))
-            self.bar_status(d.get("summary", "Done.") + meta, working=False, icon="done" if d.get("ok") else "error",
+            self.bar_status(self._brief(d.get("summary", "Done.")) + meta, working=False, icon="done" if d.get("ok") else "error",
                             clear_ms=6000)
             return True
         if kind == "error":
@@ -1077,7 +1114,7 @@ class Overlay:
             t = d.get("text", "")
             meta = d.get("meta", "")
             if d.get("ok") is False:
-                self.say(f"{t} {meta}".strip())            # the whole message, readable in the curtain
+                self.say(f"{t} {meta}".strip())            # the whole message, there to read when you open the chat
             self.bar_status(f"{t} · {meta}" if meta and d.get("meta") not in ("microphone", "voice") else t,
                             icon="error" if d.get("ok") is False else "info", clear_ms=5000)
             return True
@@ -1087,6 +1124,7 @@ class Overlay:
                 self._live_words = False
                 self.entry.delete(0, "end")
                 self._set_placeholder()
+                self._maybe_widen(spoken=True)
             if getattr(self, "_bar_icon", "idle") == "listening" and self._lock_state() == "off":
                 self.bar_status("", working=False, icon="idle")      # the listening ended (or was cancelled): blue off
             elif getattr(self, "_working", False):
@@ -1359,7 +1397,7 @@ class Overlay:
         self._request_mode("off" if self._lock_state() == "full" else "full")
         self.entry.focus_set()
 
-    MIC_TIP, MIC_READY = "Drag the mic up to keep listening, left for the third eye", "Release to keep listening"
+    MIC_TIP, MIC_READY = "Pull up: listen · left: third eye", "Release to keep listening"
     EYE_READY = ("Release for the third eye", "Release: third eye off")
     GEAR_MIDDLE = "Up: listen · Left: third eye"
 
@@ -1635,7 +1673,7 @@ class Overlay:
 
     def _set_placeholder(self, text: Optional[str] = None):
         self.entry.delete(0, "end")
-        self.entry.insert(0, text or getattr(self, "_gear_text", None) or getattr(self, "_status", "") or self._hint())
+        self.entry.insert(0, self._bar_line(text or getattr(self, "_gear_text", None) or getattr(self, "_status", "") or self._hint()))
         self.entry.configure(fg=self.lk.faint)
         self.entry.icursor(0)
         self._placeholder = True

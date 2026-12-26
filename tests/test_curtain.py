@@ -17,7 +17,7 @@ class _Ov:
 def _curtain():
     c = Curtain.__new__(Curtain)
     c.ov = _Ov()
-    c.messages, c.draft, c.is_open = [], "", False
+    c.messages, c.draft, c.is_open, c.auto = [], "", False, False
     return c
 
 
