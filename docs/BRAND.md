@@ -2,10 +2,9 @@
 
 **Meet Mickey. Say it. Mickey does it.**
 
-Mickey's mark is **a brown guitar pick with an M, leaning a little to the left**. A pick is the small thing you hold to
-make something play. Mickey is the small thing that does the clicking and typing while you stay in charge. It points at
-one spot, so it works as a pointer, and the lean makes it read like one. The M is hand-drawn, and the yellow circle
-behind it is the pick's single point of light.
+Mickey's mark is **a guitar pick of black glass with a round lens, and a white M on the lens**. A pick is the small thing
+you hold to make something play. Mickey is the small thing that does the clicking and typing while you stay in charge. It
+points at one spot, so it works as a pointer. The M is hand-drawn, and the lens is Mickey's face: it shows every state.
 
 The pick is the whole identity: the app icon, the state icons, the on-screen pointer, the README, the social card and the
 animation. The earlier pixel-mouse artwork has been removed from the repository (it remains in git history) and is not
@@ -18,12 +17,12 @@ real interface, and very little else.
 
 - **Two themes, equal weight.** A soft white (warm paper, a whisper of peach at the edges) and a soft black (warm near-black).
   Every picture exists in both, and the README switches between them with the reader's own setting.
-- **One lit object.** The pick is rendered as a physical thing at display sizes: a bevelled body lit from the top left, a
-  gold disc that glows like a jewel, the M inlaid in dark ink, a soft shadow. At icon sizes it is the
-  flat version (`make_brand.py`).
+- **One lit object.** The pick is rendered as a physical thing: black glass with a soft highlight, a thin edge light, and a
+  round lens that lights up. It is drawn by `assets/build/glass_pick.py` at every size, from the README to the 28 px icons.
 - **A close-up of the product.** A light or dark panel that bleeds off the edge, one highlighted row, and a label pill with a
   tiny waveform. Black on the white theme, white on the black one.
-- **One accent.** Gold, used sparingly. Orange only for "needs you".
+- **Colour means something.** The pick is black and white; colour appears only on the lens and edge light, and only to say
+  something: orange "needs you", green done, red went wrong, blue fast mode, teal the third eye.
 - **Restraint.** No stickers, no badges on top of badges, no starfield, no more than a handful of things on screen.
 
 ## The word "Mickey"
@@ -40,15 +39,14 @@ real interface, and very little else.
 
 | Part | Value |
 |---|---|
-| Pick brown | `#B07A58` |
-| Light edge | white at 20 %, on the left |
-| Circle gold | `#FFCE54` |
-| M ink | slate `#434A54` |
-| Lean | 8 degrees to the left (`TILT` in `assets/build/make_brand.py`) |
+| Body | black glass, a soft highlight from the top |
+| Edge light | white, or the state's colour |
+| Lens | dark with a white M when off; white when awake; the state's colour when it needs to say something |
+| Lean | none: the pick stands upright, point down |
 
-- The point is up and a little left. At every size it is the first thing you see, so the on-screen pointer rests it exactly on a target.
-- Do not recolour the pick, change the lean, or put text over it.
-- Smallest size: 24 px (state icons) or 16 px (the `.ico`). Below about 40 px the M becomes a small dark mark in a gold dot, and that is fine.
+- At every size the lens is the first thing you see, so state shows even at 28 px.
+- Do not recolour the body, add a lean, or put text over the pick.
+- Smallest size: 28 px (the overlay icons) or 16 px (the `.ico`).
 - Give it clear space of about a quarter of its width.
 
 ## Colour
@@ -59,41 +57,41 @@ real interface, and very little else.
 | Night | `#0E0C0C` to `#2A1C14` | the black theme's backdrop |
 | Ink | `#1E1611` | text on white |
 | Cream | `#F6F0E9` | text on black |
-| Gold | `#FFCE54` | the accent, the frame round the window being driven, the waveform |
-| Pick brown | `#B07A58` | the mark; the accent on light backgrounds is a deeper `#8A5A3C` |
-| Orange | `#FF8A4C` | "needs you": a question, an OK, a safety stop. Kept clear of the gold on purpose |
-| Green / Red | `#4CC38A` / `#E85A5A` | done / error |
+| Orange | `#FF8A4C` | "needs you": a question, an OK, a safety stop |
+| Green / Red | `#4CC38A` / `#E85A5A` | done / went wrong |
+| Blue | `#3A86FF` | fast mode: a practised reflex fired |
+| Teal | `#2DD4BF` | the third eye is on |
 
-The app's own interface uses the same values (`mickey/ui/theme.py`): gold on dark, brown on light, dark text on gold buttons.
+The state colours live in `TINT` in `mickey/ui/pickface.py` and `STATE_COLOUR` in `assets/build/glass_pick.py`. The app's
+older panels still use a gold accent from `mickey/ui/theme.py`.
 
 ## Voice
 
 - **Say what it does, in plain words.** Short sentences. No jargon, no hype. "Say it. Mickey does it." "Any model. You stay in charge."
 - **Never claim more than works today.** The README's "works today / experimental / vision" marks apply to every image and caption too.
 
-## States: the gold disc is the face
+## States: the lens is the face
 
-The pick never changes. Everything Mickey shows happens **inside the gold disc**, so the whole pointer says one thing at a glance,
-and there is no corner badge to cover the pick. The disc and the M are drawn a little larger than in the first sketch, so they read when
-the pick is only 32 to 64 pixels across, as a mouse pointer.
+The pick never changes. Everything Mickey shows happens **on the lens and its edge light**, so the whole pointer says one
+thing at a glance, with no corner badge to cover the pick.
 
-| State | What the disc shows | Disc colour |
+| State | What the lens shows | Colour |
 |---|---|---|
-| idle, acting | the M (the pick's own wave) | gold |
-| listening | four bars that rise and fall with your voice | gold |
-| thinking | a black ring that turns | gold |
+| off | the white M on a dark lens | white edge |
+| awake | a dark microphone on a white lens | white |
+| listening | four bars that rise and fall with your voice | white |
+| thinking | a ring that turns | white |
 | asking / confirm | an exclamation mark | orange |
 | done | a tick | green |
 | error | a cross | red |
-| stopped | a square | gold |
-| locked | a padlock | orange |
+| stopped | a square | white |
+| fast mode | a bolt | blue |
+| third eye | an eye | teal |
 
-The M is a wave, so when Mickey listens the disc becomes one: four bars that follow the microphone. Colour is never the only signal:
-every state also has words in the overlay. The glyph is dark on gold and white on orange, green and red.
+Colour is never the only signal: every state also has its own shape and words in the overlay.
 
-**One drawing path.** `mickey/ui/pickface.py` draws every face, for the icon files built by `assets/build/make_brand.py` and live for
-the on-screen pointer (bars from the microphone level, the ring turning, a tick when it finishes), so they can never drift apart. It
-needs three small files shipped in `mickey/ui/icons/`: the pick with an empty disc, the M, and the disc's position.
+**One drawing path.** `assets/build/glass_pick.py` draws every face from `mickey/ui/pickface.py`'s glyphs, for the icon files in
+`mickey/ui/icons/glass/` and for the README and website pictures, so they cannot drift apart.
 
 ## The pictures, and what they are
 

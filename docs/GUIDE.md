@@ -14,7 +14,7 @@ python -m mickey demo         # a one-minute tour on a simulated desktop: no key
 python -m mickey setup        # pick a model, once
 ```
 
-Windows and Linux installers, checked with a SHA-256 file and a build attestation, arrive with the first release. Watch the
+Windows and Linux installers, checked with a SHA-256 file and a build attestation, are on the
 [releases page](https://github.com/Shankaraa/mickey/releases). More install detail is in the [reference](#reference) at the end.
 
 ## What works today

@@ -25,7 +25,7 @@ open item below through the same five questions: does it make Mickey clearly bet
 it works, what does it cost, what must come first, and does it keep you safe? Then we ranked them. Three things
 decided most of the order:
 
-- **Nothing beats shipping.** A first release exists only as a draft, voice has never been tried with a real microphone,
+- **Nothing beats shipping.** The first release is out (v0.1.0 and v0.1.1, 25–26 Dec 2026), but voice has never been tried with a real microphone,
   and no model call has been timed on a real app. Until those are done, every other number is a guess.
 - **Speed is in the screen reads and the waiting, not the language.** On Windows Calculator a careful step spends about
   1.3 s reading the screen (two reads of about 660 ms, each made of hundreds of separate calls into the app) and about
@@ -38,7 +38,7 @@ decided most of the order:
 | # | What | Why it is here | Effort | Status |
 |---|---|---|---|---|
 | **Ship and prove** | | | | |
-| 1 | **Publish the first release**, and install it once on a clean Windows and Ubuntu machine | No download, no users; the installer and AppImage are built and checked but unpublished | S | 🧪 draft |
+| 1 | **Publish the first release**, and install it once on a clean Windows and Ubuntu machine | Published as v0.1.0 and v0.1.1 (Windows installer and zip, Linux AppImage, wheel, checksums). Not yet installed on a clean machine | S | 🧪 published |
 | 2 | **Try voice with a real person and microphone**, on Windows and Linux | "Your voice stays on your computer" is a headline promise; it must work on day one | S | 🧪 |
 | 3 | **Time every stage on real apps with a real model** (screen read, model, safety, act, settle) and publish the table | Every speed decision below depends on it; today model time is a guess | S–M | 🌠 |
 | **Fast where it actually hurts** | | | | |
@@ -130,8 +130,8 @@ real one.
 - 🌠 **Teach it by talking.** "This is the Save button" while you point at it.
 
 ### Next: easy to install, easy to trust
-- 🧪 One-line installers, a Windows installer and a Linux AppImage are built by the release workflow (unsigned; first release
-  still a draft). Next: a signed Windows installer and a clean first run: pick a model, a dry run that clicks nothing,
+- 🧪 One-line installers, a Windows installer and a Linux AppImage are built by the release workflow (unsigned; published
+  from v0.1.0). Next: a signed Windows installer and a clean first run: pick a model, a dry run that clicks nothing,
   and a demo that needs no key.
 - 🌠 A page of models people have tested (which ones handle function calling, and how fast) built from reports like the
   Qwen3 / Ollama one already sent in. See [docs/LOCAL_MODELS.md](docs/LOCAL_MODELS.md).

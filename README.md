@@ -24,7 +24,7 @@
   <a href="https://github.com/Shankaraa/mickey/actions/workflows/ci.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/Shankaraa/mickey/ci.yml?branch=main&style=flat-square&label=tests&labelColor=f2f4f8&color=3a6edc"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a6edc?style=flat-square&labelColor=f2f4f8"></a>
   <img alt="Windows and Linux" src="https://img.shields.io/badge/runs%20on-Windows%20%C2%B7%20Linux-3a6edc?style=flat-square&labelColor=f2f4f8">
-  <a href="https://github.com/Shankaraa/mickey/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Shankaraa/mickey?style=flat-square&labelColor=f2f4f8&color=3a6edc"></a>
+  <a href="https://github.com/Shankaraa/mickey"><img alt="Stars" src="https://img.shields.io/github/stars/Shankaraa/mickey?style=flat-square&labelColor=f2f4f8&color=3a6edc"></a>
 </p>
 
 <p align="center"><a href="https://shankaraa.github.io/mickey/"><b>shankaraa.github.io/mickey</b></a> · <a href="https://shankaraa.github.io/mickey/demo/"><b>See it in action</b></a> · <a href="https://shankaraa.github.io/mickey/compare/"><b>Mickey vs everyone</b></a></p>
@@ -78,7 +78,7 @@ Say or type what you want. Mickey shows you the plan, moves the real mouse in an
     <img src="assets/readme/practice-light.png" alt="Faster with practice. Controls Mickey clicks again and again become reflexes, and the lens turns blue when one fires. About 2.9 seconds for a careful click, about 0.67 seconds once it is a reflex. Experimental, off by default. Measured on Windows Calculator, one laptop." width="100%">
   </picture></a>
   <br>
-  <sub><a href="docs/MUSCLE_MEMORY.md">How we measured</a> &nbsp;·&nbsp; turn it on with <code>MICKEY_REFLEX=1</code></sub>
+  <sub><a href="docs/MUSCLE_MEMORY.md">How we measured</a> &nbsp;·&nbsp; turn it on in Settings › Memory</sub>
 </p>
 
 <br>
@@ -111,7 +111,7 @@ Say or type what you want. Mickey shows you the plan, moves the real mouse in an
   <a href="https://shankaraa.github.io/mickey/#download"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/readme/start-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="assets/readme/start-light.png">
-    <img src="assets/readme/start-light.png" alt="Try Mickey today. The demo needs no key and touches nothing on your real screen. Windows 10 and 11, Linux (X11), any OpenAI-compatible model, free and open source. Installers arrive with the first release." width="100%">
+    <img src="assets/readme/start-light.png" alt="Try Mickey today. The demo needs no key and touches nothing on your real screen. Windows 10 and 11, Linux (X11), any OpenAI-compatible model, free and open source. Installers for Windows and Linux are on the Releases page." width="100%">
   </picture></a>
 </p>
 

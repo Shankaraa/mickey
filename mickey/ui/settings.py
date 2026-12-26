@@ -81,8 +81,8 @@ ENV_KINDS = ("env_on", "env_off")
 
 
 def env_value(name: str, kind: str) -> bool:
-    v = (os.environ.get(name) or "").strip()
-    return v != "0" if kind == "env_on" else v == "1"
+    v = (os.environ.get(name) or "").strip().lower()
+    return v != "0" if kind == "env_on" else v in ("1", "true", "yes", "on")
 
 
 def mcp_command() -> str:

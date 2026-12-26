@@ -39,7 +39,7 @@ machine supports. Run the app itself as a normal desktop process, not from a bac
 
 ## Art and icons
 
-Designers are very welcome. Mickey's mark is a guitar pick with an M, and every icon is that pick with a small badge.
+Designers are very welcome. Mickey's mark is a black-glass guitar pick with an M, and every icon is that pick with a different face on its lens.
 See [`docs/BRAND.md`](docs/BRAND.md) for the rules and [`docs/ICONS.md`](docs/ICONS.md) for how to add or improve a state icon.
 
 ## Code style

@@ -273,7 +273,7 @@ def start(theme: str) -> Image.Image:
 
     def extra(img, x, y):
         y = k.bullets(img, x, y, ["Windows 10 and 11", "Linux (X11)", "Any OpenAI-compatible model", "Free and open source"], theme, 28)
-        k.text(img, (x, y + 10), "Installers arrive with the first release.", 22, t["faint"])
+        k.text(img, (x, y + 10), "Installers for Windows and Linux are on the Releases page.", 22, t["faint"])
 
     def right(img, box):
         x0, y0, x1, y1 = box

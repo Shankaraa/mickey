@@ -111,8 +111,8 @@
     <p class="caption">An illustration with made-up data, drawn in HTML. It is not a screen recording.</p>
   </section>
 
-  <section class="wrap logos" aria-label="Works with the model you pick">
-    <p class="eyebrow">Works with the model you pick</p>
+  <section class="wrap logos" aria-label="Works with the model and tools you pick">
+    <p class="eyebrow">Works with the model and tools you pick</p>
     <ul>
       <li><span class="lg" style="--m:url(assets/logos/openai.svg)"></span>OpenAI</li>
       <li><span class="lg" style="--m:url(assets/logos/deepseek.svg)"></span>DeepSeek</li>
@@ -120,7 +120,7 @@
       <li><span class="lg" style="--m:url(assets/logos/ollama.svg)"></span>Ollama</li>
       <li><span class="lg" style="--m:url(assets/logos/claude.svg)"></span>Claude Desktop</li>
     </ul>
-    <p class="fine">Any OpenAI-compatible server works. Not made, checked or endorsed by these companies; logos belong to their owners.</p>
+    <p class="fine">Any OpenAI-compatible server works, and Claude Desktop can use Mickey through MCP. Not made, checked or endorsed by these companies; logos belong to their owners.</p>
   </section>
 
   <section class="wrap block" id="how">
@@ -185,7 +185,7 @@
           <li>About <b>0.67 s</b> once it is a reflex</li>
           <li>It checks twice before it acts</li>
         </ul>
-        <p class="fine left">One click, one laptop, one app (Windows Calculator). Turn it on with <code>MICKEY_REFLEX=1</code>. <a href="https://github.com/Shankaraa/mickey/blob/main/docs/MUSCLE_MEMORY.md">How we measured</a></p>
+        <p class="fine left">One click, one laptop, one app (Windows Calculator). Turn it on in Settings, under Memory. <a href="https://github.com/Shankaraa/mickey/blob/main/docs/MUSCLE_MEMORY.md">How we measured</a></p>
       </div>
       <div class="glowbox reflex-card">
         <div class="pick mid-pick" data-pick="fast"><img src="assets/pick.png?v=3" alt="" width="150" height="150"></div>
@@ -239,21 +239,21 @@
     <span id="start"></span>
     <p class="eyebrow">Download</p>
     <h2>Try Mickey today</h2>
-    <p class="lead">The demo needs no key and touches nothing on your real screen. Installers, checked with a SHA-256 file, arrive with the first release; until then, it runs from source in a minute.</p>
+    <p class="lead">The demo needs no key and touches nothing on your real screen. Download the installer, check it against the SHA-256 file if you like, or run it from source in a minute.</p>
     <div class="cards" id="downloads">
       <article class="card" data-os="windows">
         <h3>Windows</h3>
         <p>Windows 10 or 11, 64-bit. Installs for your user only, no administrator rights.</p>
         <a class="btn primary" data-link href="https://github.com/Shankaraa/mickey/releases/latest">Download latest stable</a>
         <a class="btn ghost" href="https://github.com/Shankaraa/mickey/releases">All releases</a>
-        <p class="meta" data-meta>The installer appears here with the first release.</p>
+        <p class="meta" data-meta>The setup file from the latest release. It is not signed yet, so Windows may warn about an unknown publisher.</p>
       </article>
       <article class="card" data-os="linux">
         <h3>Linux</h3>
         <p>An x86-64 AppImage, best on X11. Run it, no install.</p>
         <a class="btn primary" data-link href="https://github.com/Shankaraa/mickey/releases/latest">Download latest stable</a>
         <a class="btn ghost" href="https://github.com/Shankaraa/mickey/releases">All releases</a>
-        <p class="meta" data-meta>The AppImage appears here with the first release. Until then, run Mickey from source with the four lines below; it takes about a minute.</p>
+        <p class="meta" data-meta>The AppImage from the latest release. Make it executable, then run it.</p>
       </article>
       <article class="card soon">
         <h3>macOS</h3>
@@ -261,7 +261,7 @@
         <a class="btn ghost" href="#source">Run from source</a>
       </article>
     </div>
-    <p class="fine" id="release-line">No release yet. <a href="https://github.com/Shankaraa/mickey/releases">Watch the releases page</a>.</p>
+    <p class="fine" id="release-line">The latest release and its checksums are on the <a href="https://github.com/Shankaraa/mickey/releases">releases page</a>.</p>
     <div class="code" id="source">
       <button class="copy" type="button" data-copy>Copy</button>
       <pre><code>git clone https://github.com/Shankaraa/mickey &amp;&amp; cd mickey
