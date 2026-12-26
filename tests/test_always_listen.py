@@ -437,6 +437,8 @@ def test_the_hint_given_to_the_speech_engine_holds_no_command():
 
 def test_app_names_written_in_two_words_or_nearly_right():
     app, posted = _app()
-    for t in ("Mickey, open note pad.", "Open note pad.", "Open down loads.", "Open Cram."):
+    for t in ("Mickey, open note pad.", "Open note pad.", "Open Cram."):
         _hear(app, t)
-    assert [t.lower().strip(".") for t in _ran(posted)] == ["open notepad", "open notepad", "open downloads", "open chrome"]
+    assert [t.lower().strip(".") for t in _ran(posted)] == ["open notepad", "open notepad", "open chrome"]
+    from mickey.voice import _heard_as
+    assert _heard_as("open down loads") == "open downloads"       # that folder opens by name on Windows only
