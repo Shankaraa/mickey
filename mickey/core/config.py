@@ -69,15 +69,15 @@ class WorldConfig:
 
 @dataclass
 class SpeedConfig:
-    """The latency profile. Off by default: the shipped settings are the safe ones for old apps.
-    lean = no cursor animation, memory writes in the background, and the click gaps below.
-    settle_ms is the wait before looking again after an action. It stays 250 until verification waits for the
-    expected change instead of a fixed time (phase L5); cutting it earlier risks reading the screen before the app
-    has redrawn and reporting a false failure."""
+    """The latency profile.
+    adaptive (on by default, every profile): after an action, watch the window instead of sleeping. Mickey looks again
+    as soon as the app has reacted and finished redrawing; when nothing changes it waits settle_ms, as before, so a
+    slow app is never read half-drawn. A window that never holds still (a video) gets at most 0.5 s per step.
+    lean (off by default) = no cursor animation, memory writes in the background, and the click gaps below."""
     lean: bool = False
     pacing_ms: float = 0.0               # gap between move/press/release in lean mode; raise it if an app misses clicks
     settle_ms: int = 250                 # fixed wait (off lean), or the "nothing changed" wait (lean, adaptive)
-    adaptive: bool = True                # lean only: watch the window and stop waiting once it has reacted and held still
+    adaptive: bool = True                # watch the window and stop waiting once it has reacted and held still
     settle_max_ms: int = 2000            # adaptive: never wait longer than this for an app that keeps changing
 
 

@@ -231,10 +231,11 @@ class _OneProgram:
         self.calls = 0
 
     def chat_json(self, msgs, max_tokens=0):
+        from mickey.bench.program_demo import is_plan_request   # answer by what was asked, not by call order
+        if is_plan_request(msgs):
+            return {"steps": ["Create a drawing using the on-screen tools"], "summary": "Draw", "risky": False}
         self.calls += 1
         if self.calls == 1:
-            return {"steps": ["Create a drawing using the on-screen tools"], "summary": "Draw", "risky": False}
-        if self.calls == 2:
             return {"type": "program", "program": self.script, "reason": "Draw from the reference"}
         return {"type": "done", "text": "Finished drawing"}
 

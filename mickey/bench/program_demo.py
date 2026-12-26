@@ -97,19 +97,26 @@ def portrait(size=(320, 240)) -> Image.Image:
     return im
 
 
+def is_plan_request(msgs) -> bool:
+    """The plan preview, as opposed to a request for the next action. Stand-in models answer by what was asked, not by
+    call order: the first step can be worked out while the plan is on screen, so the two may arrive in either order."""
+    first = msgs[0].get("content") if msgs else ""
+    return isinstance(first, str) and first.startswith("You break a user's computer task")
+
+
 class ProgramTeacher:
     """A deterministic stand-in for a planner: this script uses no app-specific code or pixel coordinates."""
     available = True
 
     def __init__(self):
-        self.calls = 0
+        self.calls = 0          # next-action requests (the plan preview isn't counted)
 
     def chat_json(self, msgs, max_tokens=0):
-        self.calls += 1
-        if self.calls == 1:
+        if is_plan_request(msgs):
             return {"steps": ["Look at the reference", "Trace it on the canvas", "Check the result"],
                     "summary": "Draw an outline using the visible canvas", "risky": False}
-        if self.calls == 2:
+        self.calls += 1
+        if self.calls == 1:
             return {"type": "program", "reason": "Trace the portrait on the canvas", "program": {
                 "steps": [
                     {"op": "capture", "window": "Reference portrait", "on": "Portrait", "as": "photo"},
@@ -146,11 +153,11 @@ class WatercolorTeacher(ProgramTeacher):
     """The same stand-in planner, answering with the washes-then-linework program."""
 
     def chat_json(self, msgs, max_tokens=0):
-        self.calls += 1
-        if self.calls == 1:
+        if is_plan_request(msgs):
             return {"steps": ["Look at the reference", "Lay soft colour washes light to dark", "Add light linework"],
                     "summary": "Paint a soft wash version of the reference", "risky": False}
-        if self.calls == 2:
+        self.calls += 1
+        if self.calls == 1:
             return {"type": "program", "reason": "Wash then linework", "program": WATERCOLOR_PROGRAM}
         return {"type": "done", "text": "Painted. Compare it with the reference before calling it a likeness."}
 

@@ -289,6 +289,9 @@ Environment variables: `MICKEY_PLATFORM` (`windows`, `linux`, `fake`), `MICKEY_H
 `MICKEY_SEND_SCREENSHOTS`, `MICKEY_DECIDE_BASE_URL`, `MICKEY_DECIDE_MODEL`, `MICKEY_DECIDE_BACKENDS`, `MICKEY_LEAN`,
 `MICKEY_UINPUT`, `MICKEY_XWAYLAND`, `MICKEY_ATSPI_PYTHON`, `MICKEY_MCP_ALLOW_DO`, `MICKEY_MCP_ALLOW_CONFIRM`.
 
+For comparing speed: `MICKEY_UIA_BATCH=0` reads Windows apps element by element instead of in one batched call, and
+`MICKEY_SPECULATE=0` stops Mickey from working out the first step while you read the plan.
+
 </details>
 
 <details>
@@ -384,7 +387,7 @@ Mickey answers each step at the cheapest level that can:
 | Tier | Signal | Cost |
 |---|---|---|
 | 0 | Cursor shape (I-beam = text, hand = link) | microseconds |
-| 1 | Accessibility tree (UI Automation / AT-SPI): role, name, value, state | 1–30 ms |
+| 1 | Accessibility tree (UI Automation / AT-SPI): role, name, value, state | about 0.1–0.5 s for a whole window on Windows (one batched read) |
 | 1.5 | Local OCR plus a heuristic widget detector, for apps with no accessibility tree | 50–300 ms |
 | 2 | Vision model, only if you enable it | 0.5–3 s |
 

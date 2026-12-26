@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import threading
 import itertools
+import os
 import time
 from collections import Counter, deque
 from dataclasses import dataclass, field
@@ -123,6 +124,14 @@ class Agent:
         self.reuse_after_s = 0.0                   # lean: the verify read of the settled screen is the next step's input
         self.reused_observations = 0
         self.reuse_still_s = 0.1                   # how long a screen must hold still before it may be reused
+        self._restless: set[int] = set()           # windows whose pixels never held still this task (see settle)
+        self.restless_max_s = 0.5                  # the most a step waits on such a window
+        # Speed of thought: while the plan is on screen for the user to read, the first step is already being worked
+        # out on the same screen. It is used only if nothing it depended on changed (see _plan); it still goes through
+        # the gate, the confirmation and the check like any other step. MICKEY_SPECULATE=0 turns it off.
+        self.speculate = os.environ.get("MICKEY_SPECULATE", "1") != "0"
+        self._spec: Optional[dict] = None
+        self.spec_stats: Counter = Counter()
         self._surprised = False                    # the last click did something its card didn't predict
         self.background_writes = False             # hand memory writes to a background thread (lean profile)
         self.settle_s = 0.25                       # pause after an action before looking again (a target for the latency work)
@@ -303,6 +312,7 @@ class Agent:
         t_start = time.perf_counter()
         self.kill.reset()     # a Stop from an earlier task (or while idle) must not cancel this one
         self._notes, self._notes_planned = [], 0
+        self._restless = set()
         self._paused.clear()
         self.progress = {"task": task.text, "step": 0, "last": ""}
         self._answer_ev.clear()
@@ -383,9 +393,13 @@ class Agent:
                 except Exception as e:  # noqa: BLE001
                     log.warning("could not close episode %s: %s", episode, e)
 
-    def _preview_plan(self, task: Task, obs: Observation, ctx: GateContext) -> bool:
-        """Shows the plan and waits for the user's go. Fills the approved targets used by the plan-drift check."""
+    def _preview_plan(self, task: Task, obs: Observation, ctx: GateContext, speculate: bool = False) -> bool:
+        """Shows the plan and waits for the user's go. Fills the approved targets used by the plan-drift check.
+        `speculate`: work out the first step at the same time (only for the plan shown before the first step)."""
         self.emit(EV_STATE, {"state": "thinking", "text": "Planning…"})
+        self._spec = None
+        if speculate:
+            self._start_first_step(task, obs)
         plan = self._interruptible(self.planner.preview, task.text, obs, self._context_text(task))
         was = self.kill.armed
         self.kill.disarm()
@@ -396,6 +410,7 @@ class Agent:
             self.kill.arm()
         self._stop_if_tripped()
         if ans is not True:
+            self._spec = None
             return False
         ctx.approved_targets = plan_terms(plan.steps, getattr(plan, "targets", ()) or (), obs.elements)
         return True
@@ -431,7 +446,7 @@ class Agent:
 
         if replay is None and single is None and not approved_plan:
             if self.planner.available:
-                if not self._preview_plan(task, obs, ctx):
+                if not self._preview_plan(task, obs, ctx, speculate=True):
                     return self._finish(episode, None, "Cancelled.", 0, t_start)
                 approved_plan = True
             elif not self._any_learned(app):
@@ -617,9 +632,14 @@ class Agent:
                     if self.adaptive_settle and a.type != "wait" and obs.screenshot is not None:
                         # a frame that may stand in for the next step's read must have been still for a while:
                         # debounced dialogs and fade-ins arrive after the first redraw
+                        # a window that never held still this task (a video, a spinner) only gets a short wait
+                        restless = win.handle in self._restless
                         st = wait_settled(lambda: self.observer.grab(win), obs.screenshot, quiet_s=self.settle_s,
-                                          max_s=self.settle_max_s, guard=self.kill.guard,
+                                          max_s=min(self.settle_max_s, self.restless_max_s) if restless
+                                          else self.settle_max_s, guard=self.kill.guard,
                                           min_still_s=self.reuse_still_s if self.reuse_after_s > 0 else 0.0)
+                        if st.reason == "still changing":
+                            self._restless.add(win.handle)
                         hint = st.shot
                     else:
                         time.sleep(self.settle_s if a.type != "wait" else 0)
@@ -970,11 +990,62 @@ class Agent:
         return self.store.count(app) > 0
 
     def _plan(self, task: Task, obs: Observation, history: list[dict]) -> Proposal:
+        spec = self._take_first_step(task, obs, history)
+        if spec is not None:
+            a, follow = spec
+            self._queued = follow
+            return Proposal(a, a.confidence, "llm")
         use_vision = obs.tiers.get("reached") in ("1.5", "2") or bool(history and not history[-1]["ok"])
         ctx = self._context_text(task, obs)
-        a = self._interruptible(self.planner.next_action, task.text, obs, history, ctx, use_vision=use_vision)
-        self._queued = list(getattr(self.planner, "followups", None) or [])
+        a, follow = self._interruptible(self._next_action, task.text, obs, history, ctx, use_vision)
+        self._queued = follow
         return Proposal(a, a.confidence, "llm")
+
+    def _next_action(self, task_text: str, obs: Observation, history: list[dict], ctx: str, use_vision: bool):
+        """One planner call and the follow-ups that came with it, read together, right as the call returns. (No lock: a
+        call abandoned after Stop must never hold up the next task. Follow-ups are re-matched to the screen and gated
+        before they run, so one read across two overlapping calls can't act on anything unchecked.)"""
+        a = self.planner.next_action(task_text, obs, history, ctx, use_vision=use_vision)
+        return a, list(getattr(self.planner, "followups", None) or [])
+
+    def _start_first_step(self, task: Task, obs: Observation) -> None:
+        """Starts working out the first step while the plan preview is shown. Only where the planner would be asked
+        anyway: on an app with nothing learned yet (learned apps usually start from memory, and a call made for nothing
+        costs the user tokens)."""
+        if not self.speculate or not self.planner.available or obs.window is None or self._any_learned(obs.window.key()):
+            return
+        use_vision = obs.tiers.get("reached") in ("1.5", "2")
+        ctx = self._context_text(task, obs)
+        spec = {"obs": obs, "task": task.text, "notes": len(self._notes), "box": {}, "done": threading.Event()}
+
+        def work() -> None:
+            try:
+                spec["box"]["v"] = self._next_action(task.text, obs, [], ctx, use_vision)
+            except BaseException as e:  # noqa: BLE001 -- the normal call takes over
+                spec["box"]["e"] = e
+            finally:
+                spec["done"].set()
+        self._spec = spec
+        self.spec_stats["started"] += 1
+        threading.Thread(target=work, name="mickey-first-step", daemon=True).start()
+
+    def _take_first_step(self, task: Task, obs: Observation, history: list[dict]):
+        """The first step worked out during the preview, if it was made for exactly this: the same screen read, the
+        same request, nothing done yet, and nothing said since. Otherwise None, and the planner is asked afresh."""
+        spec, self._spec = self._spec, None
+        if spec is None:
+            return None
+        if spec["obs"] is not obs or history or spec["task"] != task.text or spec["notes"] != len(self._notes):
+            self.spec_stats["dropped"] += 1
+            return None
+        while not spec["done"].wait(0.05):
+            if self.kill.tripped:
+                raise Stopped(self.kill.tripped)
+        if "v" not in spec["box"]:
+            self.spec_stats["failed"] += 1
+            return None
+        self.spec_stats["used"] += 1
+        return spec["box"]["v"]
 
     def _queued_proposal(self, obs: Observation, history: list[dict]) -> Optional[Proposal]:
         """The next action the model already sent, if it still fits the screen as it is now. It goes through the
@@ -1339,8 +1410,11 @@ class Agent:
     def apply_speed(self, speed) -> None:
         """Applies a SpeedConfig. Lean off still honours a custom settle time."""
         self.set_lean(speed.lean, speed.pacing_ms / 1000.0, speed.settle_ms / 1000.0)
-        self.adaptive_settle = bool(speed.lean and speed.adaptive)
-        self.reuse_after_s = 0.5 if (speed.lean and speed.adaptive) else 0.0
+        # Watching the window instead of sleeping is on in every profile: it never waits longer than the fixed settle
+        # when nothing changes, and stops as soon as an app that did react has finished redrawing. Lean only adds
+        # the rest (no pointer animation, no press gaps, background memory writes).
+        self.adaptive_settle = bool(speed.adaptive)
+        self.reuse_after_s = 0.5 if speed.adaptive else 0.0
         self.settle_max_s = speed.settle_max_ms / 1000.0
 
     def set_lean(self, on: bool = True, pacing_s: float = 0.0, settle_s: Optional[float] = None) -> None:

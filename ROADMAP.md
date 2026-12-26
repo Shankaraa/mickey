@@ -42,10 +42,10 @@ decided most of the order:
 | 2 | **Try voice with a real person and microphone**, on Windows and Linux | "Your voice stays on your computer" is a headline promise; it must work on day one | S | 🧪 |
 | 3 | **Time every stage on real apps with a real model** (screen read, model, safety, act, settle) and publish the table | Every speed decision below depends on it; today model time is a guess | S–M | 🌠 |
 | **Fast where it actually hurts** | | | | |
-| 4 | **One batched screen read** (a single UI Automation cache request for the window) | The 660 ms read is hundreds of round trips; batching is the largest measured lever after the model | M | 🌠 |
-| 5 | **One full read per step**, a targeted check after acting, and no full walk just to see if anything changed | Today a step reads the whole window two or three times | M | 🌠 |
-| 6 | **Wait for the screen, not the clock**, and make the adaptive settle the default | About 0.43 s of every default step is fixed pauses | M | 🌠 |
-| 7 | **Fewer model calls:** run several planned actions on one screen read, check each element first, stop at the first failure; start acting as the model writes | Planning is 76–96% of a typical agent's time; this is how the big tools cut it | M | 🌠 |
+| 4 | **One batched screen read** (a single UI Automation cache request for the window) | The read was hundreds of round trips. Done on Windows: the same elements in a third to a half of the time (Calculator 385 → 124 ms, Explorer 1194 → 515 ms, Chrome 833 → 348 ms). Linux still walks AT-SPI | M | ✅ Windows |
+| 5 | **One full read per step**, a targeted check after acting, and no full walk just to see if anything changed | A step read the whole window two or three times. Now on by default: after a click that worked on a screen that held still, the check's read is the next step's read | M | 🧪 |
+| 6 | **Wait for the screen, not the clock**, and make the adaptive settle the default | About 0.43 s of every default step was fixed pauses. Now the default in every profile; never longer than before when nothing changes, and at most 0.5 s on a window that never holds still (a video) | M | ✅ |
+| 7 | **Fewer model calls:** run several planned actions on one screen read, check each element first, stop at the first failure; start acting as the model writes | Planning is 76–96% of a typical agent's time; this is how the big tools cut it. First piece done: the first step is worked out while you read the plan, so it starts the moment you say go | M | 🧪 |
 | 8 | **Smaller, quicker model calls:** a trimmed control list, prompt caching, a small local model for yes/no checks | Same reason; cheaper calls on every step | M | 🌠 |
 | **Reliable enough to trust** | | | | |
 | 9 | **Press, don't point:** UI Automation and AT-SPI actions before the mouse | Microsoft's UFO2 did best this way; it also makes a background mode possible | M | 🌠 |
