@@ -51,6 +51,20 @@ Mickey controls a real mouse and keyboard, so please read this before running it
 - **Local files.** What Mickey learns lives in your user cache folder (`MICKEY_HOME`). Delete it to forget everything.
 - **Voice (experimental).** `mickey listen` records the microphone only while you run it, transcribes locally with
   faster-whisper, shows you the text, and asks before running it. No audio is uploaded.
+- **Always listening (experimental).** Only while you have dragged the mic up (or locked the bar). It acts only on a sentence
+  that starts with "Hey Mickey"; one tap or Esc turns it off and releases the microphone. Audio is never uploaded or saved.
+- **Instant voice commands.** A spoken phrase can only pick an entry from a fixed table (`mickey/agent/phrases.py`), never build
+  a new action. Closing or deleting by voice needs a random four-digit number said or typed back.
+- **Send.** The Send button or shortcut asks first, unless your own request asked for a message to go out ("reply hi to …",
+  "send this to …"). Deleting, paying and closing are never covered by that. Text the model wrote itself is checked wherever it
+  could answer a dialog.
+- **Opening sites and apps.** The `open` step opens only http(s) addresses and a short list of known apps: never a file path, a
+  command or another URL scheme.
+- **The third eye (webcam, experimental, off by default).** Runs only after you drag the mic left, and stops when you do it again.
+  The bar says the camera is on and the pick's rim turns teal. Camera pictures are processed in memory and never saved or sent;
+  only the calibration numbers are kept, in `eye-calibration.json` in Mickey's data folder. The first time, the 3.7 MB MediaPipe
+  face landmark model is downloaded from Google's public model storage (`storage.googleapis.com`) and checked against a pinned
+  SHA-256; a file that doesn't match is thrown away. The model is told only a rough "the user is looking near …" hint.
 
 If you find a way around any of these, that is exactly what we want reported (see above).
 

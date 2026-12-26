@@ -34,8 +34,30 @@ Say or type what you want. Mickey shows you the plan, moves the real mouse in an
 <sub>An open-source alternative to OpenAI Skydive, for the computers Skydive doesn't run on. <a href="https://shankaraa.github.io/mickey/vs-openai-skydive/">Compare</a> · Not affiliated with OpenAI.</sub></p>
 
 <p align="center">
-  Your voice is turned into text on your computer &nbsp;·&nbsp; A plan you approve before it acts &nbsp;·&nbsp; Delete, send and pay always ask first<br>
+  Your voice is turned into text on your computer &nbsp;·&nbsp; A plan you approve before it acts &nbsp;·&nbsp; Delete and pay always ask first<br>
   Approve a task once, repeat it without a model call (experimental) &nbsp;·&nbsp; Any OpenAI-compatible model, local or hosted
+</p>
+
+<br>
+
+<h3 align="center" id="whats-new">What's new</h3>
+
+<p align="center">
+  <b>Tap the mic and talk.</b> No key to hold: it stops listening when you stop talking, and your words appear while you speak.<br>
+  Drag the mic up and it keeps listening, but only acts on sentences that start with <i>"Hey Mickey"</i>.<br><br>
+  <b>Short commands run at once.</b> "down", "go back", "copy", "next tab", "bluetooth": about 460 ways of saying everyday things,<br>
+  done with a key press or a scroll, with no model and no screen read. Closing or deleting by voice asks you to say a four-digit number back.<br><br>
+  <b>Opens what you name.</b> "Open Gmail" or "open the calculator" goes straight there in one step instead of clicking through a new tab and the address bar,<br>
+  in the browser you named, the one you are using, or your default.<br>
+  Only web addresses and a short list of known apps: never a file path or a command.<br><br>
+  <b>The third eye</b> <i>(experimental, off by default)</i>. Drag the mic left and Mickey uses your webcam to tell roughly where you are looking,<br>
+  so "click that" means the part of the screen you are looking at. It's a hint, never a click target: on one laptop the error was about 12% of the screen width.<br>
+  The camera picture stays on your computer and is never saved; the bar says when the camera is on.<br><br>
+  <b>One pick, more faces.</b> The pointer itself shows listening bars and the thinking ring, and a teal rim while the third eye is on.<br>
+  A small arrow above the bar opens the chat so far.<br><br>
+  <b>Speed of thought.</b> Mickey reads a window in one request instead of hundreds: on one laptop, Chrome in 0.35 s instead of 0.83 s,<br>
+  File Explorer in 0.52 s instead of 1.19 s. It works out the first step while you read the plan, so it starts as soon as you say go,<br>
+  and it watches the screen to move on as soon as the app has finished reacting, instead of pausing a fixed time.
 </p>
 
 <br>
@@ -89,6 +111,7 @@ Say or type what you want. Mickey shows you the plan, moves the real mouse in an
     <img src="assets/readme/safety-light.png" alt="You stay in charge. Delete, send, pay, submit and overwrite always ask you first, and name the exact button. Esc stops it, or move the mouse; any key unlocks a locked drawing. Your voice is turned into text on your computer. No screenshots unless you switch them on. With a model on your computer, nothing leaves it." width="100%">
   </picture></a>
   <br>
+  <sub>Send asks first unless your own words asked Mickey to send or reply ("reply hi to Sam"). Delete, pay and closing always ask.</sub><br>
   <sub>Exactly what leaves your computer, and how to report a problem privately: <a href="SECURITY.md">SECURITY.md</a></sub>
 </p>
 

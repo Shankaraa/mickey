@@ -4,6 +4,18 @@
 say **"stop"** at any time and it stops, say **"stop listening"** and it ends. Speech is turned into text on your computer
 (faster-whisper); no audio leaves it.
 
+## In the Mickey bar: tap, drag up, drag left
+
+| You do | What happens |
+|---|---|
+| **Tap the mic** | It turns blue at once and listens to one request. The words appear while you are still talking, and it stops by itself when you stop (a steady noisy room no longer keeps it listening). Silence says so instead of hanging. Tap again to cancel |
+| **Drag the mic up** | It keeps listening without holding your mouse, but acts only on a sentence that starts with "Hey Mickey" or "Mickey". The pointer answers the moment it hears the name, not when the sentence ends. One tap turns it off |
+| **Lock the bar** | The same, and the mouse is held for Mickey until you press Esc on the real keyboard |
+| **Drag the mic left** | Turns the [third eye](GUIDE.md#what-works-today) (webcam gaze hint) on, and again to turn it off |
+| **Say a short command** | "down", "go back", "next tab", "copy", "bluetooth" and about 460 ways of saying everyday things run at once, with no wake word. Longer sentences still need one. Closing or deleting by voice asks for a four-digit number back, which works even while Mickey is busy. The full table: [mickey/agent/phrases.py](../mickey/agent/phrases.py) |
+
+Holding `Ctrl+Shift+M` and talking still works as before.
+
 ## Say "Mickey": the trigger word
 Like "Alexa" or "Hey Siri", **Mickey** summons it, and it works in the middle of a long task, not only at the start.
 

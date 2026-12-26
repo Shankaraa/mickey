@@ -129,7 +129,7 @@
     <h2>From a sentence to a click</h2>
     <p class="lead">Every request goes through the same steps, and every action passes one safety gate before it touches your screen.</p>
     <div class="cols four">
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-mic"/></svg></span><h3>Hearing</h3><p>Hold a key and talk, or type. Your voice becomes text on your computer.</p></div>
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-mic"/></svg></span><h3>Hearing</h3><p>Tap the mic and talk, or type. Your voice becomes text on your computer.</p></div>
       <div class="col"><span class="ic"><svg class="i"><use href="#i-eye"/></svg></span><h3>Seeing</h3><p>It reads the app's controls through accessibility, OCR and a pixel detector.</p></div>
       <div class="col"><span class="ic"><svg class="i"><use href="#i-spark"/></svg></span><h3>Deciding</h3><p>Memory of a run you approved first, then a quick local choice, then your model.</p></div>
       <div class="col"><span class="ic"><svg class="i"><use href="#i-cursor"/></svg></span><h3>Acting</h3><p>The real mouse and keyboard, in any app. Then it checks the result.</p></div>
@@ -137,6 +137,18 @@
     <div class="flow glowbox" aria-label="Hear, see, decide, the safety gate, act">
       <span>Hear</span><i></i><span>See</span><i></i><span>Decide</span><i></i><span class="gate">Safety gate</span><i></i><span>Act</span>
     </div>
+  </section>
+
+  <section class="wrap block" id="new">
+    <p class="eyebrow">What's new</p>
+    <h2>Quicker to talk to, quicker to act</h2>
+    <div class="cols four">
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-mic"/></svg></span><h3>Tap and talk</h3><p>No key to hold. Your words appear while you speak, and it stops when you do. Drag the mic up and it waits for &ldquo;Hey Mickey&rdquo;.</p></div>
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-spark"/></svg></span><h3>Instant commands</h3><p>&ldquo;Down&rdquo;, &ldquo;go back&rdquo;, &ldquo;next tab&rdquo;, &ldquo;copy&rdquo;: about 460 everyday phrases run at once, with no model.</p></div>
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-eye"/></svg></span><h3>The third eye</h3><p>Experimental and off by default. Your webcam gives a rough hint of where you are looking. The picture never leaves your computer.</p></div>
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-cursor"/></svg></span><h3>Speed of thought</h3><p>A whole window read in one request: Chrome in 0.35 s instead of 0.83 s. The first step is ready when you say go.</p></div>
+    </div>
+    <p class="fine">Timings measured on one laptop. The third eye's error there was about 12% of the screen width, so it is a hint, never a click target. <a href="https://github.com/Shankaraa/mickey/blob/main/docs/GUIDE.md#what-works-today">What works today</a></p>
   </section>
 
   <section class="wrap block" id="pointer">
@@ -201,7 +213,8 @@
     <p class="eyebrow">Safety</p>
     <h2>You stay in charge</h2>
     <p class="lead">Mickey moves a real mouse, so safety comes first. These always ask you first, and name the exact button.</p>
-    <ul class="chips"><li>Delete</li><li>Send</li><li>Pay</li><li>Submit</li><li>Overwrite</li></ul>
+    <ul class="chips"><li>Delete</li><li>Pay</li><li>Submit</li><li>Overwrite</li><li>Close</li></ul>
+    <p class="fine">Send asks too, unless your own words asked Mickey to send or reply.</p>
     <div class="cols four">
       <div class="col"><span class="ic"><svg class="i"><use href="#i-esc"/></svg></span><h3>Esc stops it</h3><p>Or move the mouse. Any key unlocks a locked drawing.</p></div>
       <div class="col"><span class="ic"><svg class="i"><use href="#i-mic"/></svg></span><h3>Your voice stays here</h3><p>It is turned into text on your computer.</p></div>

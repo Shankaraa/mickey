@@ -23,7 +23,7 @@ Windows and Linux installers, checked with a SHA-256 file and a build attestatio
 |---|---|
 | **Sees almost any app** | Accessibility tree, OCR and a pixel detector, with a vision model only if you allow it |
 | **Learns once, repeats free** | A run you approve becomes a memory. Next time: "from memory", zero model calls |
-| **Stays safe** | One gate allows, asks or blocks every action. Delete, send, pay and submit always ask |
+| **Stays safe** | One gate allows, asks or blocks every action. Delete, pay, submit and closing always ask. Send asks unless your own words asked Mickey to send or reply |
 | **Stays stoppable** | Kill switch on any key. Long drawings lock your mouse, and any key unlocks and stops |
 | **Runs long jobs** | Checked programs trace outlines and fill colour in Paint without one model call per stroke |
 | **Uses native tool calls** | Function calling with an automatic JSON fallback; no step cap unless you set one |
@@ -31,7 +31,13 @@ Windows and Linux installers, checked with a SHA-256 file and a build attestatio
 | **Tries things safely first** | `mickey dry-run "..."` plans on your real screen and shows where it would click. It clicks nothing |
 | **Shows where it is going** | The pick flies to each target a moment before the click. Off with `MICKEY_COMPANION=0`. Seen on real Windows; not yet on Linux |
 | **Talks back** *(opt-in)* | `mickey config ui.narrate_voice=true`: a short spoken line when it is done, needs your OK, or stops |
-| **Speaks to you** *(experimental)* | Hold `Ctrl+Shift+M` and talk: a level meter shows it hears you, it is transcribed on your machine, and the words wait in the bar for your Enter. Not yet tried with a real microphone ([hardware tests](../docs/HARDWARE_TESTS.md)) |
+| **Listens when you tap** *(experimental)* | Tap the mic in the bar and talk: it turns blue, your words appear while you speak, and it stops by itself when you stop. Tap again to cancel. Holding `Ctrl+Shift+M` still works. Transcribed on your machine |
+| **"Hey Mickey"** *(experimental)* | Drag the mic up and it keeps listening, but acts only on a sentence that starts with "Hey Mickey" (or just "Mickey"); room chatter is ignored. The pointer answers the moment it hears its name. One tap turns it off |
+| **Instant voice commands** | About 460 ways of saying everyday things ("down", "go back", "next tab", "copy", "save", "bluetooth") run at once with a key press, a scroll or a Settings page, with no model and no wake word. Each phrase can only pick from a fixed table. Closing or deleting by voice shows a four-digit number and acts only when you say or type it back. The table: `mickey/agent/phrases.py` |
+| **Opens what you name** | An `open` step goes straight to a web address or a known app from a short list (such as the calculator or File Explorer) in the browser you named, the one you use, or your default. Only http(s) addresses and that list: never a file path, a command or another kind of link. An address you didn't say yourself still asks before Enter |
+| **The third eye** *(experimental, off by default)* | Drag the mic left: your webcam tells Mickey roughly where you are looking, after a nine-dot calibration, and it learns more from your clicks. A hint for the model only ("the user is looking near …"), never a click target: on one laptop the error was about 235 px on a 1920 px screen. The bar says the camera is on and the pick gets a teal rim. Needs `pip install -e ".[eye]"` |
+| **The chat so far** | A small arrow above the bar raises the chat history; a click outside closes it, and a small lock keeps it open |
+| **Speed of thought** | A whole window is read in one accessibility request (on one laptop: Chrome 0.35 s instead of 0.83 s, File Explorer 0.52 s instead of 1.19 s, Calculator 0.12 s instead of 0.39 s). The first step is worked out while you read the plan, and after each action Mickey watches the screen and moves on when it is still, instead of waiting a fixed time. Off switches: `MICKEY_UIA_BATCH=0`, `MICKEY_SPECULATE=0` |
 | **Your language** *(experimental)* | Hindi, Tamil and 12 more: `mickey languages`. Accuracy with real speakers is not measured yet ([details](../docs/LANGUAGES.md)) |
 | **Knows the everyday shortcuts** | Built-in muscle memory: say "copy", "paste", "save", "new folder", "rename", "show the desktop", "snap this window left", "take a screenshot" or "right click here" and it is done at once, with no model and no screen read, only where the shortcut means that (Ctrl+B is bold in Word, not in a browser; terminals never get copy or paste). After a right-click, "copy" or "rename" closes the menu first. Anything that closes, deletes or locks still asks. The full list: `mickey shortcuts` |
 | **Gets faster with practice** *(experimental)* | Muscle memory: controls it clicks again and again become reflexes. Opt-in with `MICKEY_REFLEX=1` |
@@ -54,14 +60,17 @@ Every action from every step passes the safety gate first. The technical details
 ## Safety, and what leaves your computer
 
 Mickey controls a real mouse and keyboard, so safety comes first. Every action from every source passes one gate that allows,
-asks or blocks. Delete, send, pay, submit and overwrite always ask, with the exact control named. Moving the mouse or pressing Esc
-stops a normal task, and any key stops a locked drawing.
+asks or blocks. Delete, pay, submit, overwrite and closing a window or tab always ask, with the exact control named. Send asks too,
+unless your own words asked for a message to go out ("reply hi to Sam", "send this to …"); then pressing Send is the task. Plain
+Enter in a search box or a form field does not ask. Moving the mouse or pressing Esc stops a normal task, and any key stops a locked
+drawing.
 
 | What | With a model on your computer | With a hosted model |
 |---|---|---|
 | Your voice | Turned into text on your computer | Turned into text on your computer |
 | Your request and the names of controls | Stay on your computer | Sent to the provider you chose, with secrets redacted |
 | Screenshots | Off by default | Off by default; sent only if you turn the vision tier on |
+| Your webcam (the third eye) | Off unless you drag the mic left. Pictures stay in memory and are never saved or sent; only calibration numbers are kept | Same. The model only gets a rough "looking near …" hint |
 | What it learns about your apps | Kept in its folder; `mickey forget <app>` deletes it | Kept in its folder; `mickey forget <app>` deletes it |
 | Update checks | Off unless you switch them on: one request to GitHub, nothing about you | Same |
 
