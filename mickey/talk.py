@@ -255,6 +255,9 @@ class Talk:
         audio = lift_quiet(audio)
         return clean_for(self._transcriber().transcribe(audio), self.language)
 
+    def _detector(self):
+        return speech_detector if self._stream_factory is None else None       # only for the real microphone
+
     # -------------------------------------------------------------------------------------------- one tap
     _tap = None
 
@@ -283,7 +286,8 @@ class Talk:
         try:
             self._tap = Listener(stt, done, self.on_level, self._stream_factory, once=True, timeout=timeout,
                                  on_final=lambda: self.on_state("transcribing", "Got it, writing it down…"),
-                                 on_partial=lambda t: self.on_partial and self.on_partial(t, False))
+                                 on_partial=lambda t: self.on_partial and self.on_partial(t, False),
+                                 detector=self._detector())
         except Exception as e:  # noqa: BLE001 -- no microphone, no library: say so
             self._tap = None
             self.busy.clear()
@@ -334,7 +338,7 @@ class Talk:
         try:
             self._always = Listener(self._stt_raw, on_text, self.on_level, self._stream_factory,
                                     on_partial=lambda t: self.on_partial and self.on_partial(t, True), speaker_check=check, quick=quick,
-                                    second=self._stt_command if quick is not None else None)
+                                    second=self._stt_command if quick is not None else None, detector=self._detector())
         except Exception as e:  # noqa: BLE001
             log.warning("always listen unavailable: %s", e)
             self._always = None
@@ -355,7 +359,8 @@ class Talk:
     def listen_for_yes(self, on_answer: Callable[[bool], None], timeout: float = 6.0) -> bool:
         """Listens for one short answer (up to `timeout` s) and calls on_answer(True) only for a clear yes."""
         try:
-            Listener(self._stt, lambda t: on_answer(is_yes(t)), None, self._stream_factory, once=True, timeout=timeout)
+            Listener(self._stt, lambda t: on_answer(is_yes(t)), None, self._stream_factory, once=True, timeout=timeout,
+                     detector=self._detector())
         except Exception as e:  # noqa: BLE001
             log.debug("no spoken answer: %s", e)
             return False
@@ -384,6 +389,53 @@ def lift_quiet(audio, target: float = 0.7):
     if 1e-4 < peak < target:
         a = np.clip(a * min(target / peak, 30.0), -1.0, 1.0)
     return a
+
+
+class SpeechDetector:
+    """How likely it is that the sound coming in right now is somebody talking (0..1), from the small detector that comes with
+    faster-whisper. Loudness alone can't tell a voice from a key press, a chair or a fan, and each of those used to restart
+    the wait for the end of your sentence. Runs on this computer, about 30 times a second; keeps no sound."""
+
+    CHUNK, BEFORE = 512, 64             # what the detector was made for: 32 ms at a time, plus the 4 ms before it
+
+    def __init__(self, session=None):
+        import numpy as np
+        if session is None:
+            from faster_whisper.vad import get_vad_model
+            session = get_vad_model().session
+        self._np, self._session = np, session
+        self._h = np.zeros((1, 1, 128), dtype=np.float32)
+        self._c = np.zeros((1, 1, 128), dtype=np.float32)
+        self._last = np.zeros(self.BEFORE, dtype=np.float32)
+        self._wait = np.zeros(0, dtype=np.float32)
+        self._peak = 0.0
+        self.p = 0.0
+
+    def __call__(self, block) -> float:
+        np = self._np
+        b = np.asarray(block, dtype=np.float32).reshape(-1)
+        self._peak = max(self._peak * 0.995, float(np.abs(b).max()) if b.size else 0.0)       # halves in about 4 s
+        self._wait = np.concatenate([self._wait, b])
+        while len(self._wait) >= self.CHUNK:
+            x, self._wait = self._wait[:self.CHUNK], self._wait[self.CHUNK:]
+            gain = min(30.0, max(1.0, 0.5 / max(self._peak, 1e-4)))        # a laptop microphone is quiet
+            chunk = np.clip(np.concatenate([self._last, x]) * gain, -1.0, 1.0)[None, :]
+            self._last = x[-self.BEFORE:]
+            out, self._h, self._c = self._session.run(None, {"input": chunk, "h": self._h, "c": self._c})
+            self.p = float(np.asarray(out).reshape(-1)[-1])
+        return self.p
+
+
+def speech_detector() -> Optional[SpeechDetector]:
+    """None where it can't be loaded: then loudness alone decides, as before."""
+    try:
+        d = SpeechDetector()
+        import numpy as np
+        d(np.zeros(SpeechDetector.CHUNK, dtype=np.float32))
+        return d
+    except Exception as e:  # noqa: BLE001
+        log.warning("no speech detector (%r): going by loudness alone", e)
+        return None
 
 
 class Segmenter:
@@ -419,7 +471,10 @@ class Segmenter:
             srt = sorted(self._hist)
             self.floor = srt[len(srt) // 5]
 
-    def feed(self, block):
+    VOICE = 0.35                          # the detector's chance that this is a voice; the model itself needs 0.5
+
+    def feed(self, block, voice: Optional[float] = None):
+        """`voice`: how likely this block is speech (SpeechDetector). None: loudness alone decides."""
         db = rms_db(block, -90.0)           # a very quiet microphone sits below the meter's -60 dB floor
         self._learn(db)
         if self._warm > 0 and not self._speech:
@@ -429,6 +484,8 @@ class Segmenter:
         loud = db > max(self.start_db, self.floor + self.margin_db)
         if self._speech:
             loud = db > self.floor + self.margin_db * 0.6          # inside a sentence: anything clearly above the room still counts
+        if voice is not None and voice < self.VOICE:
+            loud = False                                           # loud, but a key press or a chair, not a voice
         if not self._speech:
             if not loud:
                 self._pre = (self._pre + [block])[-self.pre_n:]
@@ -471,8 +528,11 @@ class Listener:
                  on_partial: Optional[Callable[[str], None]] = None, partial_s: float = 0.35,
                  on_final: Optional[Callable[[], None]] = None,
                  speaker_check: Optional[Callable[[float], Optional[bool]]] = None,
-                 quick: Optional[Callable[[str], bool]] = None, second: Optional[Callable] = None):
+                 quick: Optional[Callable[[str], bool]] = None, second: Optional[Callable] = None,
+                 detector: Optional[Callable] = None):
         import queue
+        self.detector = None                    # (block) -> 0..1, is this a voice? None: loudness alone decides
+        self._make_detector = detector          # () -> the above; made on the listening thread, so the mic opens at once
         self.second = second                    # (audio) -> text: another try at a single short word that made no sense, or ""
         self.quick = quick                      # (text) -> True if these words are complete as they are: act without waiting out the pause
         self.speaker_check = speaker_check       # (seconds) -> True if the computer's own speakers were playing meanwhile
@@ -518,6 +578,8 @@ class Listener:
 
     def _run(self) -> None:
         import queue
+        if self._make_detector is not None:
+            self.detector = self._make_detector()
         while not self._stop.is_set():
             if self.timeout and time.monotonic() - self.started > self.timeout:
                 self.stop()
@@ -528,7 +590,7 @@ class Listener:
             except queue.Empty:
                 continue
             self._level(block)
-            audio = self.seg.feed(block)
+            audio = self.seg.feed(block, self._voice(block))
             if audio is None and self.quick is not None and not self.once and self._quick_command():
                 continue
             if audio is None and self.on_partial is not None and not self.paused.is_set():
@@ -567,6 +629,16 @@ class Listener:
             log.info("listener heard %.1fs: %r", len(audio) / SAMPLE_RATE, text.strip()[:80])
             if text.strip():
                 self._deliver(text.strip())
+
+    def _voice(self, block) -> Optional[float]:
+        if self.detector is None:
+            return None
+        try:
+            return self.detector(block)
+        except Exception as e:  # noqa: BLE001 -- loudness alone still works
+            log.warning("speech detector stopped: %r", e)
+            self.detector = None
+            return None
 
     def _from_speakers(self, secs: float) -> bool:
         try:
