@@ -6,7 +6,8 @@
   <meta name="color-scheme" content="light dark">
   <title>Mickey vs Freefall | Mickey</title>
   <meta name="description" content="Mickey vs Freefall, compared fairly: Freefall is Mac-first with Windows and Linux in preview; Mickey is built for Windows and Linux first, shows its plan before it acts and keeps your voice on your computer.">
-  <link rel="canonical" href="https://shankaraa.github.io/mickey/vs-freefall/">
+  <link rel="canonical" href="https://shankaraa.github.io/mickey/compare/">
+  <meta http-equiv="refresh" content="0; url=../compare/#freefall">
   <link rel="icon" href="../assets/favicon.ico?v=3">
   <meta property="og:title" content="Mickey vs Freefall">
   <meta property="og:description" content="Mickey vs Freefall, compared fairly: Freefall is Mac-first with Windows and Linux in preview; Mickey is built for Windows and Linux first, shows its plan before it acts and keeps your voice on your computer.">
@@ -37,30 +38,10 @@
   </div>
 </header>
 <main id="main" class="wrap article">
-  <p class="eyebrow">20 Dec 2026 &nbsp;·&nbsp; Every fact dated</p>
-  <h1 class="a-h1">Mickey vs Freefall</h1>
-  <p class="lead">Updated 20 Dec 2026. Facts about Freefall come from its GitHub README (version 0.3.0, 17 Dec 2026), which we read on this date. We have not run it, so we only repeat what it says about itself.</p>
-  <div class="verdict"><b>The short answer.</b> On a Mac, pick Freefall: it is further along and far larger. On Windows and Linux, Freefall's builds are previews; Mickey is built for those desktops first. It shows you its plan before it acts, keeps your voice on your computer, and can repeat a task you approved without calling a model. Both are open source, so you can try both.</div>
-  <div class="cta">
-    <a class="btn primary" href="../#start">Get Mickey</a>
-    <a class="btn ghost" href="https://github.com/Shankaraa/mickey"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5 6.1 20.8l1.3-6.7L2.5 9.5l6.6-.8z" fill="currentColor"/></svg>Star on GitHub<span class="stars" data-stars></span></a>
-  </div>
-  <h2>Side by side</h2>
-  <div class="cmp"><table><thead><tr><th scope='col'></th><th scope='col'>Mickey</th><th scope='col'>Freefall</th></tr></thead><tbody><tr><th scope='row'>Built first for</th><td data-l='Mickey'>Windows and Linux. Mac: not yet</td><td data-l='Freefall'>macOS 14+ on Apple silicon. Windows (unsigned MSI) and Linux (AppImage) in preview, per its README</td></tr><tr><th scope='row'>Licence</th><td data-l='Mickey'>Apache-2.0</td><td data-l='Freefall'>MIT</td></tr><tr><th scope='row'>Models</th><td data-l='Mickey'>Any OpenAI-compatible server: DeepSeek, OpenAI, OpenRouter, Ollama, vLLM, llama.cpp, LM Studio</td><td data-l='Freefall'>OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama, LM Studio, vLLM or any OpenAI-compatible server, per its README</td></tr><tr><th scope='row'>Your voice</th><td data-l='Mickey'>Turned into text on your computer (faster-whisper). No audio leaves it. Experimental: not yet tried with a live microphone</td><td data-l='Freefall'>Cloud speech-to-text, or a local whisper.cpp option, per its README</td></tr><tr><th scope='row'>Talking during a task</th><td data-l='Mickey'>Say &ldquo;Mickey, &hellip;&rdquo; to queue a new task or correct the current one; &ldquo;stop&rdquo; stops it. A voice can never approve a risky step</td><td data-l='Freefall'>Push-to-talk (&#8963;Space), and a Live mode in preview, per its README</td></tr><tr><th scope='row'>Shows what it will do</th><td data-l='Mickey'>A plan you approve before anything beyond a click</td><td data-l='Freefall'>Not checked</td></tr><tr><th scope='row'>Asks before risky actions</th><td data-l='Mickey'>One gate for every action: delete, send, pay, submit and overwrite always ask, with the exact control named</td><td data-l='Freefall'>Asks before sending, deleting, paying or entering a password, per its README</td></tr><tr><th scope='row'>Learns a task once</th><td data-l='Mickey'>Experimental: replays a run you approved with no model call</td><td data-l='Freefall'>Not checked</td></tr><tr><th scope='row'>Point, don't click</th><td data-l='Mickey'>&ldquo;Show me how&rdquo; points at the control and never clicks; a dry run shows where it would click</td><td data-l='Freefall'>Guide mode never acts; a dry-run mode, per its README</td></tr><tr><th scope='row'>Acts without moving your pointer</th><td data-l='Mickey'>No. You see the real pointer move, and Esc or a nudge of the mouse stops it</td><td data-l='Freefall'>Yes: background mode is its default, per its README</td></tr><tr><th scope='row'>Other agents can drive it</th><td data-l='Mickey'>Yes, an MCP server (<code>mickey mcp</code>)</td><td data-l='Freefall'>Yes, an MCP server, per its README</td></tr><tr><th scope='row'>Automated tests</th><td data-l='Mickey'>758 passing in the last full run, 18 skipped</td><td data-l='Freefall'>Not checked: we found no count in its README</td></tr><tr><th scope='row'>Community</th><td data-l='Mickey'>New</td><td data-l='Freefall'>About 34,800 GitHub stars on 20 Dec 2026</td></tr><tr><th scope='row'>Maturity</th><td data-l='Mickey'>Early alpha. No installer released yet</td><td data-l='Freefall'>Version 0.3.0. Mac DMG; Windows and Linux previews</td></tr></tbody></table></div>
-  <p class="small">&ldquo;Not checked&rdquo; means we have not verified it, not that the answer is no.</p>
-  <div class="grid2 wl">
-    <div><h3>Where Mickey is strong</h3><ul><li>Windows and Linux are its main platforms, not previews.</li><li>Your voice never leaves your computer.</li><li>Shows a plan first and asks before anything risky, with the control named. A voice cannot say yes for you.</li><li>Can remember a task you approved and repeat it without a model call (experimental).</li><li>Reads the accessibility tree before pixels, which keeps most steps fast and cheap.</li></ul></div>
-    <div><h3>Where it is not</h3><ul><li>Mac support: Freefall has it, Mickey does not.</li><li>Background mode: Freefall can work while your pointer stays put.</li><li>Polish and installers: Freefall ships downloads today; Mickey runs from source until its first release.</li><li>Model presets for Anthropic and Gemini; Mickey reaches them only through an OpenAI-compatible endpoint, which we have not tried.</li><li>Community and momentum. Freefall has vastly more users and contributors.</li></ul></div>
-  </div>
-  <h2>Questions</h2>
-  <div class="faq"><details><summary>Are you competing with Freefall?</summary><p>We are working on the same problem from the other side: Freefall started on the Mac, Mickey on Windows and Linux. If you are on a Mac, we would point you at Freefall.</p></details><details><summary>Freefall has Windows and Linux builds too. Why Mickey?</summary><p>Freefall's own README calls them previews. Mickey is built and tested on those desktops first, and its design is different: you see the plan and the pointer, your voice stays local, and an approved task can be repeated without a model.</p></details><details><summary>Can I use both?</summary><p>Yes. They do not conflict. Both are open source.</p></details></div>
-  <h2>Read next</h2>
-  <ul class="next"><li><a href="../vs-openai-skydive/"><b>Mickey vs OpenAI Skydive</b></a></li><li><a href="../skydive-alternatives/"><b>Open-source alternatives to OpenAI Skydive</b></a></li><li><a href="../windows/"><b>A voice and screen agent for Windows</b></a></li><li><a href="../linux/"><b>A voice and screen agent for Linux</b></a></li><li><a href="../what-leaves-your-computer/"><b>What leaves your computer</b></a></li></ul>
-  <div class="cta">
-    <a class="btn primary" href="https://github.com/Shankaraa/mickey"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5 6.1 20.8l1.3-6.7L2.5 9.5l6.6-.8z" fill="currentColor"/></svg>Star on GitHub<span class="stars" data-stars></span></a>
-    <a class="btn ghost" href="https://github.com/Shankaraa/mickey/blob/main/CONTRIBUTING.md">Contribute</a>
-    <a class="btn ghost" href="https://github.com/Shankaraa/mickey/issues/new/choose">Report a problem</a>
-  </div>
+  <p class="eyebrow">26 Dec 2026</p>
+  <h1 class="a-h1">Mickey vs Freefall has moved</h1>
+  <p class="lead">Every comparison now lives on one page with a switch at the top. <a href="../compare/#freefall">Go to Mickey vs Freefall</a>.</p>
+  <div class="cta"><a class="btn primary" href="../compare/#freefall">Mickey vs Freefall</a><a class="btn ghost" href="../compare/">Mickey vs everyone</a></div>
 </main>
 <footer class="foot">
   <div class="wrap foot-in">

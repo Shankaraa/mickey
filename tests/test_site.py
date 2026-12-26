@@ -55,7 +55,7 @@ class SiteTest(unittest.TestCase):
             if v.startswith(("http://", "https://", "mailto:", "#")):
                 continue
             for part in v.split(","):
-                path = part.strip().split(" ")[0].split("?")[0]
+                path = part.strip().split(" ")[0].split("?")[0].split("#")[0]   # a link to a tab (#freefall) is the page itself
                 if path:
                     self.assertTrue(served(path), f"<{tag} {k}={v!r}> is missing")
 
