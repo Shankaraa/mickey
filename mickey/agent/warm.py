@@ -55,6 +55,14 @@ def warm(agent, apps: Optional[list[str]] = None, stop: Optional[threading.Event
 
     _timed(rep, "numerics", numerics)
 
+    def apps_by_name() -> None:
+        from ..platform.fake import FakePlatform
+        if not isinstance(agent.p, FakePlatform):
+            from . import installed
+            log.info("%d names of installed apps", installed.load())
+    if alive():
+        _timed(rep, "installed apps", apps_by_name)
+
     def bridge() -> None:
         a11y = getattr(agent.p, "a11y", None)
         if a11y is not None and getattr(a11y, "available", False):

@@ -25,7 +25,9 @@ SAMPLE_RATE = 16000
 
 # A short hint of the words Mickey hears most. Without it the small model heard "export in Voice 1003"; with it,
 # "export invoice 1003" (tested on a real machine). It only biases spelling; it never adds words.
-VOCAB_HINT = "Hey Mickey, open Notepad. Mickey, scroll down. Okay Mickey, open Settings."     # the name, three ways: in a noisy room the old hint ("Click the ...") turned "Mickey" into "Clicking"
+# Only the name, never a command: in a noisy room the model writes its hint down as if it had been said. "Okay Mickey, open Settings."
+# used to be here, and Mickey opened the Settings 17 times in one evening.
+VOCAB_HINT = "Hey Mickey."
 
 # for a second look at one short word that made no sense: "Tonk." -> "Top." (39 -> 45 of 48 computer-spoken commands right)
 COMMAND_HINT = "Up. Down. Top. Bottom. Scroll up. Scroll down. Page up. Page down. Scroll to the top. Keep scrolling. Stop. Go back. Next tab. Zoom in. Mickey."
@@ -264,6 +266,56 @@ def is_noise(text: str) -> bool:
     return len(words) >= 3 and len(set(words)) == 1          # "the the the the"
 
 
+_FILLER_WORDS = frozenset("""okay ok oh yeah yes yep yay no nope good great cool nice right alright fine sure wow hmm um uh ah so well
+    thank thanks you your you're welcome very much go ahead come on bye hello hi hey sorry please god my the end""".split())
+_CHATTER = re.compile(r"^(?:i'm|i am|he|he's|she|she's|they|they're|we|we're|it's|it is|it was|that's|that was|you can|you are|you're|"
+                      r"when (?:he|she|they|we|i|you))\b(?!\s+(?:looking for|trying to|please|now)\b)", re.I)
+_VERB_ALONE = {"open", "go", "click", "find", "search", "type", "write", "play", "press", "select", "start", "show", "make"}
+
+
+def is_filler(text: str) -> bool:
+    """Only polite or empty words ("yeah, yeah", "go ahead", "oh, okay"): there is nothing in it to do."""
+    words = re.findall(r"[a-z']+", (text or "").lower())
+    if any(w in _VERB_ALONE and w != "go" for w in words):
+        return False                                     # "open, open, open": somebody wants something
+    return is_noise(text) or (bool(words) and not re.search(r"\d", text) and all(w in _FILLER_WORDS for w in words))
+
+
+_ASKS = frozenset("""open close find search play send write type make create add click select move copy delete rename show turn set book
+    buy order read summarize summarise translate download upload draw calculate start save email remind schedule compare explain fill
+    change switch""".split())
+
+
+def is_request(text: str) -> bool:
+    """Without "Mickey" in front: does it start like something to do ("find cheap flights to Delhi")? Words people also begin a
+    chat with ("go", "look", "tell", "come", "check") don't count."""
+    words = re.findall(r"[a-z']+", (text or "").lower())
+    words = words[1:] if words[:1] == ["please"] else words
+    return 2 <= len(words) <= 30 and words[0] in _ASKS and not is_unclear(text) and not is_filler(text)
+
+
+_SLEEP = re.compile(r"^(?:go (?:back )?to sleep|sleep now|sleep mode|that's all|that is all|that will be all|we're done)$", re.I)
+
+
+def is_goodnight(text: str) -> bool:
+    return bool(_SLEEP.match(re.sub(r"[^\w\s']", "", (text or "")).strip()))
+
+
+def is_unclear(text: str) -> bool:
+    """Heard after "Mickey", but no request can be made out: "open, open, open" (open what?), "it's color", "when he raised
+    his phone". Given to the AI, such words once became nine minutes of clicking through the Windows settings."""
+    t = re.sub(r"\s+", " ", (text or "").lower()).strip(" .,!?")
+    if _CHATTER.match(t):
+        return True
+    parts = [p.strip() for p in re.split(r"[,.;!?]+", t) if p.strip()]
+    if len(parts) > 1:                                   # the same few words over and over, whatever trails behind
+        first = [p for p in parts if not is_filler(p)]
+        if len(first) > 1 and len(set(first)) == 1 and len(first[0].split()) <= 2 and first[0].split()[0] in _VERB_ALONE:
+            return True
+    words = re.findall(r"[a-z']+", t)
+    return bool(words) and set(words) <= _VERB_ALONE
+
+
 _STOP_PHRASES = {"stop", "stop it", "stop that", "stop now", "stop please", "stop everything", "cancel", "cancel that",
                  "cancel it", "abort", "halt", "never mind", "nevermind", "stop mickey",
                  "mickey stop", "mickey cancel", "stop listening", "quit listening"}
@@ -312,6 +364,10 @@ _SOUNDS_LIKE = (                      # what a poor microphone or an accent writ
     (re.compile(r"^goback[\s.!]*$", re.I), "go back"),
     (re.compile(r"^(?:pagedown|page (?:dawn|done))[\s.!]*$", re.I), "page down"),
     (re.compile(r"^pageup[\s.!]*$", re.I), "page up"),
+    (re.compile(r"\bnote pad\b", re.I), "notepad"), (re.compile(r"\bdown loads\b", re.I), "downloads"),
+    (re.compile(r"\bblue tooth\b", re.I), "bluetooth"), (re.compile(r"\byou tube\b", re.I), "youtube"),
+    (re.compile(r"\bpower point\b", re.I), "powerpoint"),
+    (re.compile(r"^(open(?: up)?|launch|start) (?:cram|crave|crome|chrom|krome|grome|crohn)[\s.!]*$", re.I), r"\1 chrome"),
 )
 
 
@@ -325,6 +381,15 @@ def _heard_as(t: str) -> str:
         if t2 != t:
             t = t2
     return t
+
+
+_CALLED_AS = {"done": "down", "dawn": "down", "dun": "down", "talk": "top", "top it": "top", "stalk": "stop", "stock": "stop", "move": "more"}
+
+
+def called_as(text: str) -> str:
+    """After "Mickey", a single word that is no command but sounds like one ("Mickey, done." is "down"). Without the name such a
+    word is left alone: people say "done" all day."""
+    return _CALLED_AS.get(re.sub(r"[^\w\s']", "", (text or "").lower()).strip(), text)
 
 
 def spoken_to_text(text: str) -> str:

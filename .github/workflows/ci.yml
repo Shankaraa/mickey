@@ -57,6 +57,11 @@ jobs:
         run: python -m pip install -e .
       - name: Test
         run: python -m unittest discover -s tests -v
+      - name: Test (the files written as plain functions, which unittest does not see)
+        shell: bash
+        run: |
+          python -m pip install "pytest==9.0.2"
+          python -m pytest -q $(grep -lE "^def test_" tests/*.py)
 
   package:
     name: package

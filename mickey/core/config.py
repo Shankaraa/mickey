@@ -121,6 +121,7 @@ class VoiceConfig:
     stt_model: str = "tiny.en"           # faster-whisper model for stt=local
     speak: bool = False                  # say replies out loud
     require_wake_word: bool = True       # act only when you say "Mickey" (stop and pause always work)
+    awake_minutes: float = 5.0           # always-listen: after "Mickey" or a command, this long without needing the name; 0 = say it every time
 
 
 @dataclass

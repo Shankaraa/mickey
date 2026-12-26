@@ -42,6 +42,20 @@ _DESTRUCTIVE_RE = re.compile("|".join(re.escape(w) for w in sorted(DESTRUCTIVE, 
 DIALOG_HINTS = re.compile(r"are you sure|confirm|warning|permanently|cannot be undone|can't be undone|"
                           r"irreversible|delete|overwrite|replace|unsaved|discard", re.I)
 # Buttons that answer a dialog. A fast path never sees the dialog text, so it never presses these on its own.
+SETTINGS_APPS = re.compile(r"applicationframehost|systemsettings|control\.exe|gnome-control-center|systemsettings5", re.I)
+
+
+def is_switch(el) -> bool:
+    """An on/off switch or tick box (Windows reports its switches as plain buttons: the id gives them away)."""
+    return el.role in ("checkbox", "toggle", "switch") or "toggle" in (getattr(el, "automation_id", "") or "").lower()
+
+
+def names_it(label: str, user_text: str) -> bool:
+    """Did the person's own words mention this control? "Turn off bluetooth" names the Bluetooth switch."""
+    said = {w[:5] for w in tokens(user_text)}
+    return any(w[:5] in said for w in tokens(label) if w not in STOPWORDS)
+
+
 def answer_word(label: str) -> str:
     """A button's label reduced to the word it says: full-width letters, mnemonic marks (&OK), zero-width characters,
     a trailing (Y) or '...' and punctuation are removed, so small spelling tricks don't hide a dialog answer."""
@@ -285,6 +299,9 @@ class Gate:
             elif dialog and el is not None and el.role in ("button", "text") and answer_word(label) in DIALOG_ANSWERS:
                 reasons.append("it answers a confirmation dialog")
                 tags.append("dialog_answer")
+            elif el is not None and SETTINGS_APPS.search(app) and is_switch(el) and not names_it(label, ctx.user_text):
+                reasons.append(f"“{label[:40]}” is a Windows setting you didn't mention")
+                tags.append("unasked_switch")
             elif el is not None and not label.strip() and el.role in ("button", "icon"):
                 reasons.append("I can't tell what this unlabeled button does")
                 tags.append("unnamed_icon")

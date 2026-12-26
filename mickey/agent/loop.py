@@ -171,6 +171,8 @@ class Agent:
             log.warning("ui emit %s failed: %s", kind, e)
 
     # --- UI → agent ------------------------------------------------------------
+    SCROLLS_TOLD = 8
+
     def respond(self, answer, prompt: Optional[int] = None) -> None:
         """True/False for a confirmation, an int mark for a choice, a str for a typed reply, None to cancel.
         `prompt` is the id from the event being answered. A cancel (None) always counts: stopping must never be lost.
@@ -449,7 +451,7 @@ class Agent:
         if plan is None:
             return None
         target, rest = plan
-        name = launch.app_key(target) or launch.urlsplit(target).netloc.replace("www.", "")
+        name = launch.title_of(target)
         self.audit.write("decide", task=task.text, app=win.key(), step=0, action={"type": "open", "text": target},
                          desc=f"Open {name}", source="instant", confidence=1.0, gate="allow")
         self.emit(EV_STEP, {"index": 0, "desc": f"Open {name}", "source": "instant", "ms": 0, "target_rect": None, "confidence": 1.0})
@@ -600,6 +602,7 @@ class Agent:
         opens: dict = {}
         counts: dict = {}       # action -> how often this run
         prog_fails = exec_fails = sketched = 0
+        scrolls = 0             # the model's own scrolling since it last did something else that counts
         rescues = 0             # times a stuck loop was handed back to the planner with "try something different"
         cur_prop: Optional[Proposal] = None
         cur_step = 0
@@ -767,6 +770,33 @@ class Agent:
                         if reply is None:
                             summary = "Stopped: I was going in circles."
                             break
+                        task = Task(text=f"{task.text}\n(User: {reply})", mode=task.mode, context=task.context,
+                                    auto_approve=task.auto_approve, replay_episode=task.replay_episode)
+                        ctx.user_text += " " + reply
+                        continue
+
+                # loop guard, scrolling: looking further down a list is normal, but not for minutes. The planner is told twice,
+                # then the person is asked (once it scrolled through the Windows settings for nine minutes)
+                if a.type in ("type", "program"):
+                    scrolls = 0
+                elif a.type == "scroll" and prop.source == "llm":
+                    scrolls += 1
+                    if scrolls in (self.SCROLLS_TOLD, 2 * self.SCROLLS_TOLD):
+                        history.append({"desc": f"Scrolled {scrolls} times (this one not done)", "ok": False,
+                                        "detail": "you have scrolled a lot without finding it. Do NOT keep scrolling: say done if the "
+                                                  "result is already there, use a search box or another route, or ask the user what "
+                                                  "exactly they want"})
+                        self.audit.write("rescue", action="scroll", n=scrolls, why="scrolling on and on")
+                        continue
+                    if scrolls >= 3 * self.SCROLLS_TOLD:
+                        self.kill.disarm()
+                        reply = self._ask_text("I keep scrolling and don't find it. What exactly should I look for?", obs)
+                        self.kill.arm()
+                        self._stop_if_tripped()
+                        if reply is None:
+                            summary = "Stopped: I kept scrolling and didn't find it."
+                            break
+                        scrolls = 0
                         task = Task(text=f"{task.text}\n(User: {reply})", mode=task.mode, context=task.context,
                                     auto_approve=task.auto_approve, replay_episode=task.replay_episode)
                         ctx.user_text += " " + reply

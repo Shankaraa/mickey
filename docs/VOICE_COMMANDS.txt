@@ -153,6 +153,8 @@ opens the display page and Mickey does the rest the normal way.
 "open task manager"                                  [NEW]
 "open downloads" / "open documents" / "open desktop" [NEW]   Explorer at that folder
 "open camera" / "open clock" / "open store"          [NEW]
+"open <any installed app>"                           [NEW]   the names in your Start menu; not command prompts, the registry
+                                                             editor or uninstallers. "open whatsapp": its website if not installed
 
 -------------------------------------------------------------
 8. THINGS I WILL NOT MAKE INSTANT (they stay careful on purpose)
@@ -180,6 +182,8 @@ SEVERAL IN A ROW, AND CALLING IT
 - "up, up, down, down" / "scroll up, scroll down" / "okay, no, scroll down": done one after the other, with no model. Only for
   looking around (scroll, page, top, bottom, zoom, next and previous tab); every word has to be one of these or a filler.
 - In always-listening mode each one runs after a short pause; you need not wait for the last one to finish.
+- Say "Mickey" once: for five minutes after your last command nothing on this list needs the name again. Then it sleeps until
+  you say "Mickey". A bigger job said without the name waits for "yes". "Go to sleep" ends the five minutes.
 - "Mickey" on its own: the bar glows for 8 seconds, and what you say next is for it, without the name.
 
 DECISIONS (from you)
