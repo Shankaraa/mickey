@@ -28,7 +28,7 @@ SAMPLE_RATE = 16000
 VOCAB_HINT = "Hey Mickey, open Notepad. Mickey, scroll down. Okay Mickey, open Settings."     # the name, three ways: in a noisy room the old hint ("Click the ...") turned "Mickey" into "Clicking"
 
 # for a second look at one short word that made no sense: "Tonk." -> "Top." (39 -> 45 of 48 computer-spoken commands right)
-COMMAND_HINT = "Up. Down. Top. Bottom. Scroll up. Scroll down. Page up. Page down. Go back. Next tab. Zoom in. Mickey."
+COMMAND_HINT = "Up. Down. Top. Bottom. Scroll up. Scroll down. Page up. Page down. Scroll to the top. Keep scrolling. Stop. Go back. Next tab. Zoom in. Mickey."
 
 _WAKE = re.compile(r"^\W*(?:(?:[a-z]{1,6})[\s,]+)?(?:mickey|mickie|micky|mikey|mikki|mic[\s-]key)[\s,:.!-]*", re.I)   # "Play Mickey": any short word before the name
 _FILLER = re.compile(r"^\s*(?:please|um+|uh+|so|can you|could you|i want you to|i'd like you to)[\s,]+", re.I)
@@ -304,6 +304,8 @@ _COUNT_HOMOPHONES = {"to": "two", "too": "two", "for": "four", "won": "one", "at
 _SOUNDS_LIKE = (                      # what a poor microphone or an accent writes for these exact short commands
     (re.compile(r"^(move) that[.!]*$", re.I), r"\1 up"),
     (re.compile(r"^(?:scrolled|scrawl|scrawled|skroll|scrol|scrolling|scroll (?:to|of)(?=\s+(?:up|down)\b))\b", re.I), "scroll"),
+    (re.compile(r"^(?:stroll|school|crawl|stand|squirrel|scroll it)(?=\s+(?:up|down)[\s.!]*$)", re.I), "scroll"),
+    (re.compile(r"^(?:keeps?|kept)\s+(?:scroll|scrolled|scrolls|strolling|crawling|scrawling|calling|body|on scrolling)[\s.!]*$", re.I), "keep scrolling"),
     (re.compile(r"^(scroll)\s+(?:dawn|doun|downe|dun|town)\b", re.I), r"\1 down"),
     (re.compile(r"^(scroll)\s+(?:app|op|uh|of)[\s.!]*$", re.I), r"\1 up"),
     (re.compile(r"^go\s*(?:bag|bark|bach|buck)[\s.!]*$", re.I), "go back"),

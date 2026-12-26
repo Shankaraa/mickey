@@ -1,6 +1,9 @@
 """Instant commands: a small English grammar matched before anything else, with no model and no screen read.
 
     scroll up|down [N | a bit | a lot]     -> scroll N notches (default 3) in the window
+    keep scrolling [up] [slowly], scroll to the top
+                                           -> goes on until "stop" or the end. Whatever only scrolls goes to the window under
+                                              the pointer (agent/look.py), not to the one that was clicked last
     page up | page down | scroll down a page, two pages
                                            -> press pageup / pagedown (that many times, at most 10)
     again | a little more | more           -> within 15 s of a scroll: the same scroll (a little more: half)
@@ -73,6 +76,15 @@ _SCROLL = re.compile(
 _PAGES = re.compile(
     r"^(?:(?:scroll|go|move)\s+(up|down)\s+(?:by\s+)?(a|one|two|three|four|five|\d{1,2})\s+(?:full\s+)?(?:page|screen)s?"
     r"|page\s+(up|down))$", re.I)
+_WAY = r"(up|down|upwards?|downwards?)"
+_SPEED = r"(slowly|slow|slower|fast|faster|quickly)"
+_KEEP = re.compile(                                      # scrolling that goes on until "stop" (agent/look.py)
+    r"^(?:(?:keep(?:\s+on)?|continue|start|carry\s+on|don'?t\s+stop)\s+scroll(?:ing)?|scroll\s+(?:continuously|non[\s-]?stop)|auto[\s-]?scroll|"
+    r"(keep\s+(?:on\s+)?going|don'?t\s+stop|scroll))(?:\s+" + _WAY + r")?(?:\s+" + _SPEED + r")?$", re.I)
+_EDGE = re.compile(
+    r"^(?:keep\s+)?(?:scroll(?:ing)?|go|move|take\s+me)\s+(?:(?:all\s+the\s+way|right|straight)\s+)?(?:(?:back\s+)?(?:up|down)\s+)?(?:to|till|until|up\s?to)\s+"
+    r"(?:the\s+)?(?:very\s+)?(top|start|beginning|bottom|end)(?:\s+of\s+(?:the|this)\s+(?:page|screen|document|list|chat))?$"
+    r"|^(?:keep\s+)?(?:scroll(?:ing)?|go)\s+all\s+the\s+way\s+(up|down)$", re.I)
 _AGAIN = re.compile(r"^(again|once more|one more time|more|a little more|a bit more|a little again)$", re.I)
 _TAB = re.compile(r"^(?:(?:go|switch)\s+to\s+)?(?:the\s+)?(next|previous|prev)\s+tab$", re.I)
 _ZOOM = re.compile(r"^zoom\s+(in|out)$", re.I)
@@ -142,7 +154,7 @@ def _chain(text: str, is_browser: bool, last_scroll: Optional[int], app: str = "
             if p is None and n == 1 and part in _MISHEARD:
                 p = _one(_MISHEARD[part], is_browser, last_scroll, app, osn)
                 guessed += p is not None
-            if p is not None and not p.code and all(k == "scroll" or (k == "key" and v in _CHAIN_KEYS) for k, v in p.steps):
+            if p is not None and not p.code and all(k in ("scroll", "glide") or (k == "key" and v in _CHAIN_KEYS) for k, v in p.steps):
                 steps += p.steps
                 names.append(p.caption)
                 last_scroll = p.scroll if p.scroll is not None else last_scroll
@@ -188,6 +200,13 @@ def _one(t: str, is_browser: bool = False, last_scroll: Optional[int] = None, ap
         n = max(1, min(MAX_NOTCHES, n))
         dy = n if up else -n
         return Parsed([("scroll", dy)], f"Scroll {'up' if up else 'down'}", scroll=dy)
+    m = _KEEP.match(t)
+    if m and (not m[1] or m[3] or (m[1].lower() != "scroll" and (m[2] or last_scroll is not None))):    # "keep going" alone: only while scrolling
+        way = {"u": "up", "d": "down"}.get((m[2] or " ")[0].lower())
+        word = (m[3] or "").lower()
+        speed = "slow" if word.startswith("slow") else "fast" if word else "normal"
+        up = way == "up" if way else (last_scroll or -1) > 0
+        return Parsed([("glide", (way, speed))], f"Scrolling {'up' if up else 'down'}", scroll=3 if up else -3)
     m = _PAGES.match(t)
     if m:
         up = (m.group(1) or m.group(3)).lower() == "up"
@@ -251,6 +270,10 @@ def _one(t: str, is_browser: bool = False, last_scroll: Optional[int] = None, ap
     if spec is not None:
         dy = next((p for k, p in spec.steps if k == "scroll"), None)
         return Parsed(list(spec.steps), spec.caption, scroll=dy, code=spec.code)
+    m = _EDGE.match(t)
+    if m:
+        top = (m[1] or m[2]).lower() in ("top", "start", "beginning", "up")
+        return Parsed([("key", "ctrl+home" if top else "ctrl+end")], "Top" if top else "Bottom")
     return None
 
 
@@ -271,7 +294,7 @@ def is_bare(text: str, is_browser: bool = True, last_scroll: Optional[int] = Non
 def only_looks(text: str) -> bool:
     """Scrolling, paging, zooming and tab switching only: what a word that was hard to hear may do."""
     p = parse(text, is_browser=True)
-    return p is not None and not p.code and all(k == "scroll" or (k == "key" and v in _CHAIN_KEYS) for k, v in p.steps)
+    return p is not None and not p.code and all(k in ("scroll", "glide") or (k == "key" and v in _CHAIN_KEYS) for k, v in p.steps)
 
 
 _NAMED_KEYS = {"enter", "esc", "tab", "space", "backspace", "delete", "insert", "home", "end", "pageup", "pagedown",
@@ -327,8 +350,8 @@ def try_instant(agent, task, win, t_start: float) -> Optional[dict]:
     menu_t = getattr(agent, "_instant_menu", None)
     menu_open = bool(menu_t is not None and time.monotonic() - menu_t <= MENU_WINDOW_S)
     parsed = parse(task.text, is_browser=is_browser, last_scroll=last_scroll, app=win.app or "", menu_open=menu_open)
-    if parsed is None:
-        return None
+    if parsed is None or any(k == "glide" for k, _ in parsed.steps):
+        return None                                        # scrolling that goes on belongs to look.py
     if not parsed.code and any(k == "key" and _may_answer_dialog(p) for k, p in parsed.steps):
         agent.instant_stats["gate"] += 1
         return None                                        # Enter, Delete, Space... may answer a dialog this path can't see

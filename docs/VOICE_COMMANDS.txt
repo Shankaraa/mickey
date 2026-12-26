@@ -18,8 +18,9 @@ Legend:  [HAVE] already works today     [NEW] to be added after you approve this
 "scroll"  (alone)                                    [NEW]   scroll down (most common meaning)
 "again" / "more" / "a little more"                   [HAVE]  repeats the last scroll
 "page down" / "page up"                              [HAVE]
-"top" / "go to top" / "scroll to top"                [NEW]   ctrl+home
-"bottom" / "go to bottom" / "scroll to bottom"       [NEW]   ctrl+end
+"top" / "go to top" / "scroll to top"                [NEW]   the wheel, until the first line ("go to the top" where you type: ctrl+home)
+"bottom" / "go to bottom" / "scroll to bottom"       [NEW]   the wheel, until the last line
+"keep scrolling" [up/down] [slowly/fast]             [NEW]   goes on until "stop", a click, a key, or the end; "faster", "slower"
 "left" / "right"  (when a list/menu is focused)      [NEW]   arrow keys
 "next" / "previous"  (in a list, slideshow)          [NEW]   down/up or right/left arrow, by app
 
@@ -170,6 +171,10 @@ HOW IT WILL WORK
 - Short phrases are easy to mishear. A phrase this short must be heard clearly twice as
   loud as the room, otherwise it is ignored (no accidental scrolling from background talk).
 - Each addition gets a test, and a log line saying how many milliseconds it took.
+
+WHAT SCROLLS
+- The app under the mouse pointer, whichever window was clicked last. Nothing is clicked or brought to the front. With the
+  pointer on Mickey's bar or the taskbar, the app beside it scrolls. If nothing moves, Mickey says so.
 
 SEVERAL IN A ROW, AND CALLING IT
 - "up, up, down, down" / "scroll up, scroll down" / "okay, no, scroll down": done one after the other, with no model. Only for

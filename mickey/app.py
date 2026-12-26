@@ -180,6 +180,7 @@ class App:
         self.agent = build_agent(self.cfg, self.p, emit=self._on_agent_event, llm=llm, store=self.store,
                                  world_shadow=True)
         self.agent.planner.save_dir = self.cfg.files.save_dir
+        self.agent.glide.on_end = lambda why: self.ui.post("toast", {"text": why, "ok": True})
         self.observer = self.agent.observer
         self.planner = self.agent.planner
         self.audit = self.agent.audit
@@ -313,10 +314,23 @@ class App:
         from .voice import _heard_as, _wake_heard, clean_command
         if getattr(self, "_dictating", False) or getattr(self.agent, "_code_wait", None):
             return False
+        if App._gliding(self):                         # while it scrolls by itself, "stop" must not wait
+            from .agent.look import means_stop
+            if means_stop(clean_command(text) if _wake_heard(text) else text, spoken=True):
+                return True
         if not _wake_heard(text):
             return self._bare_ok(_heard_as(text.strip()))
         rest = clean_command(text)
         return not rest or instant.is_bare(rest, is_browser=True)
+
+    def _gliding(self) -> bool:
+        g = getattr(self.agent, "glide", None)
+        return g is not None and g.active
+
+    def _glide_told(self, text: str, spoken: bool = False) -> bool:
+        """"Stop", "slower" while it is scrolling by itself: said, typed or tapped."""
+        from .voice import _wake_heard, clean_command
+        return App._gliding(self) and self.agent.glide.tell(clean_command(text) if _wake_heard(text) else text, spoken)
 
     def _bare_ok(self, text: str) -> bool:
         """A short command that needs no "Mickey" and does something in the window that is in front now."""
@@ -375,6 +389,9 @@ class App:
                 self.agent.respond(code)
             else:
                 log.info("heard while waiting for the code, ignored: %r", text[:60])
+            return
+        if App._glide_told(self, text, spoken=True):
+            log.info("heard while scrolling: %r", text[:40])
             return
         if (getattr(self, "_dictating", False) or not self.busy()) and self._dictation(text):
             return
@@ -935,7 +952,7 @@ class App:
     def submit(self, text: str) -> None:
         """A request from the bar, the socket or the CLI."""
         text = text.strip()
-        if not text:
+        if not text or self._glide_told(text):
             return
         with self._submit_lock:
             # one task at a time, and nothing new while a recording is running: checked before *every* branch,
@@ -1071,6 +1088,7 @@ class App:
         return None
 
     def stop(self) -> None:
+        self.agent.glide.stop("Stopped.")
         self.kill.trip("You pressed Stop.")
         self.agent.respond(None)
 

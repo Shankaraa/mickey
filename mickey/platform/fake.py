@@ -53,6 +53,7 @@ class FakeApp:
 
 class FakePlatform(Platform):
     name = "fake"
+    shows_scroll = False         # its pictures don't change when the wheel turns
 
     def __init__(self, apps: Optional[list[FakeApp]] = None, screen_size=(1280, 800)) -> None:
         super().__init__()
