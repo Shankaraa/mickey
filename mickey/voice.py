@@ -264,6 +264,36 @@ def is_noise(text: str) -> bool:
     return len(words) >= 3 and len(set(words)) == 1          # "the the the the"
 
 
+_FILLER_WORDS = frozenset("""okay ok oh yeah yes yep yay no nope good great cool nice right alright fine sure wow hmm um uh ah so well
+    thank thanks you your you're welcome very much go ahead come on bye hello hi hey sorry please god my the end""".split())
+_CHATTER = re.compile(r"^(?:i'm|i am|he|he's|she|she's|they|they're|we|we're|it's|it is|it was|that's|that was|you can|you are|you're|"
+                      r"when (?:he|she|they|we|i|you))\b(?!\s+(?:looking for|trying to|please|now)\b)", re.I)
+_VERB_ALONE = {"open", "go", "click", "find", "search", "type", "write", "play", "press", "select", "start", "show", "make"}
+
+
+def is_filler(text: str) -> bool:
+    """Only polite or empty words ("yeah, yeah", "go ahead", "oh, okay"): there is nothing in it to do."""
+    words = re.findall(r"[a-z']+", (text or "").lower())
+    if any(w in _VERB_ALONE and w != "go" for w in words):
+        return False                                     # "open, open, open": somebody wants something
+    return is_noise(text) or (bool(words) and not re.search(r"\d", text) and all(w in _FILLER_WORDS for w in words))
+
+
+def is_unclear(text: str) -> bool:
+    """Heard after "Mickey", but no request can be made out: "open, open, open" (open what?), "it's color", "when he raised
+    his phone". Given to the AI, such words once became nine minutes of clicking through the Windows settings."""
+    t = re.sub(r"\s+", " ", (text or "").lower()).strip(" .,!?")
+    if _CHATTER.match(t):
+        return True
+    parts = [p.strip() for p in re.split(r"[,.;!?]+", t) if p.strip()]
+    if len(parts) > 1:                                   # the same few words over and over, whatever trails behind
+        first = [p for p in parts if not is_filler(p)]
+        if len(first) > 1 and len(set(first)) == 1 and len(first[0].split()) <= 2 and first[0].split()[0] in _VERB_ALONE:
+            return True
+    words = re.findall(r"[a-z']+", t)
+    return bool(words) and set(words) <= _VERB_ALONE
+
+
 _STOP_PHRASES = {"stop", "stop it", "stop that", "stop now", "stop please", "stop everything", "cancel", "cancel that",
                  "cancel it", "abort", "halt", "never mind", "nevermind", "stop mickey",
                  "mickey stop", "mickey cancel", "stop listening", "quit listening"}

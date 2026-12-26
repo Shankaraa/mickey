@@ -314,17 +314,22 @@ class Talk:
         except TypeError:                                   # an engine that never strips the name anyway
             return tr.transcribe(audio)
 
-    def _stt_command(self, audio) -> str:
-        from .agent import instant
-        from .voice import COMMAND_HINT, _heard_as, _wake_heard, clean_command
+    def _stt_hinted(self, audio) -> str:
+        from .voice import COMMAND_HINT
         try:
-            text = _heard_as(self._transcriber().transcribe(lift_quiet(audio), hint=COMMAND_HINT).strip())
+            return self._transcriber().transcribe(lift_quiet(audio), hint=COMMAND_HINT).strip()
         except TypeError:                                   # another engine: it takes no hints
             return ""
+
+    def _stt_command(self, audio) -> str:
+        from .agent import instant
+        from .voice import _heard_as, _wake_heard, clean_command
+        text = _heard_as(Talk._stt_hinted(self, audio))
         called = _wake_heard(text) and not clean_command(text)              # just its name: the bar may glow
         return text if called or instant.only_looks(text) else ""
 
-    def always_start(self, on_text: Callable[[str], None], quick: Optional[Callable[[str], bool]] = None) -> bool:
+    def always_start(self, on_text: Callable[[str], None], quick: Optional[Callable[[str], bool]] = None,
+                     on_busy: Optional[Callable[[str], bool]] = None) -> bool:
         """Always listen: the microphone stays open and every sentence comes back through on_text, until always_stop().
         False if the microphone can't be opened."""
         self.always_stop()
@@ -338,7 +343,8 @@ class Talk:
         try:
             self._always = Listener(self._stt_raw, on_text, self.on_level, self._stream_factory,
                                     on_partial=lambda t: self.on_partial and self.on_partial(t, True), speaker_check=check, quick=quick,
-                                    second=self._stt_command if quick is not None else None, detector=self._detector())
+                                    second=self._stt_command if quick is not None else None, detector=self._detector(),
+                                    on_busy=on_busy, hinted=self._stt_hinted)
         except Exception as e:  # noqa: BLE001
             log.warning("always listen unavailable: %s", e)
             self._always = None
@@ -529,8 +535,11 @@ class Listener:
                  on_final: Optional[Callable[[], None]] = None,
                  speaker_check: Optional[Callable[[float], Optional[bool]]] = None,
                  quick: Optional[Callable[[str], bool]] = None, second: Optional[Callable] = None,
-                 detector: Optional[Callable] = None):
+                 detector: Optional[Callable] = None, on_busy: Optional[Callable[[str], bool]] = None,
+                 hinted: Optional[Callable] = None):
         import queue
+        self.on_busy = on_busy                  # (text) -> True if it was for the running task ("stop"): the one thing heard while paused
+        self.hinted = hinted                    # (audio) -> text: another try at a word as short as "stop"
         self.detector = None                    # (block) -> 0..1, is this a voice? None: loudness alone decides
         self._make_detector = detector          # () -> the above; made on the listening thread, so the mic opens at once
         self.second = second                    # (audio) -> text: another try at a single short word that made no sense, or ""
@@ -595,6 +604,8 @@ class Listener:
                 continue
             if audio is None and self.on_partial is not None and not self.paused.is_set():
                 self._stream_partial()
+            if audio is not None and self._while_busy(audio):
+                continue
             if audio is not None and len(audio) < 4 * SAMPLE_RATE:
                 self._wait_unpaused()                # said while the last short command was still finishing
             if audio is not None and self.paused.is_set():
@@ -646,6 +657,18 @@ class Listener:
         except Exception:  # noqa: BLE001
             return False
 
+    def _while_busy(self, audio) -> bool:
+        """Mickey is working: everything said is dropped, except what is about that work ("stop")."""
+        if self.on_busy is None or not self.paused.is_set() or len(audio) > 5 * SAMPLE_RATE:
+            return False
+        try:
+            if self.on_busy((self._transcribe(audio) or "").strip()):
+                return True
+            return bool(self.hinted is not None and len(audio) < 1.7 * SAMPLE_RATE and self.on_busy((self.hinted(audio) or "").strip()))
+        except Exception as e:  # noqa: BLE001
+            log.debug("while busy: %r", e)
+            return False
+
     def _wait_unpaused(self, longest: float = 1.5) -> None:
         end = time.monotonic() + longest
         while self.paused.is_set() and not self._stop.is_set() and time.monotonic() < end:
@@ -657,6 +680,9 @@ class Listener:
         audio = self.seg.pause()
         if audio is None:
             return False
+        if self._while_busy(audio):
+            self.seg.taken()
+            return True
         try:
             text = (self._transcribe(audio) or "").strip()
             if not text or not self.quick(text):

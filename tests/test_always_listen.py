@@ -70,7 +70,7 @@ class _Talk:
     def __init__(self, ok=True):
         self.ok, self.always, self.stopped = ok, False, False
 
-    def always_start(self, cb, quick=None):
+    def always_start(self, cb, quick=None, on_busy=None):
         self.always = self.ok
         return self.ok
 
@@ -82,7 +82,7 @@ def _lock_app(talk, lockable=True):
     posted, calls = [], []
     app = SimpleNamespace(talk=talk, _always_declined=False, _mouse_locked=False,
                           ui=SimpleNamespace(post=lambda kind, d=None: posted.append((kind, d))),
-                          _always_heard=lambda t: None, _quick_ok=lambda t: False)
+                          _always_heard=lambda t: None, _quick_ok=lambda t: False, _heard_busy=lambda t: False)
     app._mouse_lock = lambda on: (calls.append(on), lockable if on else True)[1]
     app._always_answer = lambda on, mode=None: App._always_answer(app, on, mode)
     return app, posted, calls

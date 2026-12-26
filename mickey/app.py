@@ -281,7 +281,7 @@ class App:
         shows it: "listen" (microphone only) or "full" (the mouse is held too)."""
         talk = self.talk
         if on and talk is not None:
-            ok = talk.always_start(self._always_heard, quick=self._quick_ok)
+            ok = talk.always_start(self._always_heard, quick=self._quick_ok, on_busy=self._heard_busy)
             if ok and mode == "full" and not self._mouse_lock(True):
                 talk.always_stop()
                 ok = False
@@ -322,6 +322,21 @@ class App:
             return self._bare_ok(_heard_as(text.strip()))
         rest = clean_command(text)
         return not rest or instant.is_bare(rest, is_browser=True)
+
+    def _heard_busy(self, text: str) -> bool:
+        """What always-listen hears while a task runs. Only two things count: "stop", and the four digits a close or delete is
+        waiting for. True when it was one of them."""
+        from .voice import is_stop
+        if getattr(self.agent, "_code_wait", None):
+            from .agent import phrases
+            if phrases.spoken_digits(text) == self.agent._code_wait:
+                self._always_heard(text)
+                return True
+        if not is_stop(text):
+            return False
+        log.info("heard while working, stopping: %r", text[:40])
+        self.stop()
+        return True
 
     def _gliding(self) -> bool:
         g = getattr(self.agent, "glide", None)
@@ -442,6 +457,17 @@ class App:
                 self._say_at_pointer("Yes? I'm listening. What should I do?", ms=int(App.AWAKE_S * 1000))
                 self._set_awake(True)
                 return
+            from .agent import instant
+            from .voice import is_filler, is_unclear
+            if instant.parse(text, is_browser=True) is None:
+                if is_filler(text):                    # "yeah, yeah", "go ahead": nothing to do, and never a job for the AI
+                    log.info("nothing to do in that, ignored: %r", text[:80])
+                    return
+                if is_unclear(text):
+                    log.info("not clear enough to act on: %r", text[:80])
+                    self._say_at_pointer(f"I heard “{text[:60]}”. Say it once more?", ms=int(App.AWAKE_S * 1000))
+                    self._set_awake(True)
+                    return
             self._set_awake(False)
         log.info("heard Mickey, running: %r", text[:120])
         self._say_at_pointer("On it.", "acting", ms=1500)
