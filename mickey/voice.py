@@ -357,6 +357,15 @@ def _heard_as(t: str) -> str:
     return t
 
 
+_CALLED_AS = {"done": "down", "dawn": "down", "dun": "down", "talk": "top", "top it": "top", "stalk": "stop", "stock": "stop", "move": "more"}
+
+
+def called_as(text: str) -> str:
+    """After "Mickey", a single word that is no command but sounds like one ("Mickey, done." is "down"). Without the name such a
+    word is left alone: people say "done" all day."""
+    return _CALLED_AS.get(re.sub(r"[^\w\s']", "", (text or "").lower()).strip(), text)
+
+
 def spoken_to_text(text: str) -> str:
     """Rewrites how people say a command into how the instant-command parser reads it: "press control S" becomes
     "press ctrl+s", "scroll down for" becomes "scroll down four". Anything that is not one of these is returned

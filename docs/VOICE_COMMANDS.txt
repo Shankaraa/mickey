@@ -153,6 +153,8 @@ opens the display page and Mickey does the rest the normal way.
 "open task manager"                                  [NEW]
 "open downloads" / "open documents" / "open desktop" [NEW]   Explorer at that folder
 "open camera" / "open clock" / "open store"          [NEW]
+"open <any installed app>"                           [NEW]   the names in your Start menu; not command prompts, the registry
+                                                             editor or uninstallers. "open whatsapp": its website if not installed
 
 -------------------------------------------------------------
 8. THINGS I WILL NOT MAKE INSTANT (they stay careful on purpose)

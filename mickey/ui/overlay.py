@@ -1045,7 +1045,7 @@ class Overlay:
             self.bar_status("", icon="idle")
             self._maybe_widen(spoken=True)
             if d.get("run"):
-                self.root.after(1 if d.get("fast") else 700, self._submit)        # a short command runs now; a request can be read first
+                self.root.after(1 if d.get("fast") else 300, self._submit)        # a short command runs now; a request is seen first
             return True
         if kind == "awake":
             self._awake_show(bool(d.get("on")), int(d.get("ms", 0) or 0))

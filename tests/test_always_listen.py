@@ -38,7 +38,7 @@ def test_a_sentence_without_the_wake_word_is_ignored():
 def test_hey_mickey_runs_what_follows():
     app, posted = _app()
     _hear(app, "Hey Mickey, open the calculator")
-    assert ("heard", {"text": "open the calculator", "run": True}) in posted
+    assert ("heard", {"text": "open the calculator", "run": True, "fast": True}) in posted
     assert ("pointer", "On it.") in posted                  # the pointer answers in the first person
 
 
@@ -58,7 +58,7 @@ def test_while_busy_nothing_is_taken():
 def test_just_mickey_is_enough_to_wake_it():
     app, posted = _app()
     _hear(app, "Mickey, open the calculator")
-    assert ("heard", {"text": "open the calculator", "run": True}) in posted
+    assert ("heard", {"text": "open the calculator", "run": True, "fast": True}) in posted
     assert ("pointer", "On it.") in posted                  # the pointer answers in the first person
 
 
@@ -217,7 +217,7 @@ def test_after_its_name_alone_the_next_sentence_is_for_mickey():
     _hear(app, "Thank you.")                                # what the model writes for a noise: still waiting
     assert app._awake()
     _hear(app, "open the calculator")
-    assert ("heard", {"text": "open the calculator", "run": True}) in posted and posted[-1][0] == "heard"
+    assert ("heard", {"text": "open the calculator", "run": True, "fast": True}) in posted and posted[-1][0] == "heard"
     assert not app._awake() and ("awake", {"on": False, "ms": 8000}) in posted
     _hear(app, "can you pass the salt")                     # one request, then it needs its name again
     assert posted[-1][1]["text"] == "open the calculator"

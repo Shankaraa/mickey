@@ -4,7 +4,8 @@ Why: the slowest and most fragile part of a task is getting to the right place b
 typing, Enter, waiting). A power user types the address. `open` does the same: the planner gives a URL or an app name,
 and Mickey opens it in the browser the user named, or the one they're already using, or their default.
 
-Only http(s) addresses and a short list of known apps are opened. No file paths, no commands, no other URL schemes:
+Only http(s) addresses, a short list of known apps, and (for the person's own words) the installed apps by name
+(installed.py) are opened. No file paths, no commands, no other URL schemes:
 `open` can never run something the user didn't ask for.
 """
 
@@ -19,6 +20,7 @@ from typing import Optional
 from urllib.parse import urlsplit
 
 from ..core.log import get_logger
+from . import installed
 
 log = get_logger("launch")
 
@@ -82,6 +84,12 @@ SITES = {
     "google docs": "https://docs.google.com/", "whatsapp web": "https://web.whatsapp.com/", "linkedin": "https://www.linkedin.com/",
     "reddit": "https://www.reddit.com/", "chatgpt": "https://chatgpt.com/",
 }
+# the same, but only when there is no installed app of that name
+WEB_INSTEAD = {
+    "whatsapp": "https://web.whatsapp.com/", "whats app": "https://web.whatsapp.com/", "netflix": "https://www.netflix.com/",
+    "amazon": "https://www.amazon.com/", "flipkart": "https://www.flipkart.com/", "instagram": "https://www.instagram.com/",
+    "facebook": "https://www.facebook.com/", "maps": "https://www.google.com/maps",
+}
 _OPEN = re.compile(r"^\W*(?:please\s+)?(?:open|launch|start|bring\s+up)\s+(?:up\s+)?(?:the\s+|my\s+|a\s+)?(.+?)"
                    r"(?:\s+(?:app|application|website|site))?"
                    r"(?:(?:\s*[,.]\s*(?:and\s+then\s+|and\s+|then\s+)?|\s+and\s+then\s+|\s+and\s+|\s+then\s+)(\S.*?))?[\s.!]*$", re.I)
@@ -95,6 +103,9 @@ def split_open(text: str) -> Optional[tuple]:
         return None
     name = " ".join(m[1].lower().split()).strip(" .")
     target = SITES.get(name) or app_key(name)
+    if target is None:
+        found = installed.find(name)
+        target = installed.PREFIX + found[0] if found else WEB_INSTEAD.get(name)
     return (target, (m[2] or "").strip()) if target else None
 
 
@@ -111,6 +122,11 @@ def check_target(text: str) -> str:
         return ""
     return (f"open only takes an https:// address or one of these apps: {', '.join(sorted(set(APPS)))}. "
             f"{(text or '')[:40]!r} is neither")
+
+
+def title_of(target: str) -> str:
+    """What to call it when telling the person."""
+    return installed.name_of(target) or app_key(target) or urlsplit(target).netloc.replace("www.", "")
 
 
 def browser_for(task_text: str, cur_win) -> Optional[tuple[str, str]]:
@@ -150,6 +166,18 @@ ONE_WINDOW = ("calculator", "calc", "settings")
 
 def _window_of(p, key: Optional[str]):
     """The window of the app that was asked for, wherever it is in the pile."""
+    app = installed.name_of(key or "")
+    if app:
+        short = re.sub(r"^(?:microsoft|google)\s+", "", app.lower())
+        try:
+            for w in p.list_windows():
+                t = (w.title or "").strip().lower()
+                if t and not is_browser(w) and (t in (app.lower(), short) or t.endswith((" " + short, "- " + app.lower()))
+                                                or (len(t) > 4 and app.lower().startswith(t + " "))):
+                    return w
+        except Exception as e:  # noqa: BLE001
+            log.debug("window list failed: %s", e)
+        return None
     rx = _TITLES.get(key or "")
     exe = (APPS[key][0] or "").lower() if key in APPS else ""
     exe = exe if exe.endswith(".exe") and exe != "explorer.exe" else ""
@@ -169,6 +197,9 @@ def open_target(p, text: str, task_text: str = "", cur_win=None, wait_s: float =
     key = None if url else ("settings" if page and page.startswith("ms-settings:") else app_key(text))
     if page and key is None:
         key = page
+    listed = installed.name_of(text)
+    if listed:
+        key = text
     if url is None and key is None:
         return None, check_target(text)
     if key in ONE_WINDOW and not page:
@@ -183,6 +214,12 @@ def open_target(p, text: str, task_text: str = "", cur_win=None, wait_s: float =
             _start((b[0] if sys.platform == "win32" else b[1]) if b else None, url)
         elif page:
             _start(page, None)
+        elif listed:
+            ident = text[len(installed.PREFIX):]
+            if sys.platform == "win32":
+                _start("shell:AppsFolder\\" + ident, None)
+            else:
+                subprocess.Popen(["gtk-launch", ident], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         else:
             win_exe, lin = APPS[key]
             exe = win_exe if sys.platform == "win32" else lin

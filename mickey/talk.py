@@ -463,7 +463,9 @@ class Segmenter:
         self._speech: list = []
         self._quiet = 0
         self._voiced = 0
-        self.quick_n = int(0.33 * per)    # a pause this long may already be the end of a short command
+        self.last_voiced = 0              # how much voice was in the utterance handed back last
+        self.sure_n = int(0.33 * per)     # a pause this long may already be the end of a short command
+        self.quick_n = self.sure_n        # when to start writing it down: earlier with a speech detector (Listener)
         self._warm = int(warm_s * per)    # the first 0.6 s only listens to the room, so a fan is never mistaken for a voice
 
     def _learn(self, db: float) -> None:
@@ -505,6 +507,7 @@ class Segmenter:
             self._quiet += 1
         if self._quiet >= self.silence_n or len(self._speech) >= self.max_n:
             blocks, voiced = self._speech, self._voiced
+            self.last_voiced = voiced
             self._speech, self._quiet, self._voiced = [], 0, 0
             if voiced < self.min_n:
                 return None                                       # a cough, a click: not speech
@@ -538,12 +541,14 @@ class Listener:
                  detector: Optional[Callable] = None, on_busy: Optional[Callable[[str], bool]] = None,
                  hinted: Optional[Callable] = None):
         import queue
+        self._early = None                      # (how much voice, the words): written down in the pause, so not needed twice
         self.on_busy = on_busy                  # (text) -> True if it was for the running task ("stop"): the one thing heard while paused
         self.hinted = hinted                    # (audio) -> text: another try at a word as short as "stop"
         self.detector = None                    # (block) -> 0..1, is this a voice? None: loudness alone decides
         self._make_detector = detector          # () -> the above; made on the listening thread, so the mic opens at once
         self.second = second                    # (audio) -> text: another try at a single short word that made no sense, or ""
-        self.quick = quick                      # (text) -> True if these words are complete as they are: act without waiting out the pause
+        self.quick = quick                      # (text) -> True if these words are complete as they are: act without waiting out the
+        #                                         whole pause; or the seconds of quiet it takes to be sure of them
         self.speaker_check = speaker_check       # (seconds) -> True if the computer's own speakers were playing meanwhile
         self._transcribe, self.on_text, self.on_level = transcribe, on_text, on_level
         self.on_partial, self.partial_s, self._last_partial, self.on_final = on_partial, partial_s, 0.0, on_final
@@ -589,6 +594,8 @@ class Listener:
         import queue
         if self._make_detector is not None:
             self.detector = self._make_detector()
+        if self.detector is not None:            # start on the words early; by the time they are there, the pause is long enough
+            self.seg.quick_n = min(self.seg.sure_n, int(0.15 * SAMPLE_RATE / BLOCK))
         while not self._stop.is_set():
             if self.timeout and time.monotonic() - self.started > self.timeout:
                 self.stop()
@@ -622,8 +629,9 @@ class Listener:
                     self.on_final()
                 except Exception:  # noqa: BLE001
                     pass
+            early, self._early = self._early, None
             try:
-                text = self._transcribe(audio) or ""
+                text = early[1] if early is not None and early[0] == self.seg.last_voiced else self._transcribe(audio) or ""
             except Exception as e:  # noqa: BLE001 -- one bad utterance must not end listening
                 log.warning("always-listen transcription failed: %r", e, exc_info=True)
                 continue
@@ -685,13 +693,19 @@ class Listener:
             return True
         try:
             text = (self._transcribe(audio) or "").strip()
-            if not text or not self.quick(text):
+            self._early = (self.seg._voiced, text)
+            ok = self.quick(text) if text else False
+            if not ok:
                 text = self.second(audio) if self.second is not None and len(audio) < 1.7 * SAMPLE_RATE else ""
-                if not text or not self.quick(text):
+                ok = self.quick(text) if text else False
+                if not ok:
                     return False
         except Exception as e:  # noqa: BLE001 -- the usual end of the sentence still comes
             log.debug("quick command: %r", e)
             return False
+        if not self._still_quiet(self.seg.sure_n if ok is True else int(ok * SAMPLE_RATE / BLOCK)):
+            return False                         # "scroll" ... "down a lot": there was more to come
+        self._early = None
         self.seg.taken()
         secs = len(audio) / SAMPLE_RATE
         if self._from_speakers(secs):
@@ -704,10 +718,28 @@ class Listener:
         self._deliver(text)
         return True
 
+    def _still_quiet(self, need: int) -> bool:
+        """The words were written down while the microphone went on. Did you stay quiet meanwhile, for long enough to be done?"""
+        import queue
+        while self.seg._quiet < need:
+            if self._stop.is_set():
+                return False
+            try:
+                block = self._q.get(timeout=0.2)
+            except queue.Empty:                  # the microphone gives nothing more
+                return True
+            self._level(block)
+            self.seg.feed(block, self._voice(block))
+            if self.seg._quiet == 0:
+                return False
+        return True
+
     def _stream_partial(self) -> None:
         """While you are still talking: every `partial_s` the words so far are turned into text and shown, so the bar writes
         along with you. The final pass (after you stop) still decides what runs."""
         speech = self.seg._speech
+        if self._early is not None and speech and self._early[0] == self.seg._voiced:
+            return                               # nothing was said since the words were last written down
         now = time.monotonic()
         if not speech or now - self._last_partial < self.partial_s or self.seg._voiced < max(self.seg.min_n, int(0.5 * SAMPLE_RATE / BLOCK)):     # on less than half a second of voice the
             # model finds nothing and takes a second over it, which held up everything said after

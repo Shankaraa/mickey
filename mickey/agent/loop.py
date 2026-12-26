@@ -451,7 +451,7 @@ class Agent:
         if plan is None:
             return None
         target, rest = plan
-        name = launch.app_key(target) or launch.urlsplit(target).netloc.replace("www.", "")
+        name = launch.title_of(target)
         self.audit.write("decide", task=task.text, app=win.key(), step=0, action={"type": "open", "text": target},
                          desc=f"Open {name}", source="instant", confidence=1.0, gate="allow")
         self.emit(EV_STEP, {"index": 0, "desc": f"Open {name}", "source": "instant", "ms": 0, "target_rect": None, "confidence": 1.0})

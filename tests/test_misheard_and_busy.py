@@ -41,7 +41,7 @@ def test_a_misheard_sentence_is_asked_again_and_never_run():
     assert not any(k == "heard" for k, _ in posted)
     assert any(k == "pointer" and "open down" in t and "once more" in t for k, t in posted if k == "pointer")
     App._always_heard(app, "open the calculator")            # and the next try needs no "Mickey"
-    assert ("heard", {"text": "open the calculator", "run": True}) in posted
+    assert ("heard", {"text": "open the calculator", "run": True, "fast": True}) in posted
 
 
 def test_polite_words_after_the_name_do_nothing():

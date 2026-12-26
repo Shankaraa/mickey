@@ -308,10 +308,13 @@ class App:
         self._awake_until = time.monotonic() + self.AWAKE_S if on else 0.0
         self.ui.post("awake", {"on": on, "ms": int(self.AWAKE_S * 1000)})
 
-    def _quick_ok(self, text: str) -> bool:
-        """Is this, after only a short pause, already all there is? A bare command, "Mickey", or "Mickey, scroll down"."""
+    OPEN_QUIET_S = 0.5                 # "Mickey, open Chrome" ... "and go to YouTube": a little longer than after "scroll down"
+
+    def _quick_ok(self, text: str):
+        """Is this, after only a short pause, already all there is? A bare command, "Mickey", or "Mickey, scroll down": True.
+        "Mickey, open Chrome": the seconds of quiet it takes, as more may follow."""
         from .agent import instant
-        from .voice import _heard_as, _wake_heard, clean_command
+        from .voice import _heard_as, _wake_heard, called_as, clean_command
         if getattr(self, "_dictating", False) or getattr(self.agent, "_code_wait", None):
             return False
         if App._gliding(self):                         # while it scrolls by itself, "stop" must not wait
@@ -319,9 +322,19 @@ class App:
             if means_stop(clean_command(text) if _wake_heard(text) else text, spoken=True):
                 return True
         if not _wake_heard(text):
-            return self._bare_ok(_heard_as(text.strip()))
-        rest = clean_command(text)
-        return not rest or instant.is_bare(rest, is_browser=True)
+            if self._bare_ok(_heard_as(text.strip())):
+                return True
+            if not App._awake(self):
+                return False                           # after "Mickey" alone the next words are for it as well
+        rest = called_as(clean_command(text))
+        return not rest or instant.is_bare(rest, is_browser=True) or (App.OPEN_QUIET_S if App._opens(rest) else False)
+
+    @staticmethod
+    def _opens(text: str) -> bool:
+        """Only opens an app or a site known by name: no model, nothing to read through first."""
+        from .agent import launch
+        plan = launch.split_open(text)
+        return plan is not None and not plan[1]
 
     def _heard_busy(self, text: str) -> bool:
         """What always-listen hears while a task runs. Only two things count: "stop", and the four digits a close or delete is
@@ -429,7 +442,7 @@ class App:
             self.ui.post("heard", {"text": fixed, "run": True, "fast": True})
             return
         if self.cfg.voice.require_wake_word:           # like "Alexa": only a sentence that starts with "Hey Mickey" counts
-            from .voice import _wake_heard, clean_command
+            from .voice import _wake_heard, called_as, clean_command
             try:
                 from .voice_live import WakeProfile
                 prof = WakeProfile.load()
@@ -448,7 +461,7 @@ class App:
                 return
             self._woke = False
             from .languages import clean_for
-            text = clean_command(text, prof)
+            text = called_as(clean_command(text, prof)) if called else clean_command(text, prof)
             text = re.sub(r"^(?:right|rite),?\s+(?!click|arrow|side|hand|now|here|there|align|tab\b|one\b)(?=\w+\s+\w)", "write ", text, flags=re.I)   # "write a letter"
             lang = getattr(getattr(self.cfg, "ui", None), "language", "en")
             if lang != "en":
@@ -473,7 +486,7 @@ class App:
         self._say_at_pointer("On it.", "acting", ms=1500)
         self._context = self.observer.snapshot_context()
         from .agent import instant
-        fast = instant.parse(text, is_browser=True) is not None
+        fast = instant.parse(text, is_browser=True) is not None or App._opens(text)
         self.ui.post("heard", {"text": text, "run": True, **({"fast": True} if fast else {})})
 
     def _on_record_step(self, desc: str) -> None:
