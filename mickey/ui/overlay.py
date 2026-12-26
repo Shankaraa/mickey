@@ -299,6 +299,7 @@ class Overlay:
     BAR_W, CARD_W, PLAN_W, SNACK_MAX = 640, 420, 460, 560
     PLACEHOLDER = "Ask Mickey to do something"
     WAKE_HINT = "Say \u201cMickey\u201d, then ask"
+    AWAKE_HINT = "Listening \u00b7 just say it"          # called in the last five minutes: no name needed
     LOCK_HINT = "Locked \u00b7 Esc to unlock"
 
     def _glass(self, win):
@@ -1047,6 +1048,10 @@ class Overlay:
             if d.get("run"):
                 self.root.after(1 if d.get("fast") else 300, self._submit)        # a short command runs now; a request is seen first
             return True
+        if kind == "session":
+            self._session = bool(d.get("on"))
+            self._status_reset()
+            return True
         if kind == "awake":
             self._awake_show(bool(d.get("on")), int(d.get("ms", 0) or 0))
             return True
@@ -1669,7 +1674,9 @@ class Overlay:
             return self._mic_hint
         if mode == "full":
             return self.WAKE_HINT if getattr(self, "_hint_flip", False) else self.LOCK_HINT
-        return self.WAKE_HINT if mode == "listen" else self.PLACEHOLDER
+        if mode == "listen":
+            return self.AWAKE_HINT if getattr(self, "_session", False) else self.WAKE_HINT
+        return self.PLACEHOLDER
 
     def _set_placeholder(self, text: Optional[str] = None):
         self.entry.delete(0, "end")

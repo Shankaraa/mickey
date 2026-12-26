@@ -1,12 +1,14 @@
 """Always-listening (the bar's lock) acts only on sentences that start with "Hey Mickey"."""
 from types import SimpleNamespace
 
+import time
+
 import numpy as np
 
 from mickey.app import App
 
 
-def _app(require=True):
+def _app(require=True, session=True):
     posted = []
     app = SimpleNamespace(
         busy=lambda: False,
@@ -22,6 +24,8 @@ def _app(require=True):
     app._awake = lambda: App._awake(app)
     app.AWAKE_S = App.AWAKE_S
     app._set_awake = lambda on: App._set_awake(app, on)
+    app._session_until = time.monotonic() + (300 if session else 0)        # the five minutes after you called it
+    app._session_t = None
     return app, posted
 
 
@@ -328,3 +332,111 @@ def load_tests(loader, tests, pattern):                     # plain functions: w
     import unittest
     tests.addTests(unittest.FunctionTestCase(f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f))
     return tests
+
+
+# ---- the five minutes: call it once, then no name is needed until it has been quiet for that long ----
+def _ran(posted):
+    return [d["text"] for k, d in posted if k == "heard"]
+
+
+def test_asleep_nothing_runs_without_the_name():
+    app, posted = _app(session=False)
+    for t in ("Scroll down.", "open the calculator", "find cheap flights to Delhi", "yes", "go to sleep"):
+        _hear(app, t)
+    assert posted == []
+    assert App._quick_ok(app, "Scroll down.") is False
+
+
+def test_called_once_the_next_commands_need_no_name():
+    app, posted = _app(session=False)
+    _hear(app, "Mickey, scroll down")
+    assert ("session", {"on": True}) in posted
+    app._awake_until = 0.0
+    for t in ("Scroll up.", "open the calculator"):
+        _hear(app, t)
+    assert _ran(posted) == ["scroll down", "Scroll up.", "open the calculator"]
+    assert [p for p in posted if p[0] == "session"] == [("session", {"on": True})]       # told once, not at every command
+    app._session_until = time.monotonic() - 1                 # five quiet minutes later
+    _hear(app, "Scroll up.")
+    assert len(_ran(posted)) == 3
+
+
+def test_every_command_starts_the_five_minutes_again_and_chatter_does_not():
+    app, _ = _app()
+    app._session_until = time.monotonic() + 10
+    _hear(app, "We have to go back to the city.")
+    assert app._session_until < time.monotonic() + 11
+    _hear(app, "Scroll down.")
+    assert app._session_until > time.monotonic() + 290
+
+
+def test_a_job_for_the_ai_said_without_the_name_waits_for_a_yes():
+    app, posted = _app()
+    _hear(app, "find cheap flights to Delhi")
+    assert _ran(posted) == [] and "Say yes" in posted[-1][1]
+    assert App._quick_ok(app, "Yes.") is True
+    _hear(app, "Yes.")
+    assert _ran(posted) == ["find cheap flights to Delhi"]
+    _hear(app, "Yes.")                                        # a yes with nothing waiting is just a word
+    assert len(_ran(posted)) == 1
+    _hear(app, "write a letter to my landlord")
+    _hear(app, "I was talking to you, Priya")                 # something else was said: forgotten
+    _hear(app, "yes")
+    assert len(_ran(posted)) == 1
+
+
+def test_what_the_room_said_that_evening_does_nothing_during_the_five_minutes():
+    app, posted = _app()
+    for t in ("Go ahead.", "Okay, open.", "Alright, let's go.", "We have to go back to the city.", "I just want to go to the bottom of the top of the left.",
+              "Oh, we have a room in the floor. We should open up again.", "You can go and hand it.", "Right, right, right.", "Thank you.",
+              "I'm going to go open Settings.", "Scroll later, that's good.", "What's up?", "Good. Okay. Okay. Good."):
+        _hear(app, t)
+    assert posted == []
+
+
+def test_go_to_sleep_ends_it_at_once():
+    app, posted = _app()
+    _hear(app, "Mickey, go to sleep")
+    assert ("session", {"on": False}) in posted and not App._in_session(app)
+    _hear(app, "Scroll down.")
+    assert _ran(posted) == []
+
+
+def test_zero_minutes_means_the_name_every_time():
+    app, posted = _app(session=False)
+    app.cfg.voice.awake_minutes = 0
+    _hear(app, "Mickey, scroll down")
+    app._awake_until = 0.0
+    _hear(app, "Scroll up.")
+    assert _ran(posted) == ["scroll down"]
+
+
+def test_the_five_minutes_end_by_themselves():
+    app, posted = _app(session=False)
+    app.cfg.voice.awake_minutes = .3 / 60
+    _hear(app, "Mickey, scroll down")
+    time.sleep(.8)
+    assert posted[-1] == ("session", {"on": False})
+
+
+def test_pulling_the_mic_up_starts_them():
+    app, posted, _ = _lock_app(_Talk())
+    app.cfg = SimpleNamespace(voice=SimpleNamespace(awake_minutes=5))
+    App._always_answer(app, True, "listen")
+    assert App._in_session(app) and ("session", {"on": True}) in posted
+    App._end_session(app)
+
+
+def test_the_hint_given_to_the_speech_engine_holds_no_command():
+    """It writes its hint down when it hears only a murmur: "Okay Mickey, open Settings." ran 17 times in one evening."""
+    from mickey.agent import instant, launch
+    from mickey.voice import VOCAB_HINT, clean_command
+    rest = clean_command(VOCAB_HINT)
+    assert not rest and instant.parse(VOCAB_HINT) is None and launch.split_open(rest) is None
+
+
+def test_app_names_written_in_two_words_or_nearly_right():
+    app, posted = _app()
+    for t in ("Mickey, open note pad.", "Open note pad.", "Open down loads.", "Open Cram."):
+        _hear(app, t)
+    assert [t.lower().strip(".") for t in _ran(posted)] == ["open notepad", "open notepad", "open downloads", "open chrome"]

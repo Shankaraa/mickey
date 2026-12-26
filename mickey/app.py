@@ -287,6 +287,8 @@ class App:
                 ok = False
                 self.ui.post("toast", {"text": "I can't lock the mouse here.",
                                        "meta": "Without a way to unlock it with Esc, I won't hold it.", "ok": False})
+            if ok:
+                App._touch_session(self)               # you just pulled the mic up: you are talking to Mickey
             self.ui.post("always", {"on": ok, "mode": (mode or "listen") if ok else "off"})
             if not ok and mode != "full":
                 self.ui.post("toast", {"text": "I couldn't keep the microphone open.", "ok": False})
@@ -296,6 +298,8 @@ class App:
         self._mouse_lock(False)
         if talk is not None and talk.always:
             talk.always_stop()
+        if getattr(self, "_session_until", 0.0):
+            App._end_session(self)
         self.ui.post("always", {"on": False, "mode": "off"})
 
     AWAKE_S = 8.0                      # after "Mickey" on its own: how long the next sentence is meant for it
@@ -310,6 +314,56 @@ class App:
 
     OPEN_QUIET_S = 0.5                 # "Mickey, open Chrome" ... "and go to YouTube": a little longer than after "scroll down"
 
+    # ---- the five minutes after you called it: no name needed ----
+    def _session_s(self) -> float:
+        return 60.0 * float(getattr(getattr(getattr(self, "cfg", None), "voice", None), "awake_minutes", 5.0) or 0.0)
+
+    def _in_session(self) -> bool:
+        return time.monotonic() < getattr(self, "_session_until", 0.0)
+
+    def _touch_session(self) -> None:
+        """You called Mickey, or it did something for you: the five minutes start again."""
+        secs = App._session_s(self)
+        if secs <= 0:
+            return
+        was, self._session_until = App._in_session(self), time.monotonic() + secs
+        if not was:
+            self.ui.post("session", {"on": True})
+            App._session_timer(self, secs)
+
+    def _session_timer(self, secs: float) -> None:
+        t = threading.Timer(secs + 0.05, lambda: App._session_check(self))
+        t.daemon = True
+        self._session_t = t
+        t.start()
+
+    def _session_check(self) -> None:
+        left = getattr(self, "_session_until", 0.0) - time.monotonic()
+        if left > 0:
+            App._session_timer(self, left)
+        elif getattr(self, "_session_until", 0.0):
+            App._end_session(self)
+
+    def _end_session(self) -> None:
+        self._session_until, self._maybe = 0.0, None
+        t, self._session_t = getattr(self, "_session_t", None), None
+        if t is not None:
+            t.cancel()
+        self.ui.post("session", {"on": False})
+
+    _YES = re.compile(r"^(?:yes|yeah|yep|yes please|yes do it|do it|yes mickey|go ahead)$", re.I)
+
+    def _said_yes(self, text: str) -> str:
+        """The request that was waiting for a yes, if this is one."""
+        text0, until = getattr(self, "_maybe", None) or ("", 0.0)
+        return text0 if text0 and time.monotonic() < until and App._YES.match(re.sub(r"[^\w\s]", "", text).strip()) else ""
+
+    def _for_me(self, text: str) -> bool:
+        """During the five minutes: words said without the name that are for Mickey, not for the room."""
+        from .voice import _heard_as, is_goodnight, is_request
+        t = _heard_as(text.strip())
+        return self._bare_ok(t) or App._opens(t) or is_request(t) or is_goodnight(t)
+
     def _quick_ok(self, text: str):
         """Is this, after only a short pause, already all there is? A bare command, "Mickey", or "Mickey, scroll down": True.
         "Mickey, open Chrome": the seconds of quiet it takes, as more may follow."""
@@ -322,11 +376,14 @@ class App:
             if means_stop(clean_command(text) if _wake_heard(text) else text, spoken=True):
                 return True
         if not _wake_heard(text):
-            if self._bare_ok(_heard_as(text.strip())):
+            if App._said_yes(self, text):
                 return True
-            if not App._awake(self):
-                return False                           # after "Mickey" alone the next words are for it as well
-        rest = called_as(clean_command(text))
+            awake = App._awake(self)                   # after "Mickey" alone the next words are for it as well
+            if (awake or App._in_session(self) or App._gliding(self)) and self._bare_ok(_heard_as(text.strip())):
+                return True
+            if not awake and not App._in_session(self):
+                return False
+        rest = _heard_as(called_as(clean_command(text)))
         return not rest or instant.is_bare(rest, is_browser=True) or (App.OPEN_QUIET_S if App._opens(rest) else False)
 
     @staticmethod
@@ -387,7 +444,8 @@ class App:
         from .voice import _wake_heard, clean_command
         said = clean(clean_command(text) if _wake_heard(text) else text)
         if not getattr(self, "_dictating", False):
-            if not direct.START.match(said) or (self.cfg.voice.require_wake_word and not _wake_heard(text)):
+            if not direct.START.match(said) or (self.cfg.voice.require_wake_word and not _wake_heard(text)
+                                                and not App._in_session(self)):
                 return False
             self._dictating = True
             log.info("dictation on")
@@ -432,12 +490,15 @@ class App:
         if self.busy():
             log.info("heard while busy, ignored: %r", text[:80])
             return
-        if self.cfg.voice.require_wake_word and not _wake_heard(text) and self._bare_ok(fixed):
+        yes = App._said_yes(self, text)
+        self._maybe = None
+        if self.cfg.voice.require_wake_word and not yes and not _wake_heard(text) and (self._awake() or App._in_session(self)) and self._bare_ok(fixed):
             log.info("heard a short command, running: %r", fixed[:60])      # "down", "go back", "bluetooth": no wake word needed
             if getattr(self, "_awake_until", 0.0):
                 self._woke = False
                 self.ui.post("pointer_hide", {})
                 self._set_awake(False)
+            App._touch_session(self)
             self._context = self.observer.snapshot_context()
             self.ui.post("heard", {"text": fixed, "run": True, "fast": True})
             return
@@ -449,6 +510,24 @@ class App:
             except Exception:  # noqa: BLE001
                 prof = None
             called = _wake_heard(text, prof)
+            if yes:
+                called, text = True, yes
+            from .voice import is_goodnight, is_request
+            if (called or App._in_session(self)) and is_goodnight(clean_command(text, prof) if called else text):
+                self._woke = False
+                self._set_awake(False)
+                App._end_session(self)
+                self._say_at_pointer("Okay. Say “Mickey” when you need me.", ms=3000)
+                return
+            if not called and not self._awake() and App._in_session(self):      # the five minutes: known things just run
+                if App._opens(fixed):
+                    text = fixed
+                    self._awake_until = time.monotonic() + 1.0
+                elif is_request(fixed):                # a job for the AI: worth one "yes", it may have been said to somebody else
+                    log.info("for me? asking: %r", fixed[:80])
+                    self._maybe = (fixed, time.monotonic() + App.AWAKE_S)
+                    self._say_at_pointer(f"“{fixed[:60]}”? Say yes and I'll do it.", "asking", ms=int(App.AWAKE_S * 1000))
+                    return
             if not called and self._awake():           # "Mickey" ... "open the calculator": it is still listening to you
                 if is_noise(text):
                     return
@@ -461,11 +540,12 @@ class App:
                 return
             self._woke = False
             from .languages import clean_for
-            text = called_as(clean_command(text, prof)) if called else clean_command(text, prof)
+            text = _heard_as(called_as(clean_command(text, prof)) if called else clean_command(text, prof))
             text = re.sub(r"^(?:right|rite),?\s+(?!click|arrow|side|hand|now|here|there|align|tab\b|one\b)(?=\w+\s+\w)", "write ", text, flags=re.I)   # "write a letter"
             lang = getattr(getattr(self.cfg, "ui", None), "language", "en")
             if lang != "en":
                 text = clean_for(text, lang)
+            App._touch_session(self)
             if not text:
                 self._say_at_pointer("Yes? I'm listening. What should I do?", ms=int(App.AWAKE_S * 1000))
                 self._set_awake(True)
@@ -888,7 +968,7 @@ class App:
         if always and self.cfg.voice.require_wake_word:
             from .voice import _wake_heard, clean_command
             if not _wake_heard(text, None):
-                if self._awake():                      # already called: these words are for Mickey
+                if self._awake() or (App._in_session(self) and App._for_me(self, text)):      # already called: these words are for Mickey
                     self.ui.post("words", {"text": text})
                 return
             if not getattr(self, "_woke", False):

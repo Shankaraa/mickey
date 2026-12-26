@@ -323,10 +323,9 @@ class Talk:
 
     def _stt_command(self, audio) -> str:
         from .agent import instant
-        from .voice import _heard_as, _wake_heard, clean_command
-        text = _heard_as(Talk._stt_hinted(self, audio))
-        called = _wake_heard(text) and not clean_command(text)              # just its name: the bar may glow
-        return text if called or instant.only_looks(text) else ""
+        from .voice import _heard_as
+        text = _heard_as(Talk._stt_hinted(self, audio))     # never the name: this hint has it, so a murmur can come back as "Mickey."
+        return text if instant.only_looks(text) else ""
 
     def always_start(self, on_text: Callable[[str], None], quick: Optional[Callable[[str], bool]] = None,
                      on_busy: Optional[Callable[[str], bool]] = None) -> bool:

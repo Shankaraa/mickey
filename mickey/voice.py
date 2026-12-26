@@ -25,7 +25,9 @@ SAMPLE_RATE = 16000
 
 # A short hint of the words Mickey hears most. Without it the small model heard "export in Voice 1003"; with it,
 # "export invoice 1003" (tested on a real machine). It only biases spelling; it never adds words.
-VOCAB_HINT = "Hey Mickey, open Notepad. Mickey, scroll down. Okay Mickey, open Settings."     # the name, three ways: in a noisy room the old hint ("Click the ...") turned "Mickey" into "Clicking"
+# Only the name, never a command: in a noisy room the model writes its hint down as if it had been said. "Okay Mickey, open Settings."
+# used to be here, and Mickey opened the Settings 17 times in one evening.
+VOCAB_HINT = "Hey Mickey."
 
 # for a second look at one short word that made no sense: "Tonk." -> "Top." (39 -> 45 of 48 computer-spoken commands right)
 COMMAND_HINT = "Up. Down. Top. Bottom. Scroll up. Scroll down. Page up. Page down. Scroll to the top. Keep scrolling. Stop. Go back. Next tab. Zoom in. Mickey."
@@ -279,6 +281,26 @@ def is_filler(text: str) -> bool:
     return is_noise(text) or (bool(words) and not re.search(r"\d", text) and all(w in _FILLER_WORDS for w in words))
 
 
+_ASKS = frozenset("""open close find search play send write type make create add click select move copy delete rename show turn set book
+    buy order read summarize summarise translate download upload draw calculate start save email remind schedule compare explain fill
+    change switch""".split())
+
+
+def is_request(text: str) -> bool:
+    """Without "Mickey" in front: does it start like something to do ("find cheap flights to Delhi")? Words people also begin a
+    chat with ("go", "look", "tell", "come", "check") don't count."""
+    words = re.findall(r"[a-z']+", (text or "").lower())
+    words = words[1:] if words[:1] == ["please"] else words
+    return 2 <= len(words) <= 30 and words[0] in _ASKS and not is_unclear(text) and not is_filler(text)
+
+
+_SLEEP = re.compile(r"^(?:go (?:back )?to sleep|sleep now|sleep mode|that's all|that is all|that will be all|we're done)$", re.I)
+
+
+def is_goodnight(text: str) -> bool:
+    return bool(_SLEEP.match(re.sub(r"[^\w\s']", "", (text or "")).strip()))
+
+
 def is_unclear(text: str) -> bool:
     """Heard after "Mickey", but no request can be made out: "open, open, open" (open what?), "it's color", "when he raised
     his phone". Given to the AI, such words once became nine minutes of clicking through the Windows settings."""
@@ -342,6 +364,10 @@ _SOUNDS_LIKE = (                      # what a poor microphone or an accent writ
     (re.compile(r"^goback[\s.!]*$", re.I), "go back"),
     (re.compile(r"^(?:pagedown|page (?:dawn|done))[\s.!]*$", re.I), "page down"),
     (re.compile(r"^pageup[\s.!]*$", re.I), "page up"),
+    (re.compile(r"\bnote pad\b", re.I), "notepad"), (re.compile(r"\bdown loads\b", re.I), "downloads"),
+    (re.compile(r"\bblue tooth\b", re.I), "bluetooth"), (re.compile(r"\byou tube\b", re.I), "youtube"),
+    (re.compile(r"\bpower point\b", re.I), "powerpoint"),
+    (re.compile(r"^(open(?: up)?|launch|start) (?:cram|crave|crome|chrom|krome|grome|crohn)[\s.!]*$", re.I), r"\1 chrome"),
 )
 
 
