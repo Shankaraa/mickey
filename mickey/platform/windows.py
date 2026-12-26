@@ -17,6 +17,7 @@ What this file handles, from the review:
 from __future__ import annotations
 
 import ctypes
+import os
 import queue
 import sys
 import threading
@@ -26,6 +27,7 @@ from typing import Callable, Optional
 
 from ..core.log import get_logger
 from ..core.types import Element, Rect, WindowInfo
+from . import uia_batch
 from .base import Capabilities, Platform, PlatformError, parse_combo
 
 log = get_logger("windows")
@@ -184,6 +186,8 @@ class WindowsPlatform(Platform):
         self._dispatch_thread: Optional[threading.Thread] = None
         self._last_phys_move: Optional[tuple[int, int]] = None
         self._auto = None
+        self.batched_reads = os.environ.get("MICKEY_UIA_BATCH", "1") != "0"   # read a window in one call (uia_batch.py)
+        self._walk_only: set[str] = set()   # apps whose batched read failed or timed out: walked instead
         self._own_rects: list[Rect] = []
         self._cursor_handles = {}
         for idc, label in _SHAPES.items():
@@ -321,9 +325,22 @@ class WindowsPlatform(Platform):
         deadline = time.monotonic() + timeout_ms / 1000.0
         result: dict = {}
 
+        app_key = (window.app or "").lower()
+        batched = self.batched_reads and app_key not in self._walk_only
+
         def walk():
             try:
                 with auto.UIAutomationInitializerInThread(debug=False):
+                    if batched:
+                        # one cross-process call for the whole window (platform/uia_batch.py); the walk is the fallback
+                        try:
+                            uia_batch.read_batched(auto, window.handle, _UIA_ROLE, max_elements, sink=out.append)
+                            result["batched"] = True
+                            return
+                        except Exception as e:  # noqa: BLE001
+                            log.info("batched UIA read of %s failed (%s), walking instead", window.app, e)
+                            self._walk_only.add(app_key)
+                            out.clear()
                     root = auto.ControlFromHandle(window.handle)
                     if root is None:
                         return
@@ -372,6 +389,10 @@ class WindowsPlatform(Platform):
         th.join(timeout_ms / 1000.0 + 0.5)
         if th.is_alive():
             log.warning("UIA walk of %s timed out, so a partial tree is used", window.app)
+            if batched and not out:
+                # the one big call didn't come back in time and left nothing: walk this app from now on, which at
+                # least returns a partial tree when time runs out
+                self._walk_only.add(app_key)
         if "error" in result:
             log.warning("UIA walk error: %s", result["error"])
         return list(out)
