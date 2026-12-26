@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import json
 import tempfile
 import unittest
@@ -22,6 +23,11 @@ from mickey.memory.store import Store
 from mickey.perception import strokes as sk
 from mickey.perception.observer import Observer
 from mickey.platform.fake import FakePlatform
+
+
+# Tk objects left by earlier tests must be freed on this thread: on the capture thread they block it past its 5 s limit.
+def setUpModule():
+    gc.collect()
 
 
 class TestPixels(unittest.TestCase):

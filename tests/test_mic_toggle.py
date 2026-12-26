@@ -1,4 +1,5 @@
 """The bar's mic turns blue the moment listening starts and plain again the moment it stops: tap, tap again, drag-up, tap off."""
+import gc
 import ctypes
 import sys
 import unittest
@@ -18,6 +19,11 @@ def _overlay():
         return ov
     except Exception as e:  # noqa: BLE001 -- no display
         raise unittest.SkipTest(f"no display: {e}")
+
+
+# The windows made here leave Tk objects behind. If Python frees them on another thread, each one can block it for a second.
+def tearDownModule():
+    gc.collect()
 
 
 class TestMicToggle(unittest.TestCase):
