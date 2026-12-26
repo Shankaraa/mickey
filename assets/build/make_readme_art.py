@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets" / "readme"
 WEB = ROOT / "assets" / "web"
 FACES = [("off", "Off"), ("idle", "Awake"), ("listening", "Listening"), ("thinking", "Thinking"), ("asking", "Asking you"),
-         ("done", "Done"), ("error", "Went wrong"), ("stopped", "Stopped"), ("locked", "Mouse locked"), ("fast", "Fast mode")]
+         ("done", "Done"), ("error", "Went wrong"), ("stopped", "Stopped"), ("fast", "Fast mode"), ("eye", "Third eye")]
 T = k.THEME
 
 # type scale: the README shows a 1600 px picture at about 880 px, so everything is drawn at about 1.8x
@@ -161,7 +161,7 @@ def states(theme: str) -> Image.Image:
     t = T[theme]
     img = k.canvas(1100, theme)
     y = section_head(img, theme, "The glow tells you what it is doing",
-                     "White while it works, listens and thinks. Orange when it needs you. Green when it is done. Red if something went wrong. Blue when muscle memory makes it fast.")
+                     "White while it works, listens and thinks. Orange when it needs you. Green when it is done. Red if something went wrong. Blue when muscle memory makes it fast. Teal when the third eye is on.")
     top = y + 40
     box = (60, top, W - 60, top + 640)
     k.glow_panel(img, box, theme, rx=600, ry=260)

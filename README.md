@@ -35,26 +35,9 @@ Say or type what you want. Mickey shows you the plan, moves the real mouse in an
 
 <p align="center">
   Your voice is turned into text on your computer &nbsp;·&nbsp; A plan you approve before it acts &nbsp;·&nbsp; Delete and pay always ask first<br>
-  Works with the Wi-Fi off, with a local model &nbsp;·&nbsp; Built-in mouse and keyboard shortcuts &nbsp;·&nbsp; Any OpenAI-compatible model, local or hosted
+  Tap the mic or say "Hey Mickey" &nbsp;·&nbsp; Built-in mouse and keyboard shortcuts &nbsp;·&nbsp; Works with the Wi-Fi off, with a local model<br>
+  Approve a task once, repeat it without a model call (experimental) &nbsp;·&nbsp; Any OpenAI-compatible model, local or hosted
 </p>
-
-<br>
-
-## What Mickey can do
-
-| | |
-|---|---|
-| 🎙️ **Talk to it** | Tap the mic and talk: no key to hold, your words appear while you speak, and it stops when you do. Drag the mic up and it keeps listening, but only acts on sentences that start with *"Hey Mickey"*. Or just type. |
-| 🖱️ **Moves the real mouse** | Click, double-click, right-click, hover, drag, scroll and type, in any app, with the pointer you can see. Long drags can draw shapes in Paint. |
-| ⌨️ **Mouse and keyboard muscle memory** | 68 everyday shortcuts on Windows (56 on Linux) and right-click, built in, and each one knows the app: "bold" is Ctrl+B in a document but not in a browser, "copy" is never Ctrl+C in a terminal. [The list](#mouse-and-keyboard-built-in) |
-| ⚡ **Instant commands** | "down", "go back", "next tab", "copy", "bluetooth": about 460 ways of saying everyday things, done at once with no model and no screen read. |
-| 🚀 **Opens what you name** | "Open Gmail" or "open the calculator" goes straight there in one step. Only web addresses and a short list of known apps, never a file path or a command. |
-| 👁️ **The third eye** | *Experimental, off by default.* Your webcam gives Mickey a rough idea of where you are looking, so "click that" means the part of the screen you are looking at. [More](#the-third-eye) |
-| ✈️ **Works with the Wi-Fi off** | With a model on your computer, nothing needs the internet: your voice, the screen reading, the decisions and the clicks all stay on your machine. [What runs where](#works-with-the-wi-fi-off) |
-| 🔁 **Remembers what you approved** | Approve a task once and Mickey can repeat it next time with no model call at all (experimental). |
-| 🛡️ **Asks before anything risky** | Delete, pay, submit, overwrite and close always ask first and name the exact button. Esc or moving the mouse stops it. |
-| 🏎️ **Speed of thought** | It reads a whole window in one request (Chrome in 0.35 s instead of 0.83 s on one laptop), plans the first step while you read the plan, and moves on as soon as the app has finished reacting. |
-| 🧩 **Works from Claude and other AI tools** | `python -m mickey mcp` lets Claude Code, Claude Desktop or any MCP client see your screen through Mickey and act through its safety gate. [How](docs/GUIDE.md#use-mickey-from-claude-and-other-ai-tools-mcp) |
 
 <br>
 
@@ -67,59 +50,6 @@ Say or type what you want. Mickey shows you the plan, moves the real mouse in an
 </p>
 
 <br>
-
-## Mouse and keyboard, built in
-
-Mickey does the things you do without thinking with one key press or one click, not a model call. A few of them:
-
-| Say | In | Mickey presses |
-|---|---|---|
-| "copy", "paste", "select all", "save", "undo" | any app | Ctrl+C, Ctrl+V, Ctrl+A, Ctrl+S, Ctrl+Z |
-| "right-click", then "copy" or "rename" | any app | a right-click where the pointer is, then closes the menu and does it |
-| "scroll down a lot", "again", "page up" | any app | the mouse wheel, or Page Up |
-| "bold", "italic", "find and replace" | documents | Ctrl+B, Ctrl+I, Ctrl+H |
-| "go back", "new tab", "reopen the closed tab" | browsers | Alt+Left, Ctrl+T, Ctrl+Shift+T |
-| "rename", "new folder", "go up a folder" | File Explorer and Linux file managers | F2, Ctrl+Shift+N, Alt+Up |
-| "show the desktop", "snap this window left", "take a screenshot" | Windows | Win+D, Win+Left, Win+Shift+S |
-
-Every key press still goes through the safety gate. `python -m mickey shortcuts` prints the whole list for your system, and
-[`mickey/agent/shortcuts.py`](mickey/agent/shortcuts.py) and [`mickey/agent/phrases.py`](mickey/agent/phrases.py) are the tables themselves.
-
-<br>
-
-## Works with the Wi-Fi off
-
-Pick a model that runs on your computer (`mickey use ollama --model qwen3:8b`) and Mickey works with no internet at all:
-
-| Part | Where it runs |
-|---|---|
-| Your voice into text | On your computer ([faster-whisper](https://github.com/SYSTRAN/faster-whisper); the 75 MB model downloads once, on first use) |
-| Reading the screen | On your computer: the apps' own accessibility controls, then OCR |
-| Deciding what to do | Your model. On your computer with Ollama, vLLM, llama.cpp or LM Studio |
-| Instant commands, shortcuts, repeated tasks | On your computer, with no model at all |
-| The third eye | On your computer; the camera picture is never saved or sent |
-| Clicking and typing | On your computer, with your real mouse and keyboard |
-
-With a hosted model (OpenAI, DeepSeek, OpenRouter), the text of the request and of the screen goes to that provider.
-Screenshots never do unless you switch them on. Everything that can leave your computer is listed in [SECURITY.md](SECURITY.md).
-
-<br>
-
-## The third eye
-
-*Experimental and off by default.* Drag the mic in the Mickey bar to the left, look at nine dots for a few seconds, and your
-webcam starts telling Mickey roughly where you are looking. Then "click that" or "open this one" means the part of the screen
-you are looking at. It gets better from your own clicks.
-
-- **It is a hint, never a click target.** On one laptop the error was about 12% of the screen width, so Mickey still finds the
-  control itself.
-- **The camera picture stays on your computer** and is never saved. The bar says when the camera is on, and the pick gets a teal rim.
-- Needs `pip install -e ".[eye]"`. The 3.7 MB face model is downloaded once and checked against its SHA-256.
-- Drag left again to turn it off.
-
-<br>
-
-## What you can ask
 
 <p align="center">
   <a href="https://shankaraa.github.io/mickey/#ask"><picture>
@@ -135,7 +65,7 @@ you are looking at. It gets better from your own clicks.
   <a href="https://shankaraa.github.io/mickey/#pointer"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/readme/states-dark.png">
     <source media="(prefers-color-scheme: light)" srcset="assets/readme/states-light.png">
-    <img src="assets/readme/states-light.png" alt="The glow tells you what it is doing. The Mickey pick in ten states: off (a white M on a dark lens), awake (a dark microphone on a white lens), listening (four bars), thinking (a turning ring), asking you (orange), done (a green tick), went wrong (a red cross), stopped (a square), mouse locked (an orange padlock) and fast mode (a white bolt on a blue lens)." width="100%">
+    <img src="assets/readme/states-light.png" alt="The glow tells you what it is doing; teal when the third eye is on. The Mickey pick in ten states: off (a white M on a dark lens), awake (a dark microphone on a white lens), listening (four bars), thinking (a turning ring), asking you (orange), done (a green tick), went wrong (a red cross), stopped (a square), fast mode (a white bolt on a blue lens) and the third eye (a white eye on a teal lens: your webcam hints where you are looking, experimental and off by default)." width="100%">
   </picture></a>
 </p>
 
@@ -153,8 +83,6 @@ you are looking at. It gets better from your own clicks.
 
 <br>
 
-## You stay in charge
-
 <p align="center" id="you-stay-in-charge">
   <a href="https://shankaraa.github.io/mickey/#safety"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/readme/safety-dark.png">
@@ -162,13 +90,10 @@ you are looking at. It gets better from your own clicks.
     <img src="assets/readme/safety-light.png" alt="You stay in charge. Delete, pay, submit, overwrite and close always ask you first, and name the exact button. Send asks too, unless your own words asked Mickey to send or reply. Esc stops it, or move the mouse; any key unlocks a locked drawing. Your voice is turned into text on your computer. No screenshots unless you switch them on. With a model on your computer, nothing leaves it." width="100%">
   </picture></a>
   <br>
-  <sub>Send asks first unless your own words asked Mickey to send or reply ("reply hi to Sam"). Delete, pay and closing always ask.</sub><br>
   <sub>Exactly what leaves your computer, and how to report a problem privately: <a href="SECURITY.md">SECURITY.md</a></sub>
 </p>
 
 <br>
-
-## Any model
 
 <p align="center">
   <a href="https://shankaraa.github.io/mickey/#models"><picture>
@@ -182,8 +107,6 @@ you are looking at. It gets better from your own clicks.
 
 <br>
 
-## Get started
-
 <p align="center" id="get-started">
   <a href="https://shankaraa.github.io/mickey/#download"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/readme/start-dark.png">
@@ -192,36 +115,18 @@ you are looking at. It gets better from your own clicks.
   </picture></a>
 </p>
 
+```bash
+git clone https://github.com/Shankaraa/mickey && cd mickey
+pip install -e .
+python -m mickey demo     # a one-minute tour on a simulated desktop
+python -m mickey setup    # pick a model, once
 ```
 
-<p align="center"><sub>Setup in detail, configuration and the reference: <a href="docs/GUIDE.md">the guide</a> · <a href="docs/VOICE.md">voice</a></sub></p>
+<p align="center"><sub>Setup in detail, configuration and the reference: <a href="docs/GUIDE.md">the guide</a></sub></p>
 
 <br>
 
-## Mickey vs everyone
-
-Mickey next to OpenAI Skydive, Freefall, DeepSeek, Anthropic Claude, Google Gemini, Microsoft Copilot and NVIDIA NOCA, one
-switch each, with sources: **[shankaraa.github.io/mickey/compare](https://shankaraa.github.io/mickey/compare/)**.
-Not affiliated with any of them.
-
-### We were already building it
-
-| Date | |
-|---|---|
-| **2 Sep 2026** | Mickey's first repository is created. One person, in India. |
-| **5 Dec 2026** | Mickey is released as open source, under Apache-2.0. |
-| **14 Dec 2026** | OpenAI launches Skydive, an AI that uses your computer by voice. |
-| **14–25 Dec 2026** | About 1,400 new GitHub repositories with "skydive" in their name or description appear. |
-
-Mickey wasn't a reaction to Skydive. It was months of work, done slowly because it's one person, and done differently on
-purpose: **Windows and Linux first. Your screen stays on your computer. It asks before anything risky.**
-
-<sub>Dates from GitHub's own records of when each repository was created, and from press coverage of Skydive's launch. The
-repository count is a GitHub search on 25 Dec 2026. Not affiliated with OpenAI.</sub>
-
-<br>
-
-## Limitations
+<h3 align="center">Limitations</h3>
 
 <p align="center">
   Mickey is an early alpha. It has run on real Windows 11 and Linux desktops, and on a simulated desktop for its tests,<br>
@@ -231,7 +136,7 @@ repository count is a GitHub search on 25 Dec 2026. Not affiliated with OpenAI.<
 
 <br>
 
-## Come and build it
+<h3 align="center" id="come-and-build-it">Come and build it</h3>
 
 <p align="center">
   <img src="assets/readme/thanks.png" alt="The Mickey pick with a pink heart on its lens." width="110">

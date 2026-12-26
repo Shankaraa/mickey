@@ -29,6 +29,7 @@ WHITE = (255, 255, 255)
 HAIR, HAIR_A = 5, 0.62                    # the white outline: about 2 px wide in a 512 px render, 62 % white
 STATE_COLOUR = dict(pickface.TINT)        # asking, done, error, locked, fast keep their colours; the rest are white light
 STATE_COLOUR["heart"] = (239, 91, 122)   # the thank-you pick for contributors
+STATE_COLOUR["eye"] = (45, 212, 191)     # the third eye: the teal of its rim on the pointer
 NEUTRAL = ("off", "idle", "acting", "listening", "thinking", "stopped")
 LETTER = ("off", "idle", "acting")
 

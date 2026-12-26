@@ -35,10 +35,6 @@
     <symbol id="i-chip" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.7L12 17.5 6.1 20.8l1.3-6.7L2.5 9.5l6.6-.8z"/></symbol>
-    <symbol id="i-key" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h1M9 10h1M12 10h1M15 10h1M18 10h0M7 14h10"/></symbol>
-    <symbol id="i-plane" viewBox="0 0 24 24"><path d="M10.5 20l1.5-6-6 1.5-1.5-1.5 7-4.5V4.5a1.5 1.5 0 0 1 3 0V9.5l7 4.5-1.5 1.5-6-1.5 1.5 6-2 1z"/></symbol>
-    <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
-    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
     <symbol id="i-gh" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.640-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></symbol>
   </defs>
 </svg>
@@ -52,12 +48,10 @@
     </a>
     <nav aria-label="Main">
       <a href="#how">How it works</a>
-      <a href="#can">What it can do</a>
-      <a href="#offline">Offline</a>
-      <a href="#eye">Third eye</a>
+      <a href="#pointer">The pointer</a>
+      <a href="#ask">What you can ask</a>
       <a href="#safety">Safety</a>
       <a href="#faq">FAQ</a>
-      <a href="compare/">Compare</a>
       <a href="demo/">Demo</a>
     </nav>
     <div class="actions">
@@ -135,54 +129,13 @@
     <h2>From a sentence to a click</h2>
     <p class="lead">Every request goes through the same steps, and every action passes one safety gate before it touches your screen.</p>
     <div class="cols four">
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-mic"/></svg></span><h3>Hearing</h3><p>Tap the mic and talk, or type. Your voice becomes text on your computer.</p></div>
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-mic"/></svg></span><h3>Hearing</h3><p>Tap the mic and talk, say &ldquo;Hey Mickey&rdquo;, or type. Your voice becomes text on your computer.</p></div>
       <div class="col"><span class="ic"><svg class="i"><use href="#i-eye"/></svg></span><h3>Seeing</h3><p>It reads the app's controls through accessibility, OCR and a pixel detector.</p></div>
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-spark"/></svg></span><h3>Deciding</h3><p>Memory of a run you approved first, then a quick local choice, then your model.</p></div>
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-cursor"/></svg></span><h3>Acting</h3><p>The real mouse and keyboard, in any app. Then it checks the result.</p></div>
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-spark"/></svg></span><h3>Deciding</h3><p>About 460 instant commands and runs you approved first, then a quick local choice, then your model.</p></div>
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-cursor"/></svg></span><h3>Acting</h3><p>Click, right-click, drag, scroll and built-in shortcuts, in any app. Then it checks the result.</p></div>
     </div>
     <div class="flow glowbox" aria-label="Hear, see, decide, the safety gate, act">
       <span>Hear</span><i></i><span>See</span><i></i><span>Decide</span><i></i><span class="gate">Safety gate</span><i></i><span>Act</span>
-    </div>
-  </section>
-
-  <section class="wrap block" id="can">
-    <p class="eyebrow">What it can do</p>
-    <h2>Everything a hand on the mouse does</h2>
-    <div class="cols four">
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-mic"/></svg></span><h3>Talk to it</h3><p>Tap the mic and talk, no key to hold. Your words appear while you speak. Drag the mic up and it waits for &ldquo;Hey Mickey&rdquo;.</p></div>
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-cursor"/></svg></span><h3>The real mouse</h3><p>Click, double-click, right-click, hover, drag, scroll and type, in any app, with the pointer you can see.</p></div>
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-key"/></svg></span><h3>Muscle memory</h3><p>68 everyday shortcuts on Windows (56 on Linux) that know the app: &ldquo;bold&rdquo; is Ctrl+B in a document, never in a browser.</p></div>
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-spark"/></svg></span><h3>Instant commands</h3><p>&ldquo;Down&rdquo;, &ldquo;go back&rdquo;, &ldquo;next tab&rdquo;, &ldquo;bluetooth&rdquo;: about 460 everyday phrases run at once, with no model.</p></div>
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-open"/></svg></span><h3>Opens what you name</h3><p>&ldquo;Open Gmail&rdquo; or &ldquo;open the calculator&rdquo; goes straight there in one step. Web addresses and known apps only.</p></div>
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-eye"/></svg></span><h3>The third eye</h3><p>Experimental. Your webcam hints where you are looking, so &ldquo;click that&rdquo; means what you are looking at.</p></div>
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-plane"/></svg></span><h3>Wi-Fi off</h3><p>With a model on your computer, nothing needs the internet: voice, screen reading, decisions and clicks stay local.</p></div>
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-plug"/></svg></span><h3>Works from Claude</h3><p>Over MCP, Claude Code, Claude Desktop or any MCP client can see and act through Mickey&rsquo;s safety gate.</p></div>
-    </div>
-    <p class="fine">Shortcut and phrase counts are from Mickey's own tables (<code>python -m mickey shortcuts</code>). Every key press still passes the safety gate.</p>
-  </section>
-
-  <section class="wrap block" id="offline">
-    <p class="eyebrow">Offline</p>
-    <h2>Works with the Wi-Fi off</h2>
-    <p class="lead">Pick a model that runs on your computer (<code>mickey use ollama --model qwen3:8b</code>) and Mickey needs no internet at all.</p>
-    <div class="cols four">
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-mic"/></svg></span><h3>Your voice</h3><p>Turned into text on your computer by faster-whisper. The 75 MB voice model downloads once, on first use.</p></div>
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-eye"/></svg></span><h3>The screen</h3><p>Read on your computer: the apps' own accessibility controls first, then OCR. No screenshots leave unless you switch them on.</p></div>
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-spark"/></svg></span><h3>The decisions</h3><p>Your model, on your computer with Ollama, vLLM, llama.cpp or LM Studio. Shortcuts and repeated tasks need no model at all.</p></div>
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-cursor"/></svg></span><h3>The clicks</h3><p>Your real mouse and keyboard, on your computer. Esc or moving the mouse stops it.</p></div>
-    </div>
-    <p class="fine">With a hosted model the text of the request and of the screen goes to that provider. <a href="what-leaves-your-computer/">What leaves your computer</a></p>
-  </section>
-
-  <section class="wrap block" id="eye">
-    <p class="eyebrow">Experimental &middot; off by default</p>
-    <h2>The third eye</h2>
-    <p class="lead">Drag the mic to the left, look at nine dots for a few seconds, and your webcam starts telling Mickey roughly where you are looking. &ldquo;Click that&rdquo; then means the part of the screen you are looking at, and it gets better from your own clicks.</p>
-    <div class="cols four">
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-help"/></svg></span><h3>A hint, not a target</h3><p>On one laptop the error was about 12% of the screen width, so Mickey still finds the control itself.</p></div>
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-chip"/></svg></span><h3>Stays on your computer</h3><p>The camera picture is never saved and never sent. The bar says when the camera is on.</p></div>
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-star"/></svg></span><h3>You can see it</h3><p>The pick gets a teal rim while the third eye is on. Drag left again to turn it off.</p></div>
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-down"/></svg></span><h3>One install</h3><p><code>pip install -e ".[eye]"</code>. The 3.7 MB face model is downloaded once and checked against its SHA-256.</p></div>
     </div>
   </section>
 
@@ -204,8 +157,8 @@
         <li><button type="button" data-face="done"><span class="dot" style="--c:#4cc38a"><img src="assets/glyph/tick.png" alt=""></span><b>Done</b><small>Green: finished and checked</small></button></li>
         <li><button type="button" data-face="error"><span class="dot" style="--c:#e85a5a"><img src="assets/glyph/cross.png" alt=""></span><b>Went wrong</b><small>Red, with a plain message</small></button></li>
         <li><button type="button" data-face="stopped"><span class="dot" style="--c:#f2f4f8"><img class="ink" src="assets/glyph/square.png" alt=""></span><b>Stopped</b><small>You pressed Esc or moved the mouse</small></button></li>
-        <li><button type="button" data-face="locked"><span class="dot" style="--c:#ff8a4c"><img src="assets/glyph/lock.png" alt=""></span><b>Mouse locked</b><small>For a long drawing; any key unlocks</small></button></li>
         <li><button type="button" data-face="fast"><span class="dot" style="--c:#3a86ff"><img src="assets/glyph/bolt.png" alt=""></span><b>Fast mode</b><small>Blue: a practised reflex fired</small></button></li>
+        <li><button type="button" data-face="eye"><span class="dot" style="--c:#2dd4bf"><img src="assets/glyph/eye.png" alt=""></span><b>Third eye</b><small>Teal: your webcam hints where you look</small></button></li>
       </ul>
     </div>
   </section>
@@ -254,7 +207,7 @@
       <div class="col"><span class="ic"><svg class="i"><use href="#i-esc"/></svg></span><h3>Esc stops it</h3><p>Or move the mouse. Any key unlocks a locked drawing.</p></div>
       <div class="col"><span class="ic"><svg class="i"><use href="#i-mic"/></svg></span><h3>Your voice stays here</h3><p>It is turned into text on your computer.</p></div>
       <div class="col"><span class="ic"><svg class="i"><use href="#i-eye"/></svg></span><h3>No screenshots</h3><p>Unless you switch them on yourself.</p></div>
-      <div class="col"><span class="ic"><svg class="i"><use href="#i-chip"/></svg></span><h3>Local model</h3><p>With a model on your computer, nothing leaves it.</p></div>
+      <div class="col"><span class="ic"><svg class="i"><use href="#i-chip"/></svg></span><h3>Works offline</h3><p>With a model on your computer, it runs with the Wi-Fi off and nothing leaves it.</p></div>
     </div>
     <p class="fine">Exactly what leaves your computer: <a href="what-leaves-your-computer/">the privacy page</a> and <a href="https://github.com/Shankaraa/mickey/blob/main/SECURITY.md">SECURITY.md</a>.</p>
   </section>
@@ -316,20 +269,6 @@ pip install -e .
 python -m mickey demo     # a one-minute tour on a simulated desktop
 python -m mickey setup    # pick a model, once</code></pre>
     </div>
-  </section>
-
-  <section class="wrap block" id="story">
-    <p class="eyebrow">Our story</p>
-    <h2>We were already building it</h2>
-    <p class="lead">Mickey wasn't a reaction to Skydive. It was months of work by one person in India, done slowly, and done differently on purpose.</p>
-    <div class="cols four">
-      <div class="col"><h3>2 Sep 2026</h3><p>Mickey's first repository is created.</p></div>
-      <div class="col"><h3>5 Dec 2026</h3><p>Mickey is released as open source, under Apache-2.0.</p></div>
-      <div class="col"><h3>14 Dec 2026</h3><p>OpenAI launches Skydive, an AI that uses your computer by voice.</p></div>
-      <div class="col"><h3>14&ndash;25 Dec</h3><p>About 1,400 new GitHub repositories with &ldquo;skydive&rdquo; in their name or description appear.</p></div>
-    </div>
-    <p class="lead" style="margin-top:32px"><b>Windows and Linux first. Your screen stays on your computer. It asks before anything risky.</b></p>
-    <p class="fine">Dates from GitHub's own records of when each repository was created, and from press coverage of Skydive's launch. The repository count is a GitHub search on 25 Dec 2026. Not affiliated with OpenAI. <a href="compare/">Mickey vs everyone: OpenAI, Anthropic, Google, Microsoft, NVIDIA, DeepSeek and Freefall</a>.</p>
   </section>
 
   <section class="wrap block" id="faq">

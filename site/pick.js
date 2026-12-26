@@ -7,15 +7,16 @@
     off: { g: "m" }, idle: { g: "mic", c: "#ffffff", dark: 1 }, listening: { g: "bars", c: "#ffffff", dark: 1 },
     thinking: { g: "ring", c: "#ffffff", dark: 1 }, stopped: { g: "square", c: "#ffffff", dark: 1 },
     asking: { g: "bang", c: "#ff8a4c" }, locked: { g: "lock", c: "#ff8a4c" }, done: { g: "tick", c: "#4cc38a" },
-    error: { g: "cross", c: "#e85a5a" }, fast: { g: "bolt", c: "#3a86ff" }, heart: { g: "heart", c: "#ef5b7a" }
+    error: { g: "cross", c: "#e85a5a" }, fast: { g: "bolt", c: "#3a86ff" }, eye: { g: "eye", c: "#2dd4bf" }, heart: { g: "heart", c: "#ef5b7a" }
   };
   var LABEL = {
     off: ["Off", "Black glass, waiting"], idle: ["Awake", "The M flows into a microphone"], listening: ["Listening", "Four bars follow your voice"],
     thinking: ["Thinking", "A ring turns while it plans"], asking: ["Asking you", "Orange: it needs your OK"], done: ["Done", "Green: finished and checked"],
     error: ["Went wrong", "Red, with a plain message"], stopped: ["Stopped", "You pressed Esc or moved the mouse"],
-    locked: ["Mouse locked", "For a long drawing; any key unlocks"], fast: ["Fast mode", "Blue: a practised reflex fired"]
+    locked: ["Mouse locked", "For a long drawing; any key unlocks"], fast: ["Fast mode", "Blue: a practised reflex fired"],
+    eye: ["Third eye", "Teal: your webcam hints where you look"]
   };
-  var GLYPHS = ["m", "mic", "bars", "ring", "tick", "cross", "bang", "square", "lock", "bolt", "heart"];
+  var GLYPHS = ["m", "mic", "bars", "ring", "tick", "cross", "bang", "square", "lock", "bolt", "eye", "heart"];
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var NS = "http://www.w3.org/2000/svg";
   // pictures are found next to this script, so a page in a folder (demo/) gets the same pick
