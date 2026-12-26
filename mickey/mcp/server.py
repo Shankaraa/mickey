@@ -6,11 +6,17 @@ Transport: stdio only (newline-delimited JSON-RPC 2.0), so nothing listens on th
 Tools:
   observe  → the foreground window as numbered elements (same text the planner sees). Read-only.
   find     → ranks on-screen elements for a description ("the Save button"). Read-only.
-  act      → one action on an element id from the latest observe: click / double_click / right_click / type /
-             key / scroll. Goes through the same safety gate. CONFIRM verdicts are *refused* with the reason,
+  act      → one action on an element id from the latest observe: click / double_click / right_click / move (hover) /
+             drag (to another element) / type / key / scroll. Goes through the same safety gate. CONFIRM verdicts are *refused* with the reason,
              unless the user has opted in with MICKEY_MCP_ALLOW_CONFIRM=1, because the calling model can't be
              trusted to approve its own risky actions.
+  command  → an everyday command in plain words ("copy", "new folder", "next tab", "scroll down", "undo"): Mickey's
+             built-in muscle memory, the shortcut that means that in the app in front. No model, no element id.
   do       → a whole task through the agent loop (plan, act, verify). Requires MICKEY_MCP_ALLOW_DO=1.
+
+After an action Mickey watches the window and answers as soon as the app has finished redrawing (adaptive settle), so
+a fast app isn't made to wait a fixed time and a slow one isn't read half-drawn. Tool annotations tell the client
+which tools only read (observe, find) and which act, so a client can allow the read-only ones without asking.
 
 The kill switch stays armed for every MCP action: the user moving the mouse stops any client.
 """
@@ -28,6 +34,7 @@ from ..agent.audit import Audit
 from ..agent.killswitch import KillSwitch, Stopped
 from ..agent.planner import screen_text
 from ..agent.safety import ALLOW, BLOCK, Gate, GateContext
+from ..agent.settle import wait_settled
 from ..agent.verify import verify
 from ..core.config import load_config
 from ..core.log import get_logger
@@ -38,28 +45,49 @@ from ..perception.observer import Observer
 log = get_logger("mcp")
 
 PROTOCOL = "2024-11-05"
+SUPPORTED = ("2025-06-18", "2025-03-26", "2024-11-05")   # answered with the client's own, when it is one of these
 
 TOOLS = [
     {"name": "observe", "description": "Describe the foreground window as a numbered list of UI elements "
                                        "(id, role, name, value, position). Call this before act.",
-     "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+     "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+     "annotations": {"title": "Read the screen", "readOnlyHint": True, "openWorldHint": False}},
     {"name": "find", "description": "Rank on-screen elements matching a short description, e.g. 'Save button'.",
-     "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}},
-    {"name": "act", "description": "Perform one action on an element id from the latest observe. Risky actions "
+     "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
+     "annotations": {"title": "Find a control", "readOnlyHint": True, "openWorldHint": False}},
+    {"name": "act", "description": "Perform one action on an element id from the latest observe: click, double_click, "
+                                   "right_click, move (hover, to open a tooltip or a menu), drag (from target to "
+                                   "to_target), type, key or scroll. The reply carries the new screen. Risky actions "
                                    "are refused with a reason; ask the human to do those.",
      "inputSchema": {"type": "object", "properties": {
-         "type": {"type": "string", "enum": ["click", "double_click", "right_click", "type", "key", "scroll"]},
+         "type": {"type": "string", "enum": ["click", "double_click", "right_click", "move", "drag", "type", "key",
+                                             "scroll"]},
          "target": {"type": "string", "description": "element id such as e12"},
+         "to_target": {"type": "string", "description": "for drag: the element id to drop on"},
          "text": {"type": "string", "description": "text to type, or a key combo such as ctrl+s"},
          "dy": {"type": "integer", "description": "scroll amount (positive = up)"}},
-         "required": ["type"]}},
+         "required": ["type"]},
+     "annotations": {"title": "Use the mouse or keyboard", "readOnlyHint": False, "destructiveHint": True,
+                     "openWorldHint": True}},
+    {"name": "command", "description": "Run an everyday command in plain words in the foreground app, the way a "
+                                       "power user would with a shortcut: 'copy', 'paste', 'save', 'undo', 'new "
+                                       "folder', 'rename', 'next tab', 'close the menu', 'scroll down', 'zoom in'. "
+                                       "Mickey picks the shortcut that means that in this app; no element id needed. "
+                                       "Unknown phrases are refused, so fall back to observe + act.",
+     "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
+     "annotations": {"title": "Everyday command", "readOnlyHint": False, "destructiveHint": True,
+                     "openWorldHint": True}},
     {"name": "do", "description": "Carry out a multi-step task in the foreground app (plan, act, verify). "
                                   "Disabled unless the user enabled it.",
-     "inputSchema": {"type": "object", "properties": {"task": {"type": "string"}}, "required": ["task"]}},
+     "inputSchema": {"type": "object", "properties": {"task": {"type": "string"}}, "required": ["task"]},
+     "annotations": {"title": "Do a whole task", "readOnlyHint": False, "destructiveHint": True,
+                     "openWorldHint": True}},
 ]
 
 
 WINDOW_CHANGED = "The window changed. Observe again."
+SETTLE_QUIET_S = 0.25     # nothing changed for this long: the action had no visible effect (the old fixed wait)
+SETTLE_MAX_S = 2.0        # a spinner or a video never settles
 
 
 def resume_path():
@@ -169,7 +197,8 @@ class McpServer:
             params = {}
         try:
             if method == "initialize":
-                result = {"protocolVersion": PROTOCOL, "capabilities": {"tools": {}},
+                asked = params.get("protocolVersion")
+                result = {"protocolVersion": asked if asked in SUPPORTED else PROTOCOL, "capabilities": {"tools": {}},
                           "serverInfo": {"name": "mickey", "version": "0.1.0"}}
             elif method in ("notifications/initialized", "initialized"):
                 return None
@@ -207,6 +236,8 @@ class McpServer:
             return self._text(f"decision={res.decision}\n" + ("\n".join(lines) or "(no match)"))
         if name == "act":
             return self._act(args)
+        if name == "command":
+            return self._command(str(args.get("text", "")))
         if name == "do":
             if not self.allow_do:
                 return self._text("The user hasn't enabled whole-task control for MCP clients "
@@ -241,6 +272,20 @@ class McpServer:
             if el is None:
                 return self._text(f"{old.label()} isn't on screen any more. Observe again.", True)
             a.target = el.id
+        if a.type == "drag":
+            if not a.target or not args.get("to_target"):
+                return self._text("drag needs a target and a to_target.", True)
+            old2 = self.last.by_id(str(args.get("to_target")))
+            if old2 is None:
+                return self._text(f"No element {args.get('to_target')} in the last observation.", True)
+            from ..perception.ids import make_locator, relocate
+            el2, _s = relocate(make_locator(old2, self.last.elements, self.last.window.rect if self.last.window else None),
+                               before.elements, before.window.rect if before.window else None)
+            if el2 is None:
+                return self._text(f"{old2.label()} isn't on screen any more. Observe again.", True)
+            a.to_target = el2.id
+        if a.type in ("move", "drag") and not a.target:
+            return self._text(f"{a.type} needs a target id.", True)
         v = self.gate.check(a, before, self._ctx(before))
         self.audit.write("mcp_act", action=a.to_dict(), gate=v.decision, reason=v.reason)
         if v.decision == BLOCK:
@@ -284,6 +329,11 @@ class McpServer:
                     return self._text("click needs a target id.", True)
                 self.p.click(*el.center, button="right" if a.type == "right_click" else "left",
                              count=2 if a.type == "double_click" else 1, duration_ms=180, guard=g)
+            elif a.type == "move":
+                self.p.move_to(*el.center, duration_ms=180, guard=g)
+            elif a.type == "drag":
+                end = before.by_id(a.to_target)
+                self.p.drag(*el.center, *end.center, guard=g)
             elif a.type == "type":
                 if el is not None and not el.focused:
                     self.p.click(*el.center, duration_ms=150, guard=g)
@@ -308,12 +358,101 @@ class McpServer:
                 except Exception as e:  # noqa: BLE001
                     log.error("release_all failed: %s", e)
         self._last_action = a
+        return self._after(a, before)
+
+    def _after(self, a: Action, before: Observation) -> dict:
+        """Waits for the app's reaction (adaptive settle, like the agent loop), then reads and verifies once."""
         self.observer.invalidate()
-        time.sleep(0.25)
-        after = self.observer.observe(before.window, force=True)
+        shot = None
+        if before.screenshot is not None and before.window is not None and a.type != "move":
+            try:
+                st = wait_settled(lambda: self.observer.grab(before.window), before.screenshot,
+                                  quiet_s=SETTLE_QUIET_S, max_s=SETTLE_MAX_S, guard=self.kill.guard)
+                shot = st.shot
+            except Stopped as s:
+                self._on_trip(s.reason)
+                return self._text(f"Stopped by the user: {s.reason}", True)
+        else:
+            time.sleep(SETTLE_QUIET_S)            # nothing to watch (no screenshot), or a hover: the old fixed wait
+        after = self.observer.observe(before.window, force=True, shot=shot,
+                                      shot_rect=before.window.rect if shot is not None and before.window else None)
         self.last = after
         chk = verify(a, before, after)
         return self._text(f"{'ok' if chk.ok else 'no visible effect'} ({chk.how})\n{screen_text(after)}", not chk.ok)
+
+    def _command(self, text: str) -> dict:
+        """Built-in muscle memory over MCP: the shortcut that means `text` in the app in front, through the same gate."""
+        from ..agent import instant
+        refused = self._refuse_stopped()
+        if refused:
+            return refused
+        fg = self.p.foreground_window()
+        if fg is None:
+            return self._text("No window is in front.", True)
+        parsed = instant.parse(text, is_browser=bool(instant.BROWSER_APPS.search(fg.app or "")), app=fg.app or "")
+        if parsed is None:
+            return self._text(f"'{text}' isn't one of Mickey's everyday commands. Use observe + act instead. "
+                              "`mickey shortcuts` lists them.", True)
+        if any(k == "key" and instant._may_answer_dialog(p) for k, p in parsed.steps):
+            return self._text(f"Needs the human: {parsed.caption} could answer a dialog. Ask the user to do it.", True)
+        before = self.observer.observe(fg, force=True)
+        if before.window is None or before.window.handle != fg.handle:
+            return self._text(WINDOW_CHANGED, True)
+        cx, cy = self.p.cursor_pos()
+        actions = []
+        for kind, payload in parsed.steps:
+            if kind == "scroll":
+                pt = (cx, cy) if fg.rect.contains(cx, cy) else fg.rect.center
+                actions.append(Action("scroll", point=pt, dy=payload, reason=parsed.caption, source="mcp"))
+            elif kind == "right_click":
+                actions.append(Action("right_click", point=(cx, cy), reason=parsed.caption, source="mcp"))
+            else:
+                actions.append(Action("key", text=payload, reason=parsed.caption, source="mcp"))
+        for a in actions:
+            v = self.gate.check(a, before, self._ctx(before))
+            self.audit.write("mcp_act", action=a.to_dict(), gate=v.decision, reason=v.reason)
+            if v.decision == BLOCK:
+                return self._text(f"Refused: {v.reason}", True)
+            if v.decision != ALLOW and not self.allow_confirm:
+                return self._text(f"Needs the human: {v.reason} Ask the user to do this step themselves.", True)
+        if not bool(self.kill.can_stop_raw_input):
+            return self._text("This session has no way for the user to interrupt keyboard input, so commands are off. "
+                              "Ask the user to do this step.", True)
+        if not self._same_foreground(before.window):
+            return self._text(WINDOW_CHANGED, True)
+        self.kill.arm()
+        try:
+            g = self.kill.guard
+            for i, a in enumerate(actions):
+                if a.type == "scroll":
+                    self.p.scroll(*a.point, 0, a.dy, guard=g)
+                elif a.type == "right_click":
+                    self.p.click(*a.point, button="right", duration_ms=0, guard=g)
+                else:
+                    self.p.key(a.text, guard=g)
+                if i + 1 < len(actions):
+                    time.sleep(instant.KEY_GAP_S)
+        except Stopped as s:
+            self._on_trip(s.reason)
+            return self._text(f"Stopped by the user: {s.reason}", True)
+        finally:
+            self.kill.disarm()
+            fn = getattr(self.p, "release_all", None)
+            if callable(fn):
+                try:
+                    fn()
+                except Exception as e:  # noqa: BLE001
+                    log.error("release_all failed: %s", e)
+        self._last_action = actions[-1]
+        r = self._after(actions[-1], before)
+        body = r["content"][0]["text"]
+        if body.startswith("Stopped"):
+            return r
+        # a shortcut often changes nothing you can see (copy, save with no changes), so, like the instant path in the
+        # agent loop, it is done once pressed; the screen that follows lets the client judge the rest
+        r["isError"] = False
+        r["content"][0]["text"] = f"{parsed.caption}: done\n" + body.split("\n", 1)[-1]
+        return r
 
     def _do(self, task: str) -> dict:
         from ..agent.loop import Agent, Task

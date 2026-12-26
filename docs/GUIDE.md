@@ -230,8 +230,15 @@ safety gate and kill switch.
 |---|---|
 | `observe` | The foreground window as a numbered list of controls (id, role, name, value, position). Read-only |
 | `find` | Ranks controls for a description, such as "the Save button". Read-only |
-| `act` | One click, double-click, right-click, typing, key or scroll on a control. The reply carries the new screen, so the client rarely needs to observe again. Risky actions are refused with the reason, so the human does them |
+| `act` | One click, double-click, right-click, hover (`move`, for tooltips and menus that open on hover), drag from one control to another, typing, key or scroll. The reply carries the new screen, so the client rarely needs to observe again. Risky actions are refused with the reason, so the human does them |
+| `command` | Mickey's built-in muscle memory in plain words: "copy", "paste", "save", "undo", "new folder", "rename", "next tab", "scroll down", "zoom in". Mickey picks the shortcut that means that in the app in front; no element id, no model. Anything that could answer a dialog needs the human |
 | `do` | A whole task through Mickey's own loop. Off unless you set `MICKEY_MCP_ALLOW_DO=1` |
+
+After every action Mickey watches the window and answers as soon as the app has finished redrawing, instead of a fixed
+pause. Read-only tools (`observe`, `find`) are marked as such, so a client like Claude can allow them without asking you
+each time; the tools that act are marked as acting. Mickey answers in the client's own MCP protocol version (2025-06-18,
+2025-03-26 or 2024-11-05). If you move the mouse while a client is acting, Mickey stops it, and it stays stopped until you
+clear it on your computer (`mickey mcp-resume`).
 
 **Add it to Claude Code:** `claude mcp add mickey -- python -m mickey mcp` (run from your clone, after `pip install -e .`).
 **Add it to Claude Desktop:** in its MCP settings, a server with the command `python` and the arguments `-m mickey mcp`, with
