@@ -70,11 +70,11 @@ def hero(theme: str) -> Image.Image:
 
 
 def social() -> Image.Image:
-    """The repository's social card (1280 x 640): the pick in a blue glow, the title and the line."""
+    """The repository's social card (1280 x 640): the M pick in a blue glow, the title and the line."""
     t = T["light"]
     img = k.canvas(800, "light")
     k.glow_panel(img, (0, 0, W, 800), "light", r=0, centre=(W / 2, 250), rx=560, ry=260)
-    pk = gp.tight(250, "idle")
+    pk = gp.tight(250, "off")    # the logo: the white M on the black glass
     img.alpha_composite(pk, (W // 2 - 125, 60))
     _title(img, "light", 470)
     k.text(img, (W / 2, 520), TAGLINE, 44, t["ink"], "Regular", anchor="mt")
@@ -273,7 +273,7 @@ def start(theme: str) -> Image.Image:
 
     def extra(img, x, y):
         y = k.bullets(img, x, y, ["Windows 10 and 11", "Linux (X11)", "Any OpenAI-compatible model", "Free and open source"], theme, 28)
-        k.text(img, (x, y + 10), "Installers arrive with the first release.", 22, t["faint"])
+        k.text(img, (x, y + 10), "Installers for Windows and Linux are on the Releases page.", 22, t["faint"])
 
     def right(img, box):
         x0, y0, x1, y1 = box

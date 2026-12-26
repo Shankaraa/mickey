@@ -129,7 +129,10 @@ class SiteTest(unittest.TestCase):
     def test_sitemap_lists_every_page_and_llms_txt_exists(self):
         sm = (SITE / "sitemap.xml").read_text(encoding="utf-8")
         for f in SITE.glob("*/index.html"):
-            self.assertIn(f"/mickey/{f.parent.name}/", sm)
+            if 'http-equiv="refresh"' in f.read_text(encoding="utf-8"):
+                self.assertNotIn(f"/mickey/{f.parent.name}/", sm)   # an old address that now sends you on
+            else:
+                self.assertIn(f"/mickey/{f.parent.name}/", sm)
         self.assertTrue((SITE / "llms.txt").read_text(encoding="utf-8").startswith("# Mickey"))
         self.assertIn("Sitemap:", (SITE / "robots.txt").read_text(encoding="utf-8"))
 

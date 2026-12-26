@@ -1,5 +1,5 @@
 name: Icon or face contribution
-description: Suggest or send a state icon, a face for the gold disc, or a fix to Mickey's icons
+description: Suggest or send a state icon, a face for the lens, or a fix to Mickey's icons
 title: "Icon: <what it is>"
 labels: ["icons", "good first issue"]
 body:
@@ -7,13 +7,13 @@ body:
     attributes:
       value: |
         Thank you! Please read the brand rules first: [docs/BRAND.md](../blob/main/docs/BRAND.md) and
-        [docs/ICONS.md](../blob/main/docs/ICONS.md). Mickey's mark is a brown guitar pick with an M, so contributions are
-        faces for the gold disc, state icons and fixes, not new characters. Keep to the palette.
+        [docs/ICONS.md](../blob/main/docs/ICONS.md). Mickey's mark is a black-glass guitar pick with a white M on its lens, so contributions
+        are faces for the lens, state icons and fixes, not new characters. Keep to the state colours.
   - type: input
     id: what
     attributes:
       label: What is it?
-      description: A new face for the disc, a face that reads better at 24 px, a build-script improvement...
+      description: A new face for the lens, a face that reads better at 24 px, a build-script improvement...
     validations:
       required: true
   - type: textarea
