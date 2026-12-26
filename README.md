@@ -150,7 +150,8 @@ python -m mickey setup    # pick a model, once
 <p align="center">
   <a href="CONTRIBUTING.md"><b>Contribute</b></a> &nbsp;·&nbsp;
   <a href="https://github.com/Shankaraa/mickey/issues?q=is%3Aopen+label%3A%22good+first+issue%22"><b>Starter issues</b></a> &nbsp;·&nbsp;
-  <a href="https://github.com/Shankaraa/mickey/discussions"><b>Say hello</b></a>
+  <a href="https://github.com/Shankaraa/mickey/discussions"><b>Say hello</b></a> &nbsp;·&nbsp;
+  <a href="https://buymeacoffee.com/shankara"><b>Buy me a coffee</b></a>
 </p>
 
 <p align="center">

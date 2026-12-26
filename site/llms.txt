@@ -20,10 +20,7 @@ Licence: Apache-2.0
 
 ## Pages
 
-- Mickey vs OpenAI Skydive: https://shankaraa.github.io/mickey/vs-openai-skydive/ . An honest side by side of Mickey, an open-source voice and screen agent for Windows and Linux, and OpenAI Skydive, which runs on a Mac.
 - Mickey vs everyone: https://shankaraa.github.io/mickey/compare/ . One page with a switch: Mickey against OpenAI Skydive (#skydive), Freefall (#freefall), DeepSeek (#deepseek), Anthropic Claude (#claude), Google Gemini (#gemini), Microsoft Copilot (#copilot) and NVIDIA NOCA (#noca): platforms, open source, model choice, privacy, price and safety, as of 26 Dec 2026.
-- Mickey vs Freefall: https://shankaraa.github.io/mickey/compare/#freefall . Now a tab of the Mickey vs everyone page.
-- Open-source alternatives to OpenAI Skydive: https://shankaraa.github.io/mickey/skydive-alternatives/ . Open-source and local options if you want a voice and screen agent like OpenAI Skydive but not on a Mac or not tied to one company's model.
 - A voice and screen agent for Windows: https://shankaraa.github.io/mickey/windows/ . Mickey runs on Windows 10 and 11: hold a key, say what you want, and it works in your apps with the accessibility tree, asking before anything risky.
 - A voice and screen agent for Linux: https://shankaraa.github.io/mickey/linux/ . Mickey runs on Linux with X11: it reads the accessibility tree first and asks before anything risky. Wayland is limited.
 - What leaves your computer: https://shankaraa.github.io/mickey/what-leaves-your-computer/ . Exactly what Mickey sends, to whom, and when: voice, requests, screenshots, update checks and what it remembers.
