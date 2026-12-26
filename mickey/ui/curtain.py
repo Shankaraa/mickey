@@ -1,5 +1,6 @@
 """The curtain: a small up arrow above the Mickey bar. Click it and a panel slowly rises above the bar with the chat so far;
-a sentence too long for the bar rises into it by itself. The bar never moves.
+it never opens by itself, except to show your own words in full while they are too long for the bar (then only those words,
+and it goes away again). The bar never moves.
 
 Two small solid windows (see glasswin.paint(solid=True)): the arrow tab, and the panel. The panel is drawn once at its full
 height and revealed from the bottom edge upward, so the rise is just the window growing.
@@ -195,6 +196,9 @@ class Curtain:
 
     # ------------------------------------------------------------------------------------------------ the panel
     def _lines(self) -> list[tuple[str, str]]:
+        if self.auto:                                # it opened by itself: only what you are saying, not the whole chat
+            mine = self.draft.strip() or next((s for who, s in reversed(self.messages) if who == "you"), "")
+            return [("draft" if self.draft.strip() else "you", mine)] if mine else []
         out = list(self.messages)
         if self.draft.strip():
             out.append(("draft", self.draft.strip()))
@@ -212,7 +216,6 @@ class Curtain:
                                 font=ov.f_body, padx=0, pady=0, spacing1=U(2), spacing3=U(2), takefocus=0)
             self.text.bind("<MouseWheel>", lambda e: self.text.yview_scroll(-1 * (e.delta // 120) * 3, "units") or "break")
             self.text.bind("<Button-1>", lambda e: self._touched())
-            self.text.bind("<Enter>", lambda e: self._touched())
         fill = glassui._hex(glassui.SOLID["light" if ov.look_name == "light" else "dark"])
         t = self.text
         t.configure(state="normal", bg=fill, fg=lk.text, selectbackground=lk.accent, inactiveselectbackground=lk.accent)
@@ -227,7 +230,7 @@ class Curtain:
         if not lines:
             t.insert("end", self.EMPTY, "draft")
         for i, (who, s) in enumerate(lines):
-            label = {"you": "You", "mickey": "Mickey", "draft": "Typing…"}[who]
+            label = {"you": "You", "mickey": "Mickey", "draft": "You"}[who]
             t.insert("end", ("\n" if i else "") + label + "\n", "who_" + who)
             t.insert("end", s, who)
         t.configure(state="disabled")
@@ -282,8 +285,10 @@ class Curtain:
         return n
 
     def _touched(self):
-        self.auto = False
+        was, self.auto = self.auto, False
         self._cancel_close()
+        if was and self.is_open:                     # you clicked it: now it is yours, with the whole chat
+            self._layout()
 
     def _animate(self, target: int, then=None):
         """The window's height eases to `target`; the panel is revealed from its bottom edge, like a curtain going up."""

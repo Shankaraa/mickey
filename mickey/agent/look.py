@@ -182,7 +182,7 @@ class Glide:
                     still = time.monotonic()
                     halt.wait(0.1)
                 if time.monotonic() - still > STILL_S[self.mode]:
-                    self.reason = f"That's {end}." if ever else f"Nothing moved: this is already {end}, or it can't scroll."
+                    self.reason = f"That's {end}." if ever else f"Nothing moved. Already at {end}?"
                     break
         except Exception as e:  # noqa: BLE001
             log.warning("scrolling stopped: %s", e)
@@ -268,7 +268,7 @@ def try_look(agent, task, t_start: float) -> Optional[dict]:
                     if _moved(before, _frame(p, win, pt)):
                         break
                 else:
-                    ok, note = False, f"Nothing moved: this is already the {'top' if net > 0 else 'end'}, or it can't scroll."
+                    ok, note = False, f"Nothing moved. Already at the {'top' if net > 0 else 'end'}?"
         agent._instant_last = (time.monotonic(), (3 if onward[1] else -3) if onward else parsed.scroll or steps[-1])
         agent._instant_menu = None
         agent.observer.invalidate(win)
