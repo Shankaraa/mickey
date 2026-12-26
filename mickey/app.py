@@ -280,7 +280,7 @@ class App:
         shows it: "listen" (microphone only) or "full" (the mouse is held too)."""
         talk = self.talk
         if on and talk is not None:
-            ok = talk.always_start(self._always_heard)
+            ok = talk.always_start(self._always_heard, quick=self._quick_ok)
             if ok and mode == "full" and not self._mouse_lock(True):
                 talk.always_stop()
                 ok = False
@@ -296,6 +296,27 @@ class App:
         if talk is not None and talk.always:
             talk.always_stop()
         self.ui.post("always", {"on": False, "mode": "off"})
+
+    AWAKE_S = 8.0                      # after "Mickey" on its own: how long the next sentence is meant for it
+
+    def _awake(self) -> bool:
+        return time.monotonic() < getattr(self, "_awake_until", 0.0)
+
+    def _set_awake(self, on: bool) -> None:
+        """Mickey heard its name: the bar glows until the request comes or the time is up."""
+        self._awake_until = time.monotonic() + self.AWAKE_S if on else 0.0
+        self.ui.post("awake", {"on": on, "ms": int(self.AWAKE_S * 1000)})
+
+    def _quick_ok(self, text: str) -> bool:
+        """Is this, after only a short pause, already all there is? A bare command, "Mickey", or "Mickey, scroll down"."""
+        from .agent import instant
+        from .voice import _heard_as, _wake_heard, clean_command
+        if getattr(self, "_dictating", False) or getattr(self.agent, "_code_wait", None):
+            return False
+        if not _wake_heard(text):
+            return self._bare_ok(_heard_as(text.strip()))
+        rest = clean_command(text)
+        return not rest or instant.is_bare(rest, is_browser=True)
 
     def _bare_ok(self, text: str) -> bool:
         """A short command that needs no "Mickey" and does something in the window that is in front now."""
@@ -357,14 +378,23 @@ class App:
             return
         if (getattr(self, "_dictating", False) or not self.busy()) and self._dictation(text):
             return
+        from .voice import _heard_as, _wake_heard, is_noise
+        fixed = _heard_as(text.strip())                # "scrolled down", "go bag": what a poor microphone writes
+        if self.busy() and len(text) < 60:             # the command before this one takes a moment to finish
+            end = time.monotonic() + 1.5
+            while self.busy() and time.monotonic() < end:
+                time.sleep(0.02)
         if self.busy():
             log.info("heard while busy, ignored: %r", text[:80])
             return
-        from .voice import _heard_as, _wake_heard
-        fixed = _heard_as(text.strip())                # "scrolled down", "go bag": what a poor microphone writes
         if self.cfg.voice.require_wake_word and not _wake_heard(text) and self._bare_ok(fixed):
             log.info("heard a short command, running: %r", fixed[:60])      # "down", "go back", "bluetooth": no wake word needed
-            self.ui.post("heard", {"text": fixed, "run": True})
+            if getattr(self, "_awake_until", 0.0):
+                self._woke = False
+                self.ui.post("pointer_hide", {})
+                self._set_awake(False)
+            self._context = self.observer.snapshot_context()
+            self.ui.post("heard", {"text": fixed, "run": True, "fast": True})
             return
         if self.cfg.voice.require_wake_word:           # like "Alexa": only a sentence that starts with "Hey Mickey" counts
             from .voice import _wake_heard, clean_command
@@ -373,11 +403,16 @@ class App:
                 prof = WakeProfile.load()
             except Exception:  # noqa: BLE001
                 prof = None
-            if not _wake_heard(text, prof):
+            called = _wake_heard(text, prof)
+            if not called and self._awake():           # "Mickey" ... "open the calculator": it is still listening to you
+                if is_noise(text):
+                    return
+            elif not called:
                 log.info("heard, but not for me (no “Mickey” in it): %r", text[:80])
                 if getattr(self, "_woke", False):
                     self._woke = False
                     self.ui.post("pointer_hide", {})
+                    self._set_awake(False)
                 return
             self._woke = False
             from .languages import clean_for
@@ -387,12 +422,16 @@ class App:
             if lang != "en":
                 text = clean_for(text, lang)
             if not text:
-                self._say_at_pointer("Yes? I'm listening. What should I do?", ms=6000)
+                self._say_at_pointer("Yes? I'm listening. What should I do?", ms=int(App.AWAKE_S * 1000))
+                self._set_awake(True)
                 return
+            self._set_awake(False)
         log.info("heard Mickey, running: %r", text[:120])
         self._say_at_pointer("On it.", "acting", ms=1500)
         self._context = self.observer.snapshot_context()
-        self.ui.post("heard", {"text": text, "run": True})
+        from .agent import instant
+        fast = instant.parse(text, is_browser=True) is not None
+        self.ui.post("heard", {"text": text, "run": True, **({"fast": True} if fast else {})})
 
     def _on_record_step(self, desc: str) -> None:
         self.ui.post("state", {"state": "acting", "text": f"Recording · {desc}"})
@@ -793,11 +832,14 @@ class App:
         if always and self.cfg.voice.require_wake_word:
             from .voice import _wake_heard, clean_command
             if not _wake_heard(text, None):
+                if self._awake():                      # already called: these words are for Mickey
+                    self.ui.post("words", {"text": text})
                 return
             if not getattr(self, "_woke", False):
                 self._woke = True
                 self._greet = (getattr(self, "_greet", -1) + 1) % len(self._GREETINGS)
                 self._say_at_pointer(self._GREETINGS[self._greet])
+                self._set_awake(True)
             rest = clean_command(text, None)
             if rest:
                 self.ui.post("words", {"text": rest})
@@ -851,7 +893,8 @@ class App:
         self._say_at_pointer("Got it.", "done", ms=1200)
         if getattr(self, "speaker", None) is not None:
             self.speaker.say(speak.tidy(f"Heard: {text}"))
-        if self.cfg.ui.talk_autorun:
+        from .agent import instant
+        if self.cfg.ui.talk_autorun or instant.is_bare(text, is_browser=True):      # "scroll up, scroll down" needs no checking first
             self.ui.post("idle", {})
             self.submit(text)
             return

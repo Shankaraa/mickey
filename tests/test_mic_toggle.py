@@ -46,6 +46,22 @@ class TestMicToggle(unittest.TestCase):
         self.assertEqual(self.ov._bar_icon, "idle")
         self.assertEqual(self.calls, ["mic", "mic"])
 
+    def test_hearing_its_name_makes_the_bar_glow_until_it_is_told_or_the_time_is_up(self):
+        self.ov._handle("always", {"on": True, "mode": "listen"})
+        self.assertIsNone(self.ov.bar_g._glow)
+        self.ov._handle("awake", {"on": True, "ms": 60000})
+        self.assertIsNotNone(self.ov.bar_g._glow)
+        self.ov._handle("words", {"text": "open the calculator and then add all of these long numbers together please"})
+        self.ov._paint_bar(self.ov.BAR_W_WIDE)
+        self.assertIsNotNone(self.ov.bar_g._glow)
+        self.ov._handle("awake", {"on": False, "ms": 0})
+        self.assertIsNone(self.ov.bar_g._glow)
+        self.ov._handle("awake", {"on": True, "ms": 1})
+        import time
+        time.sleep(0.05)
+        self.ov.root.update()
+        self.assertIsNone(self.ov.bar_g._glow)
+
     def test_alt_f4_puts_the_bar_away_and_it_comes_back(self):
         hwnd = int(self.ov.bar.wm_frame(), 16)
         ctypes.windll.user32.SendMessageW(ctypes.c_void_p(hwnd), 0x0010, 0, 0)          # WM_CLOSE, what Alt+F4 sends

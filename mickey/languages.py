@@ -145,16 +145,18 @@ class MultilingualTranscriber:
                 return WhisperModel(name, device="cpu", compute_type="int8")
         self._model = model_factory(self.model_name)
 
-    def transcribe(self, audio, sample_rate: int = SAMPLE_RATE, clean: bool = True) -> str:
+    def transcribe(self, audio, sample_rate: int = SAMPLE_RATE, clean: bool = True, hint: Optional[str] = None) -> str:
         """`clean=False` keeps the wake word in the text (always-listen has to see it to know it was called)."""
         kw = dict(beam_size=1, vad_filter=True, temperature=0.0, condition_on_previous_text=False)
         if self.language != AUTO:
             kw["language"] = self.language
-            hint = hint_for(self.language)
+            if hint and self.language != "en":
+                return ""                          # the command words are English: no second try in another language
+            other = hint_for(self.language)
             if self.language == "en":
-                kw["initial_prompt"] = VOCAB_HINT  # helps spelling a lot; an echo of it in a noisy room is thrown away below
-            elif hint:
-                kw["initial_prompt"] = hint
+                kw["initial_prompt"] = hint or VOCAB_HINT  # helps spelling a lot; an echo of it in a noisy room is thrown away below
+            elif other:
+                kw["initial_prompt"] = other
         # Decoding is lazy (errors surface while the segments are read), and the model can choke on odd audio. The sentence
         # is already cut by us, so a failure retries without the speech detector, then without the vocabulary hint.
         attempts = [dict(kw), {**kw, "vad_filter": False}, {k: v for k, v in kw.items() if k not in ("vad_filter", "initial_prompt", "hotwords")}]
@@ -175,12 +177,13 @@ class MultilingualTranscriber:
 
 def _collapse_repeats(text: str) -> str:
     """A model that is unsure sometimes says one sentence over and over ("Click the Save button. Click the Save button. …").
-    Three or more in a row is that, not you: nothing was said."""
+    Three or more in a row is that, not you: nothing was said. "Down. Down. Down." is you."""
+    from .agent.instant import only_looks
     parts = [p.strip().lower() for p in re.split(r"(?<=[.!?])\s+", text.strip()) if p.strip()]
     run = 1
     for a, b in zip(parts, parts[1:]):
         run = run + 1 if a == b else 1
-        if run >= 3:
+        if run >= 3 and ("mickey" in a or not only_looks(a)):
             return ""
     return text
 

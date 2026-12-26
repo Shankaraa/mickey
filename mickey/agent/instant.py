@@ -50,6 +50,8 @@ REPEAT_WINDOW_S = 15.0
 DEFAULT_NOTCHES = 3
 MAX_NOTCHES = 30
 MAX_PAGES = 10
+CHAIN_GAP_S = 0.2                # between the commands of "up, up, down, down", so each one can be seen
+MAX_CHAIN = 20
 KEY_GAP_S = 0.04                 # between repeated key presses, so the app sees each one
 
 
@@ -108,11 +110,56 @@ def clean(text: str) -> str:
 class Parsed:
     """What a phrase means: a list of (kind, payload) steps and a short caption, plus the scroll it repeats."""
 
-    def __init__(self, steps: list, caption: str, scroll: Optional[int] = None, code: bool = False):
+    def __init__(self, steps: list, caption: str, scroll: Optional[int] = None, code: bool = False, chain: bool = False):
         self.steps = steps            # [("scroll", dy)] or [("key", "ctrl+t"), ...] or click_here / launch (see phrases.py)
         self.caption = caption
+        self.chain = chain            # several commands said one after the other
         self.code = code              # closing and deleting: said back as a four digit number first
         self.scroll = scroll          # the signed notches, to remember for "again"
+
+
+# what a chain may hold: looking around. Nothing that types, closes, answers a dialog or leaves the page ("back up")
+_CHAIN_KEYS = {"pageup", "pagedown", "ctrl+home", "ctrl+end", "ctrl+tab", "ctrl+shift+tab", "ctrl+=", "ctrl+-", "ctrl+0"}
+_FILLER = {"okay", "ok", "no", "yes", "and", "then", "now", "please", "uh", "um", "so", "oh", "hey", "just", "lets", "again"}
+_MISHEARD = {"done": "down", "dawn": "down", "town": "down", "app": "up", "op": "up"}      # only next to another command
+
+
+def _chain(text: str, is_browser: bool, last_scroll: Optional[int], app: str = "", osn: Optional[str] = None) -> Optional[Parsed]:
+    """"Up, up, down, down" / "scroll up, scroll down" / "okay, no, scroll down": short commands said in one breath. Every
+    word has to belong to one of them (or be a filler), otherwise it is a sentence and None."""
+    words = [w.replace("'", "") for w in re.findall(r"[a-z0-9'\-]+", text.lower().replace("’", "'"))]
+    if not 2 <= len(words) <= 3 * MAX_CHAIN:
+        return None
+    steps: list = []
+    names: list = []
+    filler = guessed = 0
+    said_words = 0
+    i = 0
+    while i < len(words):
+        for n in range(min(6, len(words) - i), 0, -1):
+            part = " ".join(words[i:i + n])
+            p = _one(part, is_browser, last_scroll, app, osn)
+            if p is None and n == 1 and part in _MISHEARD:
+                p = _one(_MISHEARD[part], is_browser, last_scroll, app, osn)
+                guessed += p is not None
+            if p is not None and not p.code and all(k == "scroll" or (k == "key" and v in _CHAIN_KEYS) for k, v in p.steps):
+                steps += p.steps
+                names.append(p.caption)
+                last_scroll = p.scroll if p.scroll is not None else last_scroll
+                said_words += n
+                i += n
+                break
+        else:
+            if words[i] not in _FILLER:
+                return None
+            filler += 1
+            i += 1
+    if not names or len(names) > MAX_CHAIN or (len(names) == 1 and (guessed or said_words < 2)):
+        return None                                        # "so, up": too little to be sure it was meant for Mickey
+    if guessed == len(names) and len(set(words)) > 1:
+        return None                                        # "done, done, done" is "down" three times; "app, done" is chatter
+    shown = [n for i, n in enumerate(names) if i == 0 or n != names[i - 1]]
+    return Parsed(steps, ", then ".join(shown[:3]).capitalize() + ("…" if len(shown) > 3 else ""), scroll=last_scroll, chain=len(names) > 1)
 
 
 def parse(text: str, is_browser: bool = False, last_scroll: Optional[int] = None, app: str = "",
@@ -123,6 +170,11 @@ def parse(text: str, is_browser: bool = False, last_scroll: Optional[int] = None
     if len(text or "") > 200:
         return None              # cleaning a very long string is slow, and no command is this long
     t = clean(text)
+    return _one(t, is_browser, last_scroll, app, osn, menu_open) or _chain(t, is_browser, last_scroll, app, osn)
+
+
+def _one(t: str, is_browser: bool = False, last_scroll: Optional[int] = None, app: str = "",
+         osn: Optional[str] = None, menu_open: bool = False) -> Optional[Parsed]:
     if not t or len(t) > 60:
         return None
     m = _SCROLL.match(t)
@@ -208,8 +260,18 @@ def is_bare(text: str, is_browser: bool = True, last_scroll: Optional[int] = Non
     nothing to repeat) is ignored rather than handed to the planner, which would think about it for seconds."""
     if parse(text, is_browser=is_browser, last_scroll=last_scroll) is None:
         return False
-    spec = phrases.find(clean(text))
-    return spec.bare if spec is not None else not _PRESS.match(clean(text))
+    t = clean(text)
+    spec = phrases.find(t)
+    if spec is not None:
+        return spec.bare
+    # the shortcut book's own phrases ("history", "print this page", "go home") are easy to say in a chat: they need "Mickey"
+    return not _PRESS.match(t) and shortcuts.lookup(t, is_browser=is_browser) is None
+
+
+def only_looks(text: str) -> bool:
+    """Scrolling, paging, zooming and tab switching only: what a word that was hard to hear may do."""
+    p = parse(text, is_browser=True)
+    return p is not None and not p.code and all(k == "scroll" or (k == "key" and v in _CHAIN_KEYS) for k, v in p.steps)
 
 
 _NAMED_KEYS = {"enter", "esc", "tab", "space", "backspace", "delete", "insert", "home", "end", "pageup", "pagedown",
@@ -330,7 +392,7 @@ def try_instant(agent, task, win, t_start: float) -> Optional[dict]:
             agent._stop_if_tripped()
             agent._execute(a, obs)
             if i + 1 < len(actions):
-                time.sleep(0.35 if actions[i + 1].type == "type" else KEY_GAP_S)     # the find box needs a moment to open
+                time.sleep(0.35 if actions[i + 1].type == "type" else CHAIN_GAP_S if parsed.chain else KEY_GAP_S)     # the find box needs a moment to open
         agent.observer.invalidate(win)
         if parsed.scroll is not None:
             agent._instant_last = (time.monotonic(), parsed.scroll)

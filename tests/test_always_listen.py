@@ -1,6 +1,8 @@
 """Always-listening (the bar's lock) acts only on sentences that start with "Hey Mickey"."""
 from types import SimpleNamespace
 
+import numpy as np
+
 from mickey.app import App
 
 
@@ -16,7 +18,10 @@ def _app(require=True):
         _say_at_pointer=lambda text, state="listening", ms=0: posted.append(("pointer", text)),
     )
     app._bare_ok = lambda t: App._bare_ok(app, t)
-    app._dictation = lambda t: False          # here dictation never claims a sentence
+    app._dictation = lambda t: App._dictation(app, t)
+    app._awake = lambda: App._awake(app)
+    app.AWAKE_S = App.AWAKE_S
+    app._set_awake = lambda on: App._set_awake(app, on)
     return app, posted
 
 
@@ -65,7 +70,7 @@ class _Talk:
     def __init__(self, ok=True):
         self.ok, self.always, self.stopped = ok, False, False
 
-    def always_start(self, cb):
+    def always_start(self, cb, quick=None):
         self.always = self.ok
         return self.ok
 
@@ -77,7 +82,7 @@ def _lock_app(talk, lockable=True):
     posted, calls = [], []
     app = SimpleNamespace(talk=talk, _always_declined=False, _mouse_locked=False,
                           ui=SimpleNamespace(post=lambda kind, d=None: posted.append((kind, d))),
-                          _always_heard=lambda t: None)
+                          _always_heard=lambda t: None, _quick_ok=lambda t: False)
     app._mouse_lock = lambda on: (calls.append(on), lockable if on else True)[1]
     app._always_answer = lambda on, mode=None: App._always_answer(app, on, mode)
     return app, posted, calls
@@ -134,7 +139,8 @@ def test_the_pointer_says_yes_the_moment_the_name_is_heard_not_when_the_sentence
     App._GREETINGS = ("Yes?", "Hi, I'm here.")
     app._GREETINGS = App._GREETINGS
     App._words_so_far(app, "Mickey", True)
-    assert posted == [("pointer", "Yes?")]
+    assert [p for p in posted if p[0] != "awake"] == [("pointer", "Yes?")]
+    assert ("awake", {"on": True, "ms": 8000}) in posted     # and the bar glows
     App._words_so_far(app, "Mickey, open the cal", True)
     # what YOU say is written in the bar; the pointer only says "Yes?" (once), because only Mickey talks there
     assert posted[-1] == ("words", {"text": "open the cal"}) and posted.count(("pointer", "Yes?")) == 1
@@ -204,10 +210,105 @@ def test_wake_word_said_twice_is_only_a_wake_word():
     assert clean_command("Mickey, Mickey, open paint", None) == "open paint"
 
 
+def test_after_its_name_alone_the_next_sentence_is_for_mickey():
+    app, posted = _app()
+    _hear(app, "Mickey.")
+    assert posted[-1] == ("awake", {"on": True, "ms": 8000})
+    _hear(app, "Thank you.")                                # what the model writes for a noise: still waiting
+    assert app._awake()
+    _hear(app, "open the calculator")
+    assert ("heard", {"text": "open the calculator", "run": True}) in posted and posted[-1][0] == "heard"
+    assert not app._awake() and ("awake", {"on": False, "ms": 8000}) in posted
+    _hear(app, "can you pass the salt")                     # one request, then it needs its name again
+    assert posted[-1][1]["text"] == "open the calculator"
+
+
+def test_the_glow_runs_out():
+    app, posted = _app()
+    _hear(app, "Mickey")
+    app._awake_until = 1.0
+    _hear(app, "can you pass the salt")
+    assert not any(k == "heard" for k, _ in posted)
+
+
+def test_several_short_commands_in_one_breath():
+    for said in ("Up, up, down, down.", "Scroll up, scroll down.", "Okay, no. Scroll down."):
+        app, posted = _app()
+        _hear(app, said)
+        assert posted == [("heard", {"text": said, "run": True, "fast": True})], said
+    for said in ("back up", "okay so up", "the sales went up and down", "app, done", "no okay", "history", "go home", "bookmarks"):
+        app, posted = _app()
+        _hear(app, said)
+        assert posted == [], said
+
+
+def test_a_command_said_while_the_last_one_finishes_is_not_lost():
+    app, posted = _app()
+    left = [3]
+    app.busy = lambda: (left.__setitem__(0, left[0] - 1), left[0] > 0)[1]
+    _hear(app, "down")
+    assert posted and posted[-1][0] == "heard"
+
+
+def _listen(words, quick):
+    """Plays (text, loud seconds, quiet seconds) into a Listener whose "model" knows what was said from how loud it is."""
+    import time as _t
+
+    from mickey import talk
+    got, put = [], []
+    names = [w for w, _, _ in words]
+
+    class Src:
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+
+    def stt(audio):
+        _t.sleep(0.05)
+        a = np.abs(np.asarray(audio)).reshape(-1)
+        return ", ".join(n for i, n in enumerate(names) if ((a > 0.1 * (i + 1) - 0.02) & (a < 0.1 * (i + 1) + 0.02)).sum() > 1000)
+    lis = talk.Listener(stt, got.append, None, lambda cb: (put.append(cb), Src())[1], quick=quick)
+    b = lambda v, s: [np.full(480, v, dtype="float32")] * int(s * 1000 / 30)  # noqa: E731
+    for blk in b(0.0001, 1.0) + [x for i, (_, loud, quiet) in enumerate(words) for x in b(0.1 * (i + 1), loud) + b(0.0001, quiet)] + b(0.0001, 1.2):
+        put[0](blk)
+    end = _t.monotonic() + 5
+    while _t.monotonic() < end and (lis._q.qsize() or len(got) < 1):
+        _t.sleep(0.02)
+    _t.sleep(0.2)
+    lis.stop()
+    return got
+
+
+def test_a_short_pause_is_enough_after_a_command_and_nothing_said_meanwhile_is_dropped():
+    said = [("up", 0.4, 0.45), ("up", 0.4, 0.45), ("down", 0.4, 0.45)]
+    assert _listen(said, lambda t: True) == ["up", "up", "down"]
+
+
+def test_saying_a_command_three_times_is_not_a_stuck_model():
+    from mickey.languages import _collapse_repeats
+    assert _collapse_repeats("Down. Down. Down.") == "Down. Down. Down."
+    assert _collapse_repeats("Mickey, scroll down. " * 4) == "" and _collapse_repeats("Click the Save button. " * 3) == ""
+
+
+def test_only_looking_around_gets_a_second_try():
+    from mickey.talk import Talk
+    said = {"text": "Top."}
+    tr = SimpleNamespace(transcribe=lambda audio, hint=None: said["text"])
+    talk = SimpleNamespace(_transcriber=lambda: tr)
+    a = np.ones(1600, dtype="float32") * 0.1
+    assert Talk._stt_command(talk, a) == "Top."
+    for t in ("Cut.", "Go back.", "Close tab.", "Mickey, close tab.", "Lunch."):
+        said["text"] = t
+        assert Talk._stt_command(talk, a) == "", t
+
+
+def test_a_pause_inside_a_sentence_does_not_cut_it():
+    assert _listen([("open the", 0.4, 0.45), ("calculator", 0.4, 0.45)], lambda t: False) == ["open the, calculator"]
+
+
 def test_a_short_command_needs_no_wake_word_but_a_chat_sentence_still_does():
     app, posted = _app()
     _hear(app, "down")
-    assert ("heard", {"text": "down", "run": True}) in posted
+    assert ("heard", {"text": "down", "run": True, "fast": True}) in posted
     app, posted = _app()
     _hear(app, "yes")                                       # too easy to say in conversation: not a bare command
     _hear(app, "go down and pay the bill")
@@ -221,3 +322,9 @@ def test_the_code_said_aloud_answers_a_waiting_delete_even_while_busy():
     _hear(app, "four eight two one")
     _hear(app, "seven seven seven seven")
     assert posted == [("answer", "4821")]
+
+
+def load_tests(loader, tests, pattern):                     # plain functions: without this `python -m unittest` (and CI) skips them
+    import unittest
+    tests.addTests(unittest.FunctionTestCase(f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f))
+    return tests

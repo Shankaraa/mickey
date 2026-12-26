@@ -171,6 +171,12 @@ HOW IT WILL WORK
   loud as the room, otherwise it is ignored (no accidental scrolling from background talk).
 - Each addition gets a test, and a log line saying how many milliseconds it took.
 
+SEVERAL IN A ROW, AND CALLING IT
+- "up, up, down, down" / "scroll up, scroll down" / "okay, no, scroll down": done one after the other, with no model. Only for
+  looking around (scroll, page, top, bottom, zoom, next and previous tab); every word has to be one of these or a filler.
+- In always-listening mode each one runs after a short pause; you need not wait for the last one to finish.
+- "Mickey" on its own: the bar glows for 8 seconds, and what you say next is for it, without the name.
+
 DECISIONS (from you)
 1. In always-listening mode these run WITHOUT "Mickey" when the whole sentence is the phrase. Closing and deleting
    ("close this tab", "close window", "delete the file") show a random 4 digit number, and run only when it is said or

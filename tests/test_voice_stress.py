@@ -75,3 +75,9 @@ def test_the_main_words_run_without_the_name_and_the_risky_ones_do_not():
 def test_a_poor_mic_writing_the_digits_down_wrong_still_matches_the_code():
     assert phrases.spoken_digits("for eight to won") == "4821"
     assert phrases.spoken_digits("four eight two") != "4821"
+
+
+def load_tests(loader, tests, pattern):                     # plain functions: without this `python -m unittest` (and CI) skips them
+    import unittest
+    tests.addTests(unittest.FunctionTestCase(f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f))
+    return tests

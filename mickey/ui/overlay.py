@@ -795,6 +795,7 @@ class Overlay:
             self.entry.insert(0, keep)
             self.entry.icursor("end")
         self._send_state()
+        self._awake_glow()                                    # a repaint while it is listening to you keeps the light on
 
     def _close_widgets(self, cx: float, cy: float, r: float):
         """The little × on the bar's corner, and pulling the bar down (from any empty part of it) to put it away. Ctrl
@@ -949,6 +950,24 @@ class Overlay:
         self.bar_status("", icon="acting" if getattr(self, "_working", False) else "idle")
         return True
 
+    def _awake_show(self, on: bool, ms: int = 0):
+        """Mickey heard its name: the light runs round the bar's edge until the request comes, or `ms` are up."""
+        t, self._awake_after = getattr(self, "_awake_after", None), None
+        if t is not None:
+            self.root.after_cancel(t)
+        was, self._awake_on = getattr(self, "_awake_on", False), on
+        if on:
+            if ms:
+                self._awake_after = self.root.after(ms, lambda: self._awake_show(False))
+            if not was:
+                self._awake_glow()
+        elif was:
+            self.bar_g.glow_stop()
+
+    def _awake_glow(self):
+        if getattr(self, "_awake_on", False):
+            self.bar_g.glow_start(self.reduce_motion, palette="aurora", speed=0.012, strength=1.3)
+
     def _dock_handle(self, kind: str, d: dict) -> bool:
         """With the dock, everything Mickey shows is words and an icon in the bar: no capsules, cards, toasts, rings
         or frames over the screen. True = handled here."""
@@ -983,7 +1002,10 @@ class Overlay:
             self.entry.insert(0, d.get("text", ""))
             self.bar_status("", icon="idle")
             if d.get("run"):
-                self.root.after(700, self._submit)
+                self.root.after(1 if d.get("fast") else 700, self._submit)        # a short command runs now; a request can be read first
+            return True
+        if kind == "awake":
+            self._awake_show(bool(d.get("on")), int(d.get("ms", 0) or 0))
             return True
         if kind == "hide_bar":
             self.hide_bar()

@@ -27,6 +27,9 @@ SAMPLE_RATE = 16000
 # "export invoice 1003" (tested on a real machine). It only biases spelling; it never adds words.
 VOCAB_HINT = "Hey Mickey, open Notepad. Mickey, scroll down. Okay Mickey, open Settings."     # the name, three ways: in a noisy room the old hint ("Click the ...") turned "Mickey" into "Clicking"
 
+# for a second look at one short word that made no sense: "Tonk." -> "Top." (39 -> 45 of 48 computer-spoken commands right)
+COMMAND_HINT = "Up. Down. Top. Bottom. Scroll up. Scroll down. Page up. Page down. Go back. Next tab. Zoom in. Mickey."
+
 _WAKE = re.compile(r"^\W*(?:(?:[a-z]{1,6})[\s,]+)?(?:mickey|mickie|micky|mikey|mikki|mic[\s-]key)[\s,:.!-]*", re.I)   # "Play Mickey": any short word before the name
 _FILLER = re.compile(r"^\s*(?:please|um+|uh+|so|can you|could you|i want you to|i'd like you to)[\s,]+", re.I)
 
@@ -64,9 +67,9 @@ class FasterWhisperTranscriber:
         self._model = WhisperModel(model or os.environ.get("MICKEY_STT_MODEL") or "tiny.en",
                                    device="cpu", compute_type="int8")
 
-    def transcribe(self, audio, sample_rate: int = SAMPLE_RATE) -> str:
+    def transcribe(self, audio, sample_rate: int = SAMPLE_RATE, hint: str = VOCAB_HINT) -> str:
         segments, _ = self._model.transcribe(audio, language=self.language, beam_size=1, vad_filter=True,
-                                             initial_prompt=VOCAB_HINT, condition_on_previous_text=False,
+                                             initial_prompt=hint, condition_on_previous_text=False,
                                              temperature=0.0)
         return " ".join(s.text.strip() for s in segments if _is_speech_segment(s)).strip()
 
@@ -305,7 +308,7 @@ _SOUNDS_LIKE = (                      # what a poor microphone or an accent writ
     (re.compile(r"^(scroll)\s+(?:app|op|uh|of)[\s.!]*$", re.I), r"\1 up"),
     (re.compile(r"^go\s*(?:bag|bark|bach|buck)[\s.!]*$", re.I), "go back"),
     (re.compile(r"^goback[\s.!]*$", re.I), "go back"),
-    (re.compile(r"^(?:pagedown|page dawn)[\s.!]*$", re.I), "page down"),
+    (re.compile(r"^(?:pagedown|page (?:dawn|done))[\s.!]*$", re.I), "page down"),
     (re.compile(r"^pageup[\s.!]*$", re.I), "page up"),
 )
 
