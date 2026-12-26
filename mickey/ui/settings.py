@@ -25,7 +25,7 @@ SECTIONS = ("Brain", "Calling Mickey", "Voice", "Third eye", "Memory", "Speed", 
             "Connectors", "How to use", "Contribute", "Support")
 
 REPO = "https://github.com/Shankaraa/mickey"
-SUPPORT_URL = ""        # the "Buy me a coffee" page; empty until there is one, and the button says so
+SUPPORT_URL = "https://buymeacoffee.com/shankara"   # the "Buy me a coffee" page
 
 # what each section edits: (dotted config key, label, help, kind)   kind: text | toggle | toggle_not | folder | list
 # "env:NAME" keys are switches kept in the user's .env file: env_on is on unless NAME=0, env_off is off unless NAME=1

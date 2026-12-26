@@ -117,6 +117,7 @@ class NewSections(unittest.TestCase):
                     for _label, target in b[1]:
                         self.assertTrue(target in ("calibrate", "memory", "coffee") or target.startswith(
                             ("https://github.com/Shankaraa/mickey", "copy:https://shankaraa.github.io/mickey/")), target)
+        self.assertEqual(settings.SUPPORT_URL, "https://buymeacoffee.com/shankara")
 
 
 class SaveFolder(unittest.TestCase):
