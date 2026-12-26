@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mickey-ai"
-version = "0.1.0"
+version = "0.1.1"
 description = "An AI mouse for any app: tell it what to do, it finds the controls and acts, and learns from each run."
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -28,6 +28,7 @@ windows = ["uiautomation>=2.0.18"]
 voice = ["faster-whisper>=1.0", "sounddevice>=0.4"]
 ocr = ["rapidocr-onnxruntime>=1.3"]
 detector = ["onnxruntime>=1.15"]
+eye = ["mediapipe>=0.10", "opencv-python>=4.8"]
 all = ["uiautomation>=2.0.18; sys_platform == 'win32'", "rapidocr-onnxruntime>=1.3", "scipy>=1.10"]
 
 [project.urls]

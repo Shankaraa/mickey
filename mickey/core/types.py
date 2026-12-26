@@ -157,7 +157,7 @@ ACTION_TYPES = ("click", "double_click", "right_click", "move", "drag", "scroll"
                 "focus_window", "done", "ask")
 # A program is a structured long-running action. Keep it out of ACTION_TYPES so old world-model feature dimensions
 # and saved weights do not change when the planner gains this capability.
-EXTENDED_ACTION_TYPES = ACTION_TYPES + ("program",)
+EXTENDED_ACTION_TYPES = ACTION_TYPES + ("program", "open")   # open: a web address or an app, in one step
 
 
 @dataclass
@@ -174,6 +174,7 @@ class Action:
     reason: str = ""                       # short caption shown to the user
     source: str = ""                       # replay | world | memory | scorer | llm | user
     confidence: float = 0.0
+    replace: bool = False                  # type: replace what the field holds instead of adding to it
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -215,6 +216,8 @@ class Action:
             return self.text
         if t == "focus_window":
             return f"Switch to {self.text}"
+        if t == "open":
+            return f"Open {self.text}"
         verb = {"click": "Click", "double_click": "Double-click", "right_click": "Right-click", "move": "Point at"}[t]
         return f"{verb} {what}".strip()
 

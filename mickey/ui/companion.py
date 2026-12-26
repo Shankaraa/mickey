@@ -252,6 +252,21 @@ class Companion:
         self._paint(face, x, y)
         self._schedule_tick()
 
+    def follow(self, px: int, py: int) -> None:
+        """Moves the shown pick with the mouse arrow (it rests just below-right of it, as show_face places it)."""
+        if self.pos is None or not self.visible:
+            return
+        sl, st, sr, sb = self._screen()
+        x = max(sl, min(px - TIP[0] + 18, sr - SIZE))
+        y = max(st, min(py - TIP[1] + 22, sb - SIZE))
+        if (x, y) == self.pos:
+            return
+        self.pos = (x, y)
+        if self._layered:
+            _win_move(self._hwnd(), x, y)
+        else:
+            self.win.geometry(f"{SIZE}x{SIZE}+{x}+{y}")
+
     def set_level(self, level: float) -> None:
         """The voice level (0..1), from the microphone, for the listening bars."""
         self.level = max(0.0, min(1.0, float(level)))

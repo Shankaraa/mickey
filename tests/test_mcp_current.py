@@ -76,7 +76,7 @@ class Command(unittest.TestCase):
     def test_a_key_that_could_answer_a_dialog_needs_the_human(self):
         s, p = _server([notes()])
         p.focus_app = "notepad"
-        r = s._call("command", {"text": "press enter"})
+        r = s._call("command", {"text": "press alt+y"})            # Alt+letter can answer a dialog ("Yes")
         self.assertTrue(r["isError"])
         self.assertIn("Needs the human", text(r))
         self.assertFalse(any(e["kind"] == "key" for e in p.events))

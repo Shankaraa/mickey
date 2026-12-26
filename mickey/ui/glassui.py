@@ -195,6 +195,59 @@ def number_chip(n: int, d: int, theme: str, font: Optional[ImageFont.FreeTypeFon
     return img.resize((d, d), Image.LANCZOS)
 
 
+SOLID = {"dark": (27, 29, 36), "light": (246, 248, 252)}
+
+
+def solid_key(theme: str) -> tuple:
+    """The colour that Windows treats as see-through for a solid panel: one level off the panel's own colour, so the
+    anti-aliased edge (a blend of the two) is invisible against the panel and the screen shows through outside it."""
+    r, g, b = SOLID["light" if theme == "light" else "dark"]
+    return (r, g, b - 1) if b > 0 else (r, g, b + 1)
+
+
+def solid_panel(w: int, h: int, theme: str = "dark", radius: int = RADIUS, margin: int = SHADOW) -> Image.Image:
+    """A flat rounded panel, w x h inside a margin, on the see-through key colour. No picture of the screen is
+    taken, so nothing behind it can ever go stale and bleed through (the Mickey bar uses this)."""
+    lk = look(theme)
+    W, H = w + 2 * margin, h + 2 * margin
+    k = 3
+    key = solid_key(theme)
+    fill = SOLID["light" if theme == "light" else "dark"]
+    m = Image.new("L", (W * k, H * k), 0)
+    ImageDraw.Draw(m).rounded_rectangle([margin * k, margin * k, (margin + w) * k - 1, (margin + h) * k - 1],
+                                        radius=radius * k, fill=255)
+    m = m.resize((W, H), Image.LANCZOS)
+    out = Image.composite(Image.new("RGB", (W, H), fill), Image.new("RGB", (W, H), key), m)
+    # a hairline round the edge, so the pill reads on a light page and a dark one
+    ring = Image.new("L", (W * k, H * k), 0)
+    ImageDraw.Draw(ring).rounded_rectangle([margin * k, margin * k, (margin + w) * k - 1, (margin + h) * k - 1],
+                                           radius=radius * k, outline=255, width=k)
+    ring = ring.resize((W, H), Image.LANCZOS)
+    rim = (255, 255, 255) if theme != "light" else (16, 24, 40)
+    out.paste(Image.new("RGB", (W, H), rim), (0, 0), ring.point(lambda p: int(p * (0.16 if theme != "light" else 0.18))))
+    return out
+
+
+def solid_badge(img: Image.Image, cx: float, cy: float, r: float, theme: str) -> None:
+    """A small round badge drawn into a solid panel's own picture (so it is part of the same window): the panel's
+    colour with the same hairline round it. Smooth edges, and nothing extra to keep in step with the screen behind."""
+    k = 4
+    x0, y0 = int(cx - r - 3), int(cy - r - 3)
+    w = h = int(2 * r + 7)
+    fill = SOLID["light" if theme == "light" else "dark"]
+    m = Image.new("L", (w * k, h * k), 0)
+    ImageDraw.Draw(m).ellipse([(cx - r - x0) * k, (cy - r - y0) * k, (cx + r - x0) * k, (cy + r - y0) * k], fill=255)
+    m = m.resize((w, h), Image.LANCZOS)
+    ring = Image.new("L", (w * k, h * k), 0)
+    ImageDraw.Draw(ring).ellipse([(cx - r - x0) * k, (cy - r - y0) * k, (cx + r - x0) * k, (cy + r - y0) * k], outline=255, width=k)
+    ring = ring.resize((w, h), Image.LANCZOS)
+    rim = (255, 255, 255) if theme != "light" else (16, 24, 40)
+    region = img.crop((x0, y0, x0 + w, y0 + h))
+    region.paste(Image.new("RGB", (w, h), fill), (0, 0), m)
+    region.paste(Image.new("RGB", (w, h), rim), (0, 0), ring.point(lambda p: int(p * (0.16 if theme != "light" else 0.18))))
+    img.paste(region, (x0, y0))
+
+
 def _rgb(c: str) -> tuple:
     c = c.lstrip("#")
     return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
@@ -216,7 +269,8 @@ def _font(px: int, bold: bool = False):
 FIELD = {"dark": "#23262e", "light": "#ffffff"}
 
 
-def field(img: Image.Image, box: tuple, theme: str, radius: Optional[int] = None, focus: bool = False) -> None:
+def field(img: Image.Image, box: tuple, theme: str, radius: Optional[int] = None, focus: bool = False,
+          line_colour: Optional[str] = None) -> None:
     """Draws an input field into a panel image, in place: a lighter rounded inlay with a hairline (accent when focused).
     The field's fill is opaque, so the Entry laid on top of it (colour_at) matches it exactly."""
     lk = look(theme)
@@ -234,8 +288,12 @@ def field(img: Image.Image, box: tuple, theme: str, radius: Optional[int] = None
     line = Image.new("L", (w * k, h * k), 0)
     ImageDraw.Draw(line).rounded_rectangle([0, 0, w * k - 1, h * k - 1], radius=r * k, outline=255, width=int(1.4 * k) if focus else k)
     line = line.resize((w, h), Image.LANCZOS)
-    col = _rgb(lk.accent) if focus else ((255, 255, 255) if theme == "dark" else (16, 24, 40))
-    la = 0.85 if focus else (0.10 if theme == "dark" else 0.10)
+    col = _rgb(line_colour or lk.accent) if (focus or line_colour) else ((255, 255, 255) if theme == "dark" else (16, 24, 40))
+    la = 0.95 if line_colour else 0.85 if focus else (0.10 if theme == "dark" else 0.10)
+    if line_colour:                       # a state colour: a slightly thicker line so it reads at a glance
+        line = Image.new("L", (w * k, h * k), 0)
+        ImageDraw.Draw(line).rounded_rectangle([0, 0, w * k - 1, h * k - 1], radius=r * k, outline=255, width=int(2 * k))
+        line = line.resize((w, h), Image.LANCZOS)
     region.paste(Image.new("RGB", (w, h), col), (0, 0), line.point(lambda p: int(p * la)))
     img.paste(region, (x0, y0))
 
@@ -323,7 +381,8 @@ def morph_frame(final: Image.Image, back: Image.Image, rect: tuple, radius: floa
 ICON = {"send": ("\ue724", "➜"), "ear": ("\ue720", "●"), "mic": ("\ue720", "●"), "stop": ("\ue71a", "■"), "close": ("\ue711", "✕"),
         "check": ("\ue73e", "✓"), "like": ("\ue8e1", "+"), "dislike": ("\ue8e0", "−"), "warning": ("\ue7ba", "!"),
         "list": ("\ue8fd", "≡"), "help": ("\ue897", "?"), "history": ("\ue81c", "↺"), "bulb": ("\uea80", "•"),
-        "delete": ("\ue74d", "✕"), "pin": ("\ue718", "•"), "sparkle": ("\ue945", "✦")}
+        "delete": ("\ue74d", "✕"), "pin": ("\ue718", "•"), "sparkle": ("\ue945", "✦"),
+        "lock": ("\ue72e", "■"), "unlock": ("\ue785", "□"), "eye": ("\ue7b3", "◉")}
 
 
 def icon(name: str, have_icon_font: bool) -> str:

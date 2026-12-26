@@ -143,6 +143,7 @@ VK = {
     "capslock": 0x14, "esc": 0x1B, "space": 0x20, "pageup": 0x21, "pagedown": 0x22, "end": 0x23, "home": 0x24,
     "left": 0x25, "up": 0x26, "right": 0x27, "down": 0x28, "printscreen": 0x2C, "insert": 0x2D, "delete": 0x2E,
     "super": 0x5B, "menu": 0x5D, "numlock": 0x90, "scrolllock": 0x91,
+    "volumemute": 0xAD, "volumedown": 0xAE, "volumeup": 0xAF, "medianext": 0xB0, "mediaprev": 0xB1, "mediaplay": 0xB3,
     **{f"f{i}": 0x6F + i for i in range(1, 25)},
     "plus": 0xBB, "+": 0xBB, "comma": 0xBC, ",": 0xBC, "minus": 0xBD, "-": 0xBD, "period": 0xBE, ".": 0xBE,
     "/": 0xBF, ";": 0xBA, "'": 0xDE, "[": 0xDB, "]": 0xDD, "\\": 0xDC, "`": 0xC0, "=": 0xBB,
@@ -270,7 +271,28 @@ class WindowsPlatform(Platform):
             if attached:
                 user32.AttachThreadInput(cur_tid, fg_tid, False)
         time.sleep(0.05)
-        return int(user32.GetForegroundWindow() or 0) == int(window.handle)
+
+        def there() -> bool:
+            return int(user32.GetForegroundWindow() or 0) == int(window.handle)
+        if there():
+            return True
+        # Windows can refuse a background program (which is what Mickey is) the right to bring a window forward. It allows
+        # the program that sent the last input, so send a key that does nothing; then ask through accessibility.
+        try:
+            self._send(self._key(vk=0xFC), self._key(vk=0xFC, flags=0x0002))
+            user32.SetForegroundWindow(hwnd)
+            time.sleep(0.05)
+            if not there() and self._auto is not None:
+                with self._auto.UIAutomationInitializerInThread(debug=False):
+                    self._auto.ControlFromHandle(window.handle).SetFocus()
+                time.sleep(0.08)
+            if not there():
+                user32.ShowWindow(hwnd, 6)           # minimise and restore: restoring always activates
+                user32.ShowWindow(hwnd, 9)
+                time.sleep(0.15)
+        except Exception as e:  # noqa: BLE001
+            log.debug("could not bring the window forward: %s", e)
+        return there()
 
     def screen_rect(self) -> Rect:
         x, y = user32.GetSystemMetrics(SM_XVIRTUALSCREEN), user32.GetSystemMetrics(SM_YVIRTUALSCREEN)
@@ -382,7 +404,7 @@ class WindowsPlatform(Platform):
                                     pass
                             if not name and role in ("pane", "other", "group") and not value:
                                 continue
-                            out.append(Element(id="", role=role, name=name, value=value[:200],
+                            out.append(Element(id="", role=role, name=name, value=value[:2000 if role in ("edit", "document") else 200],
                                                rect=Rect(r.left, r.top, r.right, r.bottom), source="a11y",
                                                enabled=bool(ctrl.IsEnabled), focused=bool(ctrl.HasKeyboardFocus),
                                                automation_id=ctrl.AutomationId or "", native_role=ct,
@@ -419,6 +441,66 @@ class WindowsPlatform(Platform):
                                rect=Rect(r.left, r.top, r.right, r.bottom), automation_id=c.AutomationId or "")
         except Exception as e:  # noqa: BLE001
             log.debug("element_at failed: %s", e)
+            return None
+
+    def item_at(self, x, y) -> Optional[Element]:
+        """The file, folder or list row under a point: from the text or icon that is really there up to its row."""
+        if self._auto is None:
+            return None
+        try:
+            with self._auto.UIAutomationInitializerInThread(debug=False):
+                c = self._auto.ControlFromPoint(x, y)
+                for _ in range(6):
+                    if c is None:
+                        return None
+                    role = _UIA_ROLE.get(c.ControlTypeName.replace("Control", "").lower(), "other")
+                    if role in ("listitem", "treeitem", "row"):
+                        r = c.BoundingRectangle
+                        return Element(id="", role=role, name=c.Name or "", rect=Rect(r.left, r.top, r.right, r.bottom), automation_id=c.AutomationId or "")
+                    c = c.GetParentControl()
+        except Exception as e:  # noqa: BLE001
+            log.debug("item_at failed: %s", e)
+        return None
+
+    def copied_text(self, guard=None) -> Optional[str]:
+        """What Ctrl+C gives for the selection, with the clipboard put back afterwards. None when nothing was copied, or
+        when the clipboard holds something that couldn't be put back (a picture, files)."""
+        prev = _clipboard_save()
+        if prev is None:
+            return None
+        seq = user32.GetClipboardSequenceNumber()
+        self.key("ctrl+c", guard=guard)
+        text, end, copied = None, time.monotonic() + 2.0, 0.0
+        while time.monotonic() < end:
+            time.sleep(0.05)
+            if user32.GetClipboardSequenceNumber() != seq:
+                copied = copied or time.monotonic()
+                time.sleep(0.08)
+                text = _clipboard_get()
+                if text is not None:
+                    break
+                if time.monotonic() - copied > 0.6:        # something was copied, but there are no words in it: empty cells
+                    text = ""
+                    break
+        if user32.GetClipboardSequenceNumber() != seq and not _clipboard_restore(prev):
+            log.warning("the clipboard could not be put back")
+        return text
+
+    def focused_element(self) -> Optional[Element]:
+        """The control that has the keyboard, or None."""
+        if self._auto is None:
+            return None
+        try:
+            with self._auto.UIAutomationInitializerInThread(debug=False):
+                c = self._auto.GetFocusedControl()
+                if c is None:
+                    return None
+                r = c.BoundingRectangle
+                ct = c.ControlTypeName.replace("Control", "").lower()
+                return Element(id="", role=_UIA_ROLE.get(ct, "other"), name=c.Name or "", focused=True, extra={"password": bool(c.IsPassword)},
+                               rect=Rect(r.left, r.top, r.right, r.bottom), automation_id=c.AutomationId or "")
+        except Exception as e:  # noqa: BLE001
+            log.debug("focused_element failed: %s", e)
             return None
 
     def selected_text(self) -> str:
@@ -808,6 +890,10 @@ kernel32.GlobalLock.restype = ctypes.c_void_p
 kernel32.GlobalLock.argtypes = [wintypes.HGLOBAL]
 kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
 user32.GetClipboardData.restype = wintypes.HANDLE
+user32.EnumClipboardFormats.argtypes = [wintypes.UINT]
+user32.EnumClipboardFormats.restype = wintypes.UINT
+kernel32.GlobalSize.argtypes = [wintypes.HGLOBAL]
+kernel32.GlobalSize.restype = ctypes.c_size_t
 user32.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
 
 
@@ -823,6 +909,61 @@ def _clipboard_get() -> Optional[str]:
             return ctypes.wstring_at(p)
         finally:
             kernel32.GlobalUnlock(h)
+    finally:
+        user32.CloseClipboard()
+
+
+_GDI_FORMATS = (2, 3, 9, 14)             # handles, not memory; Windows makes these again from the bitmap data (8, 17)
+
+
+def _clipboard_save() -> Optional[list]:
+    """Everything on the clipboard (text, pictures, files) as [(format, bytes)], or None when it can't all be kept."""
+    if not user32.OpenClipboard(None):
+        return None
+    try:
+        out, fmt, total, seen = [], 0, 0, set()
+        while True:
+            fmt = user32.EnumClipboardFormats(fmt)
+            if not fmt:
+                break
+            seen.add(fmt)
+            if fmt in _GDI_FORMATS:
+                continue
+            h = user32.GetClipboardData(fmt)
+            size = kernel32.GlobalSize(h) if h else 0
+            total += size
+            if total > 200_000_000:
+                return None
+            p = kernel32.GlobalLock(h) if size else None
+            if p:
+                try:
+                    out.append((fmt, ctypes.string_at(p, size)))
+                finally:
+                    kernel32.GlobalUnlock(h)
+        have = {f for f, _ in out}
+        if (seen & {2, 8, 17} and not have & {8, 17}) or (seen & {1, 13} and not have & {1, 13}) or (seen and not out):
+            return None                                    # a picture or text is there but can't be read: don't lose it
+        return out
+    finally:
+        user32.CloseClipboard()
+
+
+def _clipboard_restore(kept: list) -> bool:
+    if not user32.OpenClipboard(None):
+        return False
+    try:
+        user32.EmptyClipboard()
+        ok = True
+        for fmt, data in kept:
+            h = kernel32.GlobalAlloc(0x0002, len(data))
+            p = kernel32.GlobalLock(h) if h else None
+            if not p:
+                ok = False
+                continue
+            ctypes.memmove(p, data, len(data))
+            kernel32.GlobalUnlock(h)
+            ok = bool(user32.SetClipboardData(fmt, h)) and ok
+        return ok
     finally:
         user32.CloseClipboard()
 

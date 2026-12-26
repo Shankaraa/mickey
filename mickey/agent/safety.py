@@ -71,6 +71,17 @@ BROWSER_BAR = re.compile(r"address and search bar|address bar|location bar|searc
 ADDRESS_NAMES = re.compile(r"address|url|location bar|search or (type|enter) (a )?(web )?address|run|open:", re.I)
 
 
+_SEND_LABEL = re.compile(r"send|reply|reply all|send now|post|enviar|envoyer|senden|invia|भेजें|அனுப்பு|发送|送信|전송", re.I)
+_ASKED_SEND = re.compile(r"\b(send|reply|respond|answer|dm|post|tweet|forward|email (him|her|them|back)|"
+                         r"mail (him|her|them|back)|message (him|her|them|back))\b", re.I)
+
+
+def asked_to_send(user_text: str) -> bool:
+    """The user's own words ask for a message to go out ("reply hi to …", "send this to …"). Then pressing Send is the
+    task, not a surprise. Paying, deleting and the like are never covered by this."""
+    return bool(user_text and _ASKED_SEND.search(user_text))
+
+
 def _luhn(d: str) -> bool:
     s, alt = 0, False
     for ch in reversed(d):
@@ -249,8 +260,17 @@ class Gate:
             after_url = bool(combo == "enter" and la is not None and la.type == "type" and BROWSER_APPS.search(app)
                              and not COMMAND_APPS.search(app) and (la.text or "").strip()
                              and (la.text or "").strip() in ctx.user_text)
-            if combo in RISKY_KEYS and not after_url and (
-                    dialog or not ctx.app_known or combo in ("shift+delete", "alt+f4", "ctrl+w")):
+            # Plain Enter in a search box or a form field is everyday typing, not a decision: it is only checked when a
+            # dialog is open (it would answer it) or on a command surface (below). Keys that close, delete or send are
+            # always checked, unless sending is exactly what the user asked for.
+            closing = combo in ("shift+delete", "alt+f4", "ctrl+w", "ctrl+shift+w", "ctrl+q", "ctrl+shift+delete")
+            sending = combo in ("ctrl+enter", "ctrl+m", "ctrl+j") and not asked_to_send(ctx.user_text)
+            # Enter after typing a web address the user never gave would open it: still checked
+            from .launch import normalize_url
+            unasked_address = bool(combo == "enter" and la is not None and la.type == "type"
+                                   and normalize_url((la.text or "").strip())
+                                   and (la.text or "").strip() not in ctx.user_text)
+            if combo in RISKY_KEYS and not after_url and (dialog or closing or sending or unasked_address):
                 reasons.append(f"{action.text} may confirm or close something")
                 tags.append("risky_key")
             if combo == "enter" and ctx.last_action and ctx.last_action.type == "type" and COMMAND_APPS.search(app):
@@ -258,7 +278,8 @@ class Gate:
                 tags.append("command_surface")
 
         if action.type in ("click", "double_click", "right_click"):
-            if label and _DESTRUCTIVE_RE.search(label):
+            if label and _DESTRUCTIVE_RE.search(label) and not (_SEND_LABEL.fullmatch(answer_word(label))
+                                                                 and asked_to_send(ctx.user_text) and not dialog):
                 reasons.append(f"“{label[:40]}” looks irreversible")
                 tags.append("destructive_label")
             elif dialog and el is not None and el.role in ("button", "text") and answer_word(label) in DIALOG_ANSWERS:
@@ -293,7 +314,10 @@ class Gate:
                                          (el is not None and ADDRESS_NAMES.search(el.name or ""))):
                 reasons.append("this field runs commands or opens addresses")
                 tags.append("command_surface")
-            if not in_user_text and len(action.text) > 0 and ctx.user_text and not _derivable(action.text, ctx):
+            # Text the model wrote itself (a search query, a short reply) is normal. It is only checked where it could
+            # answer a dialog; command surfaces and address fields are checked above whoever wrote the text.
+            if (dialog and not in_user_text and len(action.text) > 0 and ctx.user_text
+                    and not _derivable(action.text, ctx)):
                 reasons.append("this text didn't come from your request")
                 tags.append("untrusted_text")
 

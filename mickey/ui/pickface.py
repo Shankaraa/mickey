@@ -23,7 +23,7 @@ from typing import Optional
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 DIR = Path(__file__).resolve().parent / "icons"
-FACES = ("idle", "listening", "thinking", "acting", "asking", "done", "stopped", "error", "locked", "fast")
+FACES = ("idle", "listening", "thinking", "acting", "asking", "done", "stopped", "error", "locked", "fast", "eye")
 SS = 4                                                   # supersampling for smooth edges
 SLATE = (67, 74, 84)                                     # the M's ink
 GLYPH = (30, 26, 28)                                     # bars, ring and square: near black, like the ring in the brief
@@ -101,6 +101,14 @@ def _glyph(face: str, d: ImageDraw.ImageDraw, cx: float, cy: float, r: float, t:
     elif face == "fast":                                 # the flash: muscle memory, no full read of the screen
         pts = [(0.12, -0.62), (-0.36, 0.08), (-0.02, 0.08), (-0.12, 0.62), (0.36, -0.12), (0.02, -0.12)]
         d.polygon([(cx + x * r, cy + y * r) for x, y in pts], fill=ink)
+    elif face == "eye":                                  # the third eye: an eye on its side, an almond standing up with its iris
+        top = [(cx + 0.36 * r * (1 - x * x) ** 0.9, cy + x * 0.64 * r) for x in [i / 12 - 1 for i in range(25)]]
+        bot = [(cx - 0.36 * r * (1 - x * x) ** 0.9, cy + x * 0.64 * r) for x in [1 - i / 12 for i in range(25)]]
+        d.line(top + bot + [top[0]], fill=ink, width=int(w * 0.8), joint="curve")
+        ri = 0.22 * r
+        d.ellipse((cx - ri, cy - ri, cx + ri, cy + ri), fill=ink)
+        rh = 0.065 * r
+        d.ellipse((cx - 0.08 * r - rh, cy - 0.07 * r - rh, cx - 0.08 * r + rh, cy - 0.07 * r + rh), fill=WHITE)
     elif face == "stopped":
         s = 0.30 * r
         d.rounded_rectangle((cx - s, cy - s, cx + s, cy + s), radius=s * 0.28, fill=ink)
@@ -109,7 +117,7 @@ def _glyph(face: str, d: ImageDraw.ImageDraw, cx: float, cy: float, r: float, t:
         d.arc((cx - 0.25 * r, cy - 0.52 * r, cx + 0.25 * r, cy + 0.20 * r), 180, 360, fill=ink, width=int(r * 0.13))
 
 
-GLASS_FACE = {"idle": "awake", "acting": "awake", "listening": "listening", "thinking": "thinking", "asking": "asking",
+GLASS_FACE = {"idle": "awake", "acting": "awake", "eye": "listening", "listening": "listening", "thinking": "thinking", "asking": "asking",
               "done": "done", "stopped": "stopped", "error": "error", "locked": "locked", "fast": "fast"}
 
 
@@ -137,6 +145,16 @@ def render(face: str = "idle", size: int = 64, t: float = 0.0, level: float = 0.
         bs = max(8, int(big * k))
         canvas = Image.new("RGBA", (big, big), (0, 0, 0, 0))
         canvas.alpha_composite(g.resize((bs, bs), Image.LANCZOS), ((big - bs) // 2, (big - bs) // 2))
+        if face == "eye":                                    # the listening pick with its bars wiped off the lens and an eye drawn instead
+            info = _assets()[2]
+            off = (big - bs) // 2
+            cx, cy, r = off + info["cx"] * bs, off + info["cy"] * bs, info["r"] * bs
+            lens = canvas.getpixel((int(cx + 0.84 * r), int(cy)))
+            lay = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+            d = ImageDraw.Draw(lay)
+            d.ellipse((cx - r * 0.94, cy - r * 0.94, cx + r * 0.94, cy + r * 0.94), fill=lens[:3] + (255,))
+            _glyph("eye", d, cx, cy, r, t, level)
+            canvas.alpha_composite(lay)
         if shadow:
             sh = Image.new("RGBA", (big, big), (0, 0, 0, 0))
             sh.putalpha(canvas.getchannel("A").point(lambda v: int(v * 0.35)))

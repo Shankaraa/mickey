@@ -279,6 +279,8 @@ class Observer:
                 break
         return out
 
+    OCR_WAIT_S = 4.0
+
     def _read_pixels(self, img, origin, t: Timings):
         """Runs the detector and OCR over one image (the whole window, or one changed region of it)."""
         with self.pixel_lock:
@@ -288,7 +290,14 @@ class Observer:
         det_els: list[Element] = []
         ocr_els: list[Element] = []
         failed = False
-        ocr_f = self._pool.submit(self.ocr.read, img, origin)
+        # Text recognition is a fallback, and on a slow CPU it can take many seconds: a step never waits long for it
+        # (the model also gets the screenshot), and a new read never queues behind one that is still running.
+        last = getattr(self, "_ocr_future", None)
+        if last is not None and not last.done():
+            ocr_f = None
+        else:
+            ocr_f = self._pool.submit(self.ocr.read, img, origin)
+            self._ocr_future = ocr_f
         if self.detector is not None:
             with t.stage("detector"):
                 try:
@@ -298,9 +307,9 @@ class Observer:
                     failed = True
         with t.stage("ocr"):
             try:
-                ocr_els = ocr_f.result(timeout=15)
+                ocr_els = ocr_f.result(timeout=self.OCR_WAIT_S) if ocr_f is not None else []
             except Exception as e:  # noqa: BLE001
-                log.warning("ocr failed: %s", e)
+                log.warning("ocr was too slow or failed (%s): carrying on without it", type(e).__name__)
                 failed = True
         if failed:
             self._px_fail = True
@@ -400,8 +409,34 @@ class Observer:
                 selection = sel_fn() or ""
             except Exception as e:  # noqa: BLE001
                 log.debug("selected_text failed: %s", e)
-        return {"window": win, "cursor": (x, y), "under_cursor": under, "selection": selection,
-                "ms": round((time.perf_counter() - t0) * 1000, 2)}
+        ctx = {"window": win, "cursor": (x, y), "under_cursor": under, "selection": selection}
+        gaze, under_gaze, near_gaze = None, None, []
+        gp = getattr(self, "gaze", None)                    # the third eye, when it is on: where the user is looking
+        if callable(gp):
+            try:
+                gaze = gp()
+            except Exception as e:  # noqa: BLE001
+                log.debug("gaze failed: %s", e)
+            if gaze:
+                seen = set()
+                for i, (dx, dy) in enumerate(((0, 0), (-130, 0), (130, 0), (0, -130), (0, 130))):
+                    try:
+                        el = self.p.element_at(gaze[0] + dx, gaze[1] + dy)
+                    except Exception:  # noqa: BLE001
+                        el = None
+                    if el is None or not getattr(el, "name", ""):
+                        continue
+                    key = (el.role, el.name)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    if i == 0:
+                        under_gaze = el
+                    else:
+                        near_gaze.append(el)
+        ctx.update({"gaze": gaze, "under_gaze": under_gaze, "near_gaze": near_gaze[:4],
+                    "ms": round((time.perf_counter() - t0) * 1000, 2)})
+        return ctx
 
     def close(self) -> None:
         self._pool.shutdown(wait=False, cancel_futures=True)

@@ -67,6 +67,8 @@ def verify(action: Action, before: Observation, after: Observation) -> Check:
 
     struct = _struct(before, after)
     el = before.by_id(action.target) if action.target else None
+    if action.type in ("type", "click", "key") and _readout_changed(before, after):
+        return Check(True, "the number on the display changed")
 
     if action.type == "type":
         # Typing only counts when a field's value changed: the target's, or the focused field's, or (for apps with no
@@ -96,6 +98,10 @@ def verify(action: Action, before: Observation, after: Observation) -> Check:
         return Check(False, "the click had no visible effect")
 
     if action.type == "key":
+        if _focused_value_changed(before, after):
+            return Check(True, "the field's value changed")
+        if _combo(action.text) in SILENT_KEYS:
+            return Check(True, "sent; this key shows nothing on screen")
         if struct:
             return Check(True, "screen content changed")
         if fp.change_ratio(before.screenshot, after.screenshot) > 0.02:
@@ -111,6 +117,38 @@ def verify(action: Action, before: Observation, after: Observation) -> Check:
         return Check(bool(after.window and action.text.lower() in (after.window.title + after.window.app).lower()),
                      "window focus")
     return Check(True, "unchecked")
+
+
+# keys that do their job without a visible trace: not seeing a change is no sign that they failed
+SILENT_KEYS = {"ctrl+c", "ctrl+x", "ctrl+a", "ctrl+s", "esc", "ctrl+home", "ctrl+end", "home", "end", "ctrl+insert"}
+
+
+def _combo(text: str) -> str:
+    from ..platform.base import parse_combo
+    try:
+        return "+".join(parse_combo(text))
+    except ValueError:
+        return ""
+
+
+_CLOCK = re.compile(r"\d{1,2}[:.]\d{2}\b|\b\d+\s*(?:%|sec|min|hour|day|kb|mb|gb)", re.I)
+
+
+def _readouts(obs: Observation) -> dict:
+    out = {}
+    for e in obs.elements:
+        if e.role in ("text", "pane", "document") and _DIGITS.search(e.name or ""):
+            words = " ".join(re.findall(r"[a-z]+", e.name.lower()))
+            out[(e.role, words, e.rect.top // 12)] = e.name
+    return out
+
+
+def _readout_changed(before: Observation, after: Observation) -> bool:
+    """A calculator's display, a counter, a total: a text that keeps its words and its line but shows another number.
+    Clocks, percentages and progress texts change by themselves, so they don't count; nor do more than a few at once."""
+    old = _readouts(before)
+    hits = [n for k, n in _readouts(after).items() if k in old and old[k] != n and not _CLOCK.search(n) and not _CLOCK.search(old[k])]
+    return 1 <= len(hits) <= 4
 
 
 def _title_key(title: str) -> str:

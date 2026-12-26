@@ -111,8 +111,8 @@ jobs:
           "MICKEY_VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           python -m pip install "pyinstaller==6.22.3"
           $whl = (Get-ChildItem wheel\*.whl | Select-Object -First 1).FullName
-          python -m pip install "$whl[windows,ocr]"
-          pyinstaller --noconfirm --name mickey --windowed --icon mickey\ui\icons\mickey.ico --collect-submodules mickey --collect-data mickey packaging\windows\launcher.py
+          python -m pip install "$whl[windows,ocr,voice]"
+          pyinstaller --noconfirm --name mickey --windowed --icon mickey\ui\icons\mickey.ico --collect-submodules mickey --collect-data mickey --collect-data faster_whisper --collect-all rapidocr_onnxruntime --hidden-import comtypes packaging\windows\launcher.py
       - name: Smoke test (the installed package reports its version; the bundle exists and is not empty)
         shell: pwsh
         run: |

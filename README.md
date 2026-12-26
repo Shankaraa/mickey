@@ -166,7 +166,7 @@ python -m mickey setup    # pick a model, once
 
 <p align="center">
   Mickey is an early alpha. It has run on real Windows 11 and Linux desktops, and on a simulated desktop for its tests,<br>
-  but it will meet apps it can't handle yet. There is no packaged release yet, and a Mac port from a contributor is in review.<br>
+  but it will meet apps it can't handle yet. The <a href="https://github.com/Shankaraa/mickey/releases/latest">first packaged release</a> is out for Windows and Linux, and a Mac port from a contributor is in review.<br>
   <a href="docs/GUIDE.md#what-works-today">What works today</a> marks every feature as working or experimental, and the <a href="ROADMAP.md">roadmap</a> shows what comes next.
 </p>
 

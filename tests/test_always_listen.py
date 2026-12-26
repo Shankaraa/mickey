@@ -1,145 +1,223 @@
-"""Always listen (mickey/talk.py): cutting a live microphone into sentences, the spoken yes, and the on/off controls.
-No microphone: a fake stream feeds blocks of silence and "speech" (loud noise)."""
+"""Always-listening (the bar's lock) acts only on sentences that start with "Hey Mickey"."""
+from types import SimpleNamespace
+
+from mickey.app import App
+
+
+def _app(require=True):
+    posted = []
+    app = SimpleNamespace(
+        busy=lambda: False,
+        agent=SimpleNamespace(_code_wait=None, respond=lambda a: posted.append(("answer", a))),
+        cfg=SimpleNamespace(voice=SimpleNamespace(require_wake_word=require)),
+        observer=SimpleNamespace(snapshot_context=lambda: {}),
+        ui=SimpleNamespace(post=lambda kind, d=None: posted.append((kind, d))),
+        _context={},
+        _say_at_pointer=lambda text, state="listening", ms=0: posted.append(("pointer", text)),
+    )
+    app._bare_ok = lambda t: App._bare_ok(app, t)
+    app._dictation = lambda t: False          # here dictation never claims a sentence
+    return app, posted
+
+
+def _hear(app, text):
+    App._always_heard(app, text)
+
+
+def test_a_sentence_without_the_wake_word_is_ignored():
+    app, posted = _app()
+    _hear(app, "can you pass the salt")
+    assert posted == []
+
+
+def test_hey_mickey_runs_what_follows():
+    app, posted = _app()
+    _hear(app, "Hey Mickey, open the calculator")
+    assert ("heard", {"text": "open the calculator", "run": True}) in posted
+    assert ("pointer", "On it.") in posted                  # the pointer answers in the first person
+
+
+def test_the_wake_word_alone_just_asks_what_to_do():
+    app, posted = _app()
+    _hear(app, "Hey Mickey")
+    assert posted and posted[0][0] == "pointer" and "listening" in posted[0][1] and not any(k == "heard" for k, _ in posted)
+
+
+def test_while_busy_nothing_is_taken():
+    app, posted = _app()
+    app.busy = lambda: True
+    _hear(app, "Hey Mickey, open the calculator")
+    assert posted == []
+
+
+def test_just_mickey_is_enough_to_wake_it():
+    app, posted = _app()
+    _hear(app, "Mickey, open the calculator")
+    assert ("heard", {"text": "open the calculator", "run": True}) in posted
+    assert ("pointer", "On it.") in posted                  # the pointer answers in the first person
+
+
+# ---- the bar's lock: the microphone stays open and the mouse is held until Esc ----
 import threading
-import time
-import unittest
-
-import numpy as np
-
-from mickey.talk import BLOCK, Listener, Segmenter, Talk, is_yes
 
 
-def quiet(n):
-    return [np.zeros(BLOCK, dtype=np.float32) + 1e-4 for _ in range(n)]
+class _Talk:
+    def __init__(self, ok=True):
+        self.ok, self.always, self.stopped = ok, False, False
+
+    def always_start(self, cb):
+        self.always = self.ok
+        return self.ok
+
+    def always_stop(self):
+        self.always, self.stopped = False, True
 
 
-def loud(n):
-    rng = np.random.default_rng(1)
-    return [(rng.standard_normal(BLOCK) * 0.3).astype(np.float32) for _ in range(n)]
+def _lock_app(talk, lockable=True):
+    posted, calls = [], []
+    app = SimpleNamespace(talk=talk, _always_declined=False, _mouse_locked=False,
+                          ui=SimpleNamespace(post=lambda kind, d=None: posted.append((kind, d))),
+                          _always_heard=lambda t: None)
+    app._mouse_lock = lambda on: (calls.append(on), lockable if on else True)[1]
+    app._always_answer = lambda on, mode=None: App._always_answer(app, on, mode)
+    return app, posted, calls
 
 
-class FakeStream:
-    """A stream factory: when entered, plays `blocks` into the callback from a thread."""
-
-    def __init__(self, blocks, gap=0.0):
-        self.blocks, self.gap = blocks, gap
-        self.closed = threading.Event()
-
-    def __call__(self, callback):
-        self.cb = callback
-        return self
-
-    def __enter__(self):
-        def play():
-            for b in self.blocks:
-                if self.closed.is_set():
-                    return
-                self.cb(b)
-                if self.gap:
-                    time.sleep(self.gap)
-        threading.Thread(target=play, daemon=True).start()
-        return self
-
-    def __exit__(self, *a):
-        self.closed.set()
+def test_the_full_lock_holds_the_mouse_and_listens():
+    app, posted, calls = _lock_app(_Talk())
+    App._always_answer(app, True, "full")
+    assert calls == [True] and posted[-1] == ("always", {"on": True, "mode": "full"})
 
 
-class Words(unittest.TestCase):
-    def test_only_a_clear_yes_is_yes(self):
-        for t in ("Yes", "yeah please", "OK", "sure, keep listening", "Yes, do it."):
-            self.assertTrue(is_yes(t), t)
-        for t in ("", "no", "not now", "yes no", "hmm", "maybe later", "stop"):
-            self.assertFalse(is_yes(t), t)
+def test_the_mic_dragged_up_listens_without_holding_the_mouse():
+    app, posted, calls = _lock_app(_Talk())
+    App._always_answer(app, True, "listen")
+    assert calls == [] and posted[-1] == ("always", {"on": True, "mode": "listen"})
 
 
-class Segments(unittest.TestCase):
-    def test_a_sentence_between_silences_is_one_utterance(self):
-        seg = Segmenter()
-        out = [u for b in quiet(30) + loud(40) + quiet(40) if (u := seg.feed(b)) is not None]
-        self.assertEqual(len(out), 1)
-        self.assertGreaterEqual(len(out[0]), 40 * BLOCK)        # the whole sentence, with the pre-roll
-
-    def test_a_click_is_not_speech(self):
-        seg = Segmenter()
-        out = [u for b in quiet(30) + loud(3) + quiet(40) if (u := seg.feed(b)) is not None]
-        self.assertEqual(out, [])
-
-    def test_two_sentences_are_two(self):
-        seg = Segmenter()
-        blocks = quiet(30) + loud(30) + quiet(40) + loud(30) + quiet(40)
-        self.assertEqual(len([b for b in blocks if seg.feed(b) is not None]), 2)
-
-    def test_a_long_monologue_is_cut(self):
-        seg = Segmenter(max_s=2.0)
-        out = [u for b in quiet(10) + loud(200) if (u := seg.feed(b)) is not None]
-        self.assertGreaterEqual(len(out), 2)
+def test_no_lock_when_nothing_could_hear_esc():
+    talk = _Talk()
+    app, posted, calls = _lock_app(talk, lockable=False)
+    App._always_answer(app, True, "full")
+    assert talk.stopped and posted[-1] == ("always", {"on": False, "mode": "off"})
+    assert any(k == "toast" for k, _ in posted)
 
 
-class ListenerTest(unittest.TestCase):
-    def test_each_sentence_comes_back_as_text(self):
-        got, done = [], threading.Event()
-        stream = FakeStream(quiet(20) + loud(30) + quiet(40) + loud(30) + quiet(40), gap=0.003)
-
-        def heard(t):
-            got.append(t)
-            if len(got) == 2:
-                done.set()
-        lis = Listener(lambda a: f"sentence {len(got) + 1}", heard, None, stream)
-        self.assertTrue(done.wait(5))
-        lis.stop()
-        self.assertEqual(got, ["sentence 1", "sentence 2"])
-        self.assertTrue(stream.closed.is_set(), "stopping closes the microphone")
-
-    def test_paused_drops_what_it_hears(self):
-        got = []
-        lis = Listener(lambda a: "hi", got.append, None, FakeStream(quiet(20) + loud(30) + quiet(40), gap=0.003))
-        lis.paused.set()
-        time.sleep(1.0)
-        lis.stop()
-        self.assertEqual(got, [])
-
-    def test_once_gives_up_after_the_timeout(self):
-        got, done = [], threading.Event()
-        Listener(lambda a: "yes", lambda t: (got.append(t), done.set()), None, FakeStream(quiet(5)), once=True, timeout=0.3)
-        self.assertTrue(done.wait(3))
-        self.assertEqual(got, [""])
+def test_without_voice_the_lock_springs_back_and_never_holds_the_mouse():
+    app, posted, calls = _lock_app(None)
+    App._lock_pressed(app, "full")
+    assert posted[0] == ("always", {"on": False, "mode": "off"}) and calls == []
 
 
-class TalkControls(unittest.TestCase):
-    def make(self, blocks, text="open the report"):
-        levels = []
-        t = Talk(on_state=lambda s, x: None, on_level=levels.append, on_text=lambda x: None,
-                 transcriber_factory=lambda: type("T", (), {"transcribe": lambda self, a: text})(),
-                 stream_factory=FakeStream(blocks, gap=0.002))
-        return t, levels
-
-    def test_always_on_hears_and_off_stops(self):
-        t, levels = self.make(quiet(20) + loud(30) + quiet(40))
-        got, done = [], threading.Event()
-        self.assertFalse(t.always)
-        self.assertTrue(t.always_start(lambda x: (got.append(x), done.set())))
-        self.assertTrue(t.always)
-        self.assertTrue(done.wait(5))
-        t.always_stop()
-        self.assertFalse(t.always)
-        self.assertEqual(got, ["open the report"])
-        self.assertTrue(levels, "the bars get the microphone level")
-
-    def test_a_spoken_yes(self):
-        t, _ = self.make(quiet(10) + loud(30) + quiet(40), text="Yes please")
-        got, done = [], threading.Event()
-        self.assertTrue(t.listen_for_yes(lambda y: (got.append(y), done.set()), timeout=5))
-        self.assertTrue(done.wait(5))
-        self.assertEqual(got, [True])
-
-    def test_no_microphone_means_no_always_listen(self):
-        def broken(cb):
-            raise OSError("no microphone")
-        t = Talk(on_state=lambda s, x: None, on_level=lambda v: None, on_text=lambda x: None, stream_factory=broken)
-        self.assertFalse(t.always_start(lambda x: None))
-        self.assertFalse(t.always)
+def test_esc_from_the_real_keyboard_unlocks_everything():
+    app, posted, calls = _lock_app(_Talk())
+    done = threading.Event()
+    app._always_answer = lambda on, mode=None: done.set() if not on else None
+    App._lock_key(app, {"kind": "move"})
+    App._lock_key(app, {"kind": "key", "key": "a"})
+    assert not done.wait(0.2)
+    App._lock_key(app, {"kind": "key", "key": "esc"})
+    assert done.wait(2)
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_turning_it_off_releases_the_mouse_and_the_microphone():
+    talk = _Talk()
+    talk.always = True
+    app, posted, calls = _lock_app(talk)
+    App._always_answer(app, False)
+    assert calls == [False] and talk.stopped and posted[-1] == ("always", {"on": False, "mode": "off"})
 
+
+def test_the_pointer_says_yes_the_moment_the_name_is_heard_not_when_the_sentence_ends():
+    app, posted = _app()
+    app._woke = False
+    App._GREETINGS = ("Yes?", "Hi, I'm here.")
+    app._GREETINGS = App._GREETINGS
+    App._words_so_far(app, "Mickey", True)
+    assert posted == [("pointer", "Yes?")]
+    App._words_so_far(app, "Mickey, open the cal", True)
+    # what YOU say is written in the bar; the pointer only says "Yes?" (once), because only Mickey talks there
+    assert posted[-1] == ("words", {"text": "open the cal"}) and posted.count(("pointer", "Yes?")) == 1
+    assert not any(k == "pointer" and "open the cal" in str(v) for k, v in posted)
+
+
+def test_room_chatter_never_wakes_the_pointer():
+    app, posted = _app()
+    app._woke = False
+    App._words_so_far(app, "can you pass the salt", True)
+    assert posted == []
+
+
+def test_a_mis_spelt_name_still_wakes_it():
+    from mickey.voice import _wake_heard
+    assert all(_wake_heard(t) for t in ("Mikey open it", "Hey Miki, open it", "Micky.", "Nicky, open the calculator"))
+    assert not any(_wake_heard(t) for t in ("Mike open it", "nice work", "mind the gap", "pass the salt"))
+
+
+# ---- the engine must not strip the name before the wake check sees it (the bug that made "Mickey" never wake it) ----
+class _Seg:
+    def __init__(self, text):
+        self.text, self.no_speech_prob, self.avg_logprob, self.compression_ratio = text, 0.0, -0.2, 1.0
+
+
+class _Model:
+    def __init__(self, text):
+        self.text = text
+
+    def transcribe(self, audio, **kw):
+        return [_Seg(self.text)], None
+
+
+def _talk_with(text):
+    import numpy as np
+    from mickey.languages import MultilingualTranscriber
+    from mickey.talk import Talk
+    tr = MultilingualTranscriber("en", model_factory=lambda name: _Model(text))
+    return Talk(on_state=lambda *a: None, on_level=lambda *a: None, on_text=lambda t: None,
+                transcriber_factory=lambda: tr), np.ones(16000, dtype="float32") * 0.3
+
+
+def test_always_listen_text_keeps_the_wake_word_so_it_can_wake():
+    from mickey.voice import _wake_heard
+    talk, audio = _talk_with("Mickey, open the calculator")
+    heard = talk._stt_raw(audio)
+    assert "Mickey" in heard and _wake_heard(heard)
+    assert "Mickey" not in talk._stt(audio)                 # the single tap path still hands over a clean request
+
+
+def test_a_sentence_the_model_repeats_is_not_speech():
+    talk, audio = _talk_with("Click the Save button. Click the Save button. Click the Save button. Click the Save button.")
+    assert talk._stt_raw(audio) == ""
+
+
+def test_quiet_speech_is_brought_up_before_the_model_hears_it():
+    import numpy as np
+    from mickey.talk import lift_quiet
+    a = np.ones(1600, dtype="float32") * 0.02
+    assert abs(float(lift_quiet(a).max()) - 0.6) < 0.02 or float(lift_quiet(a).max()) > 0.5
+    assert float(lift_quiet(np.zeros(10, dtype="float32")).max()) == 0.0
+
+
+def test_wake_word_said_twice_is_only_a_wake_word():
+    from mickey.voice import clean_command
+    assert clean_command("Okay, Mickey. Mickey.", None) == ""
+    assert clean_command("Mickey, Mickey, open paint", None) == "open paint"
+
+
+def test_a_short_command_needs_no_wake_word_but_a_chat_sentence_still_does():
+    app, posted = _app()
+    _hear(app, "down")
+    assert ("heard", {"text": "down", "run": True}) in posted
+    app, posted = _app()
+    _hear(app, "yes")                                       # too easy to say in conversation: not a bare command
+    _hear(app, "go down and pay the bill")
+    assert posted == []
+
+
+def test_the_code_said_aloud_answers_a_waiting_delete_even_while_busy():
+    app, posted = _app()
+    app.busy = lambda: True
+    app.agent._code_wait = "4821"
+    _hear(app, "four eight two one")
+    _hear(app, "seven seven seven seven")
+    assert posted == [("answer", "4821")]

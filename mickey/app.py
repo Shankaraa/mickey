@@ -203,6 +203,7 @@ class App:
         self.ui = self._make_shell(shell or self.cfg.ui.shell)
         self.talk = None                            # hold-to-talk, set up in run() when the voice extras are there
         self._lock_ended = False                    # a mouse lock ended during this task: offer always-listen after it
+        self._mouse_locked = False                  # the bar's lock holds the mouse until Esc
         self._always_declined = False               # "Not now" (or turned off): don't offer again this session
         self.speaker = None
         if speak.wanted(self.cfg.ui):
@@ -225,6 +226,11 @@ class App:
                 if TK_OK and (sys.platform == "win32" or os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
                     ov = Overlay(self.cfg.ui, self.p, on_submit=self.submit, on_answer=self.agent.respond,
                                  on_feedback=self.feedback, on_stop=self.stop, on_always=self._always_answer)
+                    ov.on_mic = self._mic_pressed
+                    ov.on_lock = self._lock_pressed
+                    ov.on_eye = self._eye_pressed             # the mic dragged left: the third eye
+                    ov.eye_point = self._eye_point
+                    ov._lock_mode = "off"                # "off" | "listen" (mic locked) | "full" (mouse locked too)
                     return ov
             except Exception as e:  # noqa: BLE001 -- fall back to the terminal, never refuse to start
                 log.warning("overlay unavailable (%s), using the terminal shell", e)
@@ -269,25 +275,122 @@ class App:
         self.ui.post("offer_always", {})
         talk.listen_for_yes(lambda yes: yes and self.ui.post("offer_answer", {"yes": True}))
 
-    def _always_answer(self, on: bool) -> None:
-        """From the offer card or the capsule's close button."""
+    def _always_answer(self, on: bool, mode: Optional[str] = None) -> None:
+        """From the offer card, the tray, the capsule's close button or the bar's lock / mic. `mode` is how the bar
+        shows it: "listen" (microphone only) or "full" (the mouse is held too)."""
         talk = self.talk
         if on and talk is not None:
             ok = talk.always_start(self._always_heard)
-            self.ui.post("always", {"on": ok})
-            if not ok:
+            if ok and mode == "full" and not self._mouse_lock(True):
+                talk.always_stop()
+                ok = False
+                self.ui.post("toast", {"text": "I can't lock the mouse here.",
+                                       "meta": "Without a way to unlock it with Esc, I won't hold it.", "ok": False})
+            self.ui.post("always", {"on": ok, "mode": (mode or "listen") if ok else "off"})
+            if not ok and mode != "full":
                 self.ui.post("toast", {"text": "I couldn't keep the microphone open.", "ok": False})
             return
         self._always_declined = True
+        self._dictating = False
+        self._mouse_lock(False)
         if talk is not None and talk.always:
             talk.always_stop()
-        self.ui.post("always", {"on": False})
+        self.ui.post("always", {"on": False, "mode": "off"})
+
+    def _bare_ok(self, text: str) -> bool:
+        """A short command that needs no "Mickey" and does something in the window that is in front now."""
+        from .agent import instant
+        from .agent.safety import BROWSER_APPS
+        try:
+            browser = bool(BROWSER_APPS.search(self.p.foreground_window().app or ""))
+        except Exception:  # noqa: BLE001 -- no window to ask about: the instant path checks again before it acts
+            browser = True
+        last = getattr(self.agent, "_instant_last", None)
+        fresh = last is not None and time.monotonic() - last[0] <= instant.REPEAT_WINDOW_S
+        if instant.is_bare(text, is_browser=browser, last_scroll=last[1] if fresh else None):
+            return True
+        from .agent import direct
+        try:
+            win = self.p.foreground_window()
+        except Exception:  # noqa: BLE001
+            return False
+        return direct.is_bare(text, sheet=direct.is_sheet(win), files=direct.is_files(win))
+
+    def _dictation(self, text: str) -> bool:
+        """Dictation: "Mickey, start dictation" and then every sentence is typed as it was said, until "stop dictation".
+        True when the sentence was about dictation or part of it."""
+        from .agent import direct
+        from .agent.instant import clean
+        from .voice import _wake_heard, clean_command
+        said = clean(clean_command(text) if _wake_heard(text) else text)
+        if not getattr(self, "_dictating", False):
+            if not direct.START.match(said) or (self.cfg.voice.require_wake_word and not _wake_heard(text)):
+                return False
+            self._dictating = True
+            log.info("dictation on")
+            self._say_at_pointer("Typing what you say. Say “stop dictation” to end.", ms=4000)
+            return True
+        if direct.STOP.match(said):
+            self._dictating = False
+            log.info("dictation off")
+            self._say_at_pointer("Dictation is off.", ms=2500)
+            return True
+        if _wake_heard(text):
+            return False                               # "Mickey, scroll down" is a command even while dictating
+        end = time.monotonic() + 5                     # the sentence before this one may still be going in
+        while self.busy() and time.monotonic() < end:
+            time.sleep(0.02)
+        self._context = self.observer.snapshot_context()
+        self.ui.post("heard", {"text": direct.DICTATE + text.strip(), "run": True})
+        return True
 
     def _always_heard(self, text: str) -> None:
         """A sentence heard in always-listen mode: it grows out of the capsule into the text box and runs (the plan preview
         and the safety gate apply as to anything typed). Ignored while a task is running."""
-        if self.busy():
+        code = getattr(self.agent, "_code_wait", None)
+        if code:                                       # a close or delete is waiting for its four digit number
+            from .agent import phrases
+            if phrases.spoken_digits(text) == code:
+                self.agent.respond(code)
+            else:
+                log.info("heard while waiting for the code, ignored: %r", text[:60])
             return
+        if (getattr(self, "_dictating", False) or not self.busy()) and self._dictation(text):
+            return
+        if self.busy():
+            log.info("heard while busy, ignored: %r", text[:80])
+            return
+        from .voice import _heard_as, _wake_heard
+        fixed = _heard_as(text.strip())                # "scrolled down", "go bag": what a poor microphone writes
+        if self.cfg.voice.require_wake_word and not _wake_heard(text) and self._bare_ok(fixed):
+            log.info("heard a short command, running: %r", fixed[:60])      # "down", "go back", "bluetooth": no wake word needed
+            self.ui.post("heard", {"text": fixed, "run": True})
+            return
+        if self.cfg.voice.require_wake_word:           # like "Alexa": only a sentence that starts with "Hey Mickey" counts
+            from .voice import _wake_heard, clean_command
+            try:
+                from .voice_live import WakeProfile
+                prof = WakeProfile.load()
+            except Exception:  # noqa: BLE001
+                prof = None
+            if not _wake_heard(text, prof):
+                log.info("heard, but not for me (no “Mickey” in it): %r", text[:80])
+                if getattr(self, "_woke", False):
+                    self._woke = False
+                    self.ui.post("pointer_hide", {})
+                return
+            self._woke = False
+            from .languages import clean_for
+            text = clean_command(text, prof)
+            text = re.sub(r"^(?:right|rite),?\s+(?!click|arrow|side|hand|now|here|there|align|tab\b|one\b)(?=\w+\s+\w)", "write ", text, flags=re.I)   # "write a letter"
+            lang = getattr(getattr(self.cfg, "ui", None), "language", "en")
+            if lang != "en":
+                text = clean_for(text, lang)
+            if not text:
+                self._say_at_pointer("Yes? I'm listening. What should I do?", ms=6000)
+                return
+        log.info("heard Mickey, running: %r", text[:120])
+        self._say_at_pointer("On it.", "acting", ms=1500)
         self._context = self.observer.snapshot_context()
         self.ui.post("heard", {"text": text, "run": True})
 
@@ -298,6 +401,10 @@ class App:
     def summon(self) -> None:
         """Hotkey handler. Context first, UI second (review #10)."""
         if self.state in ("acting", "thinking", "previewing", "asking", "confirm"):
+            if getattr(self.ui, "docked", False) and self.state in ("acting", "thinking"):
+                # the hotkey while Mickey works puts you in the bar to correct it; Esc or the Stop button stops it
+                self.ui.post("bar", {"at": (0, 0)})
+                return
             self.stop()
             return
         if self.recorder.active:
@@ -425,6 +532,220 @@ class App:
         if text:
             threading.Thread(target=self.submit, args=(text,), daemon=True).start()
 
+    def _mic_pressed(self) -> None:
+        """The bar's microphone button."""
+        if self.talk is None:
+            self.ui.post("toast", {"text": "Voice isn't installed yet",
+                                   "meta": "Mickey needs its voice add-on to hear you (pip install -e \".[voice]\")."})
+            return
+        threading.Thread(target=self._mic_tapped, daemon=True).start()
+
+    def _mic_tapped(self) -> None:
+        """One tap on the bar's mic: listen to one request and stop when you stop talking. Tapped again while it listens, it
+        stops. (Always-listening is turned off by the bar itself, through the lock callback.)"""
+        talk = self.talk
+        if talk is None:
+            return
+        if talk.always:
+            self._always_answer(False)
+            return
+        if talk.tap_listening:
+            talk.tap_cancel()
+            return
+        if self.state in ("acting", "thinking", "previewing", "asking", "confirm"):
+            self.stop()
+            return
+        self._context = self.observer.snapshot_context()
+        talk.tap_start()
+
+    # ------------------------------------------------------------------------------------------------ the bar's lock
+    def _mouse_lock(self, on: bool) -> bool:
+        """Holds your physical mouse (Mickey's own input still works) until Esc. Refused where nothing could hear that Esc."""
+        p = self.p
+        if not on:
+            self._mouse_locked = False
+            try:
+                p.set_input_lock(False)
+                p.stop_input_monitor(self._lock_key)
+            except Exception:  # noqa: BLE001
+                pass
+            return True
+        try:
+            if not p.start_input_monitor(self._lock_key) or not p.set_input_lock(True, max_s=7200.0):
+                p.stop_input_monitor(self._lock_key)
+                return False
+        except Exception as e:  # noqa: BLE001
+            log.warning("mouse lock unavailable: %s", e)
+            return False
+        self._mouse_locked = True
+
+        def keep() -> None:                            # the lock has a deadline as a backstop; a task that ends its own
+            while self._mouse_locked:                  # lock must not leave this one open or let it lapse
+                time.sleep(5)
+                if self._mouse_locked and not p.input_locked:
+                    p.set_input_lock(True, max_s=7200.0)
+        threading.Thread(target=keep, daemon=True, name="lock-keeper").start()
+        return True
+
+    def _lock_key(self, ev: dict) -> None:
+        """Esc, from the real keyboard, ends the lock: the mouse is yours and the microphone closes."""
+        if ev.get("kind") == "key" and str(ev.get("key", "")).lower() in ("esc", "escape"):
+            threading.Thread(target=self._always_answer, args=(False,), daemon=True).start()
+
+    def _lock_pressed(self, mode: str) -> None:
+        """The bar's lock ("full": microphone open and the mouse held until Esc) or the mic dragged up ("listen": the
+        microphone only). "off" puts both away. Without the voice add-on it springs back and says why."""
+        if mode == "off":
+            # closing the microphone can take a moment: never on the UI thread (the bar already shows it off)
+            threading.Thread(target=self._always_answer, args=(False,), daemon=True).start()
+            return
+        if self.talk is None:
+            self.ui.post("always", {"on": False, "mode": "off"})
+            self.ui.post("toast", {"text": "Voice isn't installed yet",
+                                   "meta": "Always-listening needs the voice add-on (pip install -e \".[voice]\").", "ok": False})
+            return
+        self._always_declined = False
+        threading.Thread(target=self._always_answer, args=(True, mode), daemon=True).start()
+
+    # ------------------------------------------------------------------------------------------------ the third eye
+    EYE_FRESH_S = 8 * 3600                                  # a calibration newer than this is reused; older, the dots again
+
+    def _eye_point(self):
+        t = getattr(self, "eye_tracker", None)
+        return t.point() if t is not None else None
+
+    def _eye_pressed(self, on: bool) -> None:
+        threading.Thread(target=self._eye_toggle, args=(on,), daemon=True, name="eye-toggle").start()
+
+    def _eye_stop(self) -> None:
+        self._eye_cancel = True
+        t, self.eye_tracker = getattr(self, "eye_tracker", None), None
+        self.observer.gaze = None
+        if t is not None:
+            t.stop()
+
+    def _hand_gesture(self, ev: str) -> None:
+        """A hand gesture seen by the third eye's camera. Stop always works; the others wait while Mickey is working."""
+        threading.Thread(target=self._hand_do, args=(ev,), daemon=True, name="hand-gesture").start()
+
+    def _hand_do(self, ev: str) -> None:
+        try:
+            if ev == "stop":
+                log.info("hand gesture: open palm, stopping")
+                self.stop()
+                return
+            if self.busy():
+                return
+            if ev in ("scroll_up", "scroll_down"):
+                x, y = self.p.cursor_pos()
+                self.p.scroll(x, y, 0, 3 if ev == "scroll_up" else -3)
+                return
+            if ev == "click":
+                self._hand_click()
+        except Exception as e:  # noqa: BLE001
+            log.warning("hand gesture %s failed: %r", ev, e)
+
+    def _hand_click(self) -> None:
+        """Pinch: click the control nearest to where the person is looking, but only if the safety gate allows it."""
+        from . import hands
+        from .core.types import Action, Observation
+        from .agent.safety import ALLOW, GateContext
+        gaze = self._eye_point()
+        if gaze is None:
+            return
+        win = self.p.foreground_window()
+        els = self.p.read_tree(win) if win is not None else []
+        el = hands.snap(els, gaze)
+        if el is not None:
+            el.id = "gaze-target"
+        if el is None or win is None:
+            log.info("pinch: nothing clickable near %s", gaze)
+            return
+        x, y = el.center
+        act = Action("click", target=el.id, point=(x, y), reason=f"Click {el.name[:40]}", source="user", confidence=1.0)
+        obs = Observation(window=win, elements=[el], cursor=self.p.cursor_pos())
+        v = self.agent.gate.check(act, obs, GateContext(app_known=self.store.known_app(win.key())))
+        if v.decision != ALLOW:
+            log.info("pinch: not clicking %s %r (%s)", el.role, el.name[:40], v.decision)
+            self._say_at_pointer("I won't click that from a gesture.", "asking", ms=2500)
+            return
+        log.info("pinch: clicking %s %r at (%s, %s), gaze %s", el.role, el.name[:40], x, y, gaze)
+        self._hand_click_until = time.monotonic() + 1.0      # this click is Mickey's: the gaze must not learn from it
+        self.p.click(x, y)
+
+    def _eye_click_watch(self, tracker) -> None:
+        """While the third eye is on, each real left click of the person teaches it a little (they look where they click).
+        Clicks made while Mickey is working are Mickey's, not the person's eyes, so they are skipped. Windows only for now."""
+        if sys.platform != "win32":
+            return
+        import ctypes
+        down = False
+        while getattr(self, "eye_tracker", None) is tracker and tracker.running:
+            now = bool(ctypes.windll.user32.GetAsyncKeyState(0x01) & 0x8000)
+            if now and not down and not self.busy() and time.monotonic() > getattr(self, "_hand_click_until", 0.0):
+                try:
+                    x, y = self.p.cursor_pos()
+                    tracker.learn_click(x, y)
+                except Exception as e:  # noqa: BLE001
+                    log.debug("eye click learn: %s", e)
+            down = now
+            time.sleep(0.02)
+
+    def _eye_toggle(self, on: bool) -> None:
+        """Turns the third eye on (camera, then the nine dots the first time) or off. Says what happened in plain words."""
+        from . import eye
+        if not on:
+            self._eye_stop()
+            self.ui.post("eye", {"state": "off"})
+            return
+        self._eye_cancel = False
+        root = self.ui.root
+        screen = (root.winfo_screenwidth(), root.winfo_screenheight())
+        tracker = None
+        try:
+            self.ui.post("eye", {"state": "starting", "text": "Starting the third eye… (the first time it downloads a 4 MB model)"})
+            tracker = eye.GazeTracker(screen, on_gesture=self._hand_gesture if getattr(self.cfg.ui, "hand_gestures", True) else None)
+            fresh = tracker.calibrated and (time.time() - eye.calibration_path().stat().st_mtime) < self.EYE_FRESH_S
+            tracker.start()
+            deadline = time.monotonic() + 90
+            while tracker.running and tracker._feats is None and time.monotonic() < deadline and not self._eye_cancel:
+                time.sleep(0.1)                              # model download, then the camera warming up
+            if tracker.error:
+                raise eye.EyeUnavailable(tracker.error)
+            if self._eye_cancel:
+                tracker.stop()
+                return
+            if tracker._feats is None:
+                raise eye.EyeUnavailable("I can't see your face. Sit in front of the camera with some light on your face.")
+            if not fresh:
+                tracker.reset_calibration()
+                dots = eye.calibration_dots(screen)
+                for i, (x, y) in enumerate(dots, 1):
+                    if self._eye_cancel:
+                        tracker.stop()
+                        self.ui.post("eye", {"state": "dot", "done": True})
+                        return
+                    self.ui.post("eye", {"state": "dot", "x": x, "y": y, "n": i, "of": len(dots)})
+                    tracker.look_at(x, y)
+                self.ui.post("eye", {"state": "dot", "done": True})
+                if not tracker.finish_calibration():
+                    raise eye.EyeUnavailable("I couldn't see your eyes at enough dots. Face the camera, add some light, and try again.")
+            self.eye_tracker = tracker
+            self.observer.gaze = tracker.point
+            threading.Thread(target=self._eye_click_watch, args=(tracker,), daemon=True, name="eye-clicks").start()
+            time.sleep(0.3)
+            note = ("Third eye on · hands off: " + tracker.hands_error) if tracker.hands_error else ""
+            self.ui.post("eye", {"state": "on", "text": note[:70]})
+        except eye.EyeUnavailable as e:
+            if tracker is not None:
+                tracker.stop()
+            self.ui.post("eye", {"state": "error", "text": str(e)})
+        except Exception as e:  # noqa: BLE001
+            log.warning("third eye failed: %r", e, exc_info=True)
+            if tracker is not None:
+                tracker.stop()
+            self.ui.post("eye", {"state": "error", "text": "The third eye couldn't start."})
+
     # ------------------------------------------------------------------------------------------------ hold to talk
     def _start_talk(self) -> bool:
         """Registers the talk hotkey when the voice extras are installed. False (and a log line) otherwise."""
@@ -450,10 +771,38 @@ class App:
             log.warning("talk hotkey registration failed: %s", e)
             ok = False
         if ok:
+            self.talk.on_partial = self._words_so_far
             self.talk.warm()
         else:
             self.talk = None
         return ok
+
+    _GREETINGS = ("Yes?", "Hi, I'm here.", "Yes, I'm listening.", "Hi! Go ahead.")
+
+    def _say_at_pointer(self, text: str, state: str = "listening", ms: int = 0) -> None:
+        """The pointer is Mickey and talks in the first person, next to your mouse arrow. (The bar is the remote control.)"""
+        if self.tk_ui:
+            self.ui.post("pointer", {"text": text, "state": state, "ms": ms})
+
+    def _words_so_far(self, text: str, always: bool) -> None:
+        """Live transcription. What YOU say is written in the Mickey bar as you say it; the pointer only ever carries what
+        MICKEY says. In always-listen, the moment the wake word shows up (not when the sentence ends) the pointer answers
+        "Yes?"; from then on your words go into the bar. Without the wake word it stays quiet: that is the room, not you."""
+        if self.busy():
+            return
+        if always and self.cfg.voice.require_wake_word:
+            from .voice import _wake_heard, clean_command
+            if not _wake_heard(text, None):
+                return
+            if not getattr(self, "_woke", False):
+                self._woke = True
+                self._greet = (getattr(self, "_greet", -1) + 1) % len(self._GREETINGS)
+                self._say_at_pointer(self._GREETINGS[self._greet])
+            rest = clean_command(text, None)
+            if rest:
+                self.ui.post("words", {"text": rest})
+            return
+        self.ui.post("words", {"text": text})
 
     def _update_notice(self) -> None:
         """Opt-in (ui.check_updates): one request to GitHub's public release list; a toast if a newer one exists."""
@@ -483,17 +832,23 @@ class App:
         if state == "listening":
             self.state = "listening"
             self.ui.post("state", {"state": "listening", "text": text})
+            self._say_at_pointer("I'm listening…")
         elif state == "transcribing":
             self.ui.post("state", {"state": "thinking", "text": text})
+            self._say_at_pointer("Got it, writing it down…", "thinking")
         else:
             self.state = "idle"
             self.ui.post("idle", {})
             if text:
                 self.ui.post("toast", {"text": text, "ok": False})
+                self._say_at_pointer("I didn't catch that." if "hear" in text or "catch" in text else text, "error", ms=2500)
+            else:
+                self.ui.post("pointer_hide", {})
 
     def _talk_text(self, text: str) -> None:
         """What was heard. By default it goes into the bar for you to check; Enter runs it."""
         self.state = "idle"
+        self._say_at_pointer("Got it.", "done", ms=1200)
         if getattr(self, "speaker", None) is not None:
             self.speaker.say(speak.tidy(f"Heard: {text}"))
         if self.cfg.ui.talk_autorun:
@@ -518,6 +873,19 @@ class App:
                 break
         return out
 
+    def _track_last_window(self) -> None:
+        """The chat bar is a remote control that never goes away, so it is often the window with the keyboard. Mickey's
+        hands work on the last real window you were in, however the screen changes, not on the bar."""
+        me = os.getpid()
+        while True:
+            try:
+                w = self.p.foreground_window()      # None for Mickey's own (excluded) windows
+                if w is not None and w.pid != me and (w.title or w.app):
+                    self._last_window = w
+            except Exception:  # noqa: BLE001
+                pass
+            time.sleep(0.3)
+
     def busy(self) -> bool:
         return (self._worker is not None and self._worker.is_alive()) or self.recorder.active
 
@@ -530,7 +898,10 @@ class App:
             # one task at a time, and nothing new while a recording is running: checked before *every* branch,
             # so "record …" and "replay …" can't start alongside a running task
             if self._worker is not None and self._worker.is_alive():
-                self.ui.post("error", {"text": "I'm still on the last task. Press the hotkey to stop it."})
+                # Typed while Mickey works ("no, Flipkart"): it's a correction to the running task, not a new one.
+                if self.agent.interject(text):
+                    return
+                self.ui.post("error", {"text": "I'm still finishing the last task. A moment."})
                 return
             if self.recorder.active:
                 self.ui.post("error", {"text": "I'm recording. Press the hotkey to finish the recording first."})
@@ -538,6 +909,8 @@ class App:
             if self._needs_setup():
                 self._open_setup(text)
                 return
+            if self._context.get("window") is None and getattr(self, "_last_window", None) is not None:
+                self._context = dict(self._context, window=self._last_window)     # typed straight into the dock
             win = self._context.get("window")
             m = RECORD_RE.match(text)
             if m:
@@ -882,7 +1255,7 @@ class App:
         self._sock_thread = threading.Thread(target=self._serve, daemon=True, name="control")
         self._sock_thread.start()
         keys = []
-        for combo in (self.cfg.ui.hotkey, self.cfg.ui.hotkey_also):
+        for combo in (self.cfg.ui.hotkey, self.cfg.ui.hotkey_also, getattr(self.cfg.ui, "hotkey_open", "")):
             combo = (combo or "").strip()
             if not combo or combo in keys:
                 continue
@@ -903,7 +1276,10 @@ class App:
             try:
                 from .ui import pointer
                 pointer.restore()                    # a pointer left by a run that was killed
-                self._pointer = pointer.install(max(1.0, self.ui.root.winfo_fpixels("1i") / 96.0))
+                scale = max(1.0, self.ui.root.winfo_fpixels("1i") / 96.0)
+                self._pointer = pointer.install(scale)
+                if self._pointer:
+                    self.ui.pick_cursor = scale          # the pick on screen is the pointer: it changes its own face
             except Exception as e:  # noqa: BLE001
                 log.warning("pick pointer: %s", e)
         caps = self.p.capabilities()
@@ -916,7 +1292,11 @@ class App:
         if self.cfg.ui.check_updates:
             threading.Thread(target=self._update_notice, daemon=True, name="update-check").start()
         toured = False if self._summon_on_start else self._start_tour()   # first run: the intro teaches the hotkey
-        if not toured:
+        if self.tk_ui:
+            threading.Thread(target=self._track_last_window, daemon=True, name="last-window").start()
+        if not toured and self.tk_ui and hasattr(self.ui, "dock_show"):
+            self.ui.post("call", {"fn": self.ui.dock_show})     # the chat bar lives above the taskbar from now on
+        elif not toured:
             self.ui.post("toast", {"text": "Mickey is ready", "meta": hint})
         if self._summon_on_start:
             threading.Timer(0.6, self._summon_threadsafe).start()
@@ -959,6 +1339,8 @@ class App:
                 self._worker.join()
 
     def shutdown(self) -> None:
+        self._mouse_lock(False)                      # never leave the mouse held behind
+        self._eye_stop()                             # and the camera off
         if getattr(self, "tray", None) is not None:
             self.tray.stop()
         if getattr(self, "_pointer", False):

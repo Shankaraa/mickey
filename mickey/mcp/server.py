@@ -201,7 +201,7 @@ class McpServer:
             if method == "initialize":
                 asked = params.get("protocolVersion")
                 result = {"protocolVersion": asked if asked in SUPPORTED else PROTOCOL, "capabilities": {"tools": {}},
-                          "serverInfo": {"name": "mickey", "version": "0.1.0"}}
+                          "serverInfo": {"name": "mickey", "version": "0.1.1"}}
             elif method in ("notifications/initialized", "initialized"):
                 return None
             elif method == "ping":

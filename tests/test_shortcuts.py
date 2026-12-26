@@ -104,7 +104,7 @@ class TestMeaning(unittest.TestCase):
 
     def test_longer_requests_still_go_to_the_model(self):
         for t in ("copy the invoice number into the email", "save it as a PDF", "paste the address into the To field",
-                  "right click the Save button", "rename the file to report.txt", "open the settings",
+                  "right click the Save button", "rename the file to report.txt",
                   "print three copies", "maximize Excel", "bold the second line"):
             self.assertIsNone(steps(t), t)
 

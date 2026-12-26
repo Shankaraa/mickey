@@ -23,12 +23,15 @@ Everything runs on this computer. Pure functions and an injectable model keep it
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 from dataclasses import dataclass
 from typing import Callable, Optional
 
 from .voice import SAMPLE_RATE, VOCAB_HINT, VoiceUnavailable, clean_command
+
+log = logging.getLogger("mickey.languages")
 
 
 @dataclass(frozen=True)
@@ -142,15 +145,44 @@ class MultilingualTranscriber:
                 return WhisperModel(name, device="cpu", compute_type="int8")
         self._model = model_factory(self.model_name)
 
-    def transcribe(self, audio, sample_rate: int = SAMPLE_RATE) -> str:
-        kw = dict(beam_size=1, vad_filter=True)
+    def transcribe(self, audio, sample_rate: int = SAMPLE_RATE, clean: bool = True) -> str:
+        """`clean=False` keeps the wake word in the text (always-listen has to see it to know it was called)."""
+        kw = dict(beam_size=1, vad_filter=True, temperature=0.0, condition_on_previous_text=False)
         if self.language != AUTO:
             kw["language"] = self.language
             hint = hint_for(self.language)
-            if hint:
+            if self.language == "en":
+                kw["initial_prompt"] = VOCAB_HINT  # helps spelling a lot; an echo of it in a noisy room is thrown away below
+            elif hint:
                 kw["initial_prompt"] = hint
-        segments, _info = self._model.transcribe(audio, **kw)
-        return clean_for(" ".join(s.text.strip() for s in segments).strip(), self.language)
+        # Decoding is lazy (errors surface while the segments are read), and the model can choke on odd audio. The sentence
+        # is already cut by us, so a failure retries without the speech detector, then without the vocabulary hint.
+        attempts = [dict(kw), {**kw, "vad_filter": False}, {k: v for k, v in kw.items() if k not in ("vad_filter", "initial_prompt", "hotwords")}]
+        for i, k in enumerate(attempts):
+            try:
+                segments, _info = self._model.transcribe(audio, **k)
+                segments = list(segments)
+                break
+            except (IndexError, ValueError, AssertionError, RuntimeError) as e:
+                log.warning("transcription attempt %d failed: %r", i + 1, e, exc_info=(i == 0))
+                if i == len(attempts) - 1:
+                    raise
+        from .voice import _is_speech_segment
+        words = " ".join(s.text.strip() for s in segments if _is_speech_segment(s)).strip()
+        words = _collapse_repeats(words)
+        return clean_for(words, self.language) if clean else words
+
+
+def _collapse_repeats(text: str) -> str:
+    """A model that is unsure sometimes says one sentence over and over ("Click the Save button. Click the Save button. …").
+    Three or more in a row is that, not you: nothing was said."""
+    parts = [p.strip().lower() for p in re.split(r"(?<=[.!?])\s+", text.strip()) if p.strip()]
+    run = 1
+    for a, b in zip(parts, parts[1:]):
+        run = run + 1 if a == b else 1
+        if run >= 3:
+            return ""
+    return text
 
 
 def make_transcriber(language: str = "en"):

@@ -14,7 +14,7 @@ Licence: Apache-2.0
 - New: instant voice commands (about 460 everyday phrases, no model), "Hey Mickey" always-listening when the mic is dragged up, a one-step open for web addresses and known apps, an experimental webcam gaze hint (the third eye, off by default, pictures never leave the computer), and faster screen reading (one accessibility request per window; Chrome 0.35 s instead of 0.83 s on one laptop).
 - Privacy: voice is turned into text on your computer. Screenshots are off by default. No cookies or trackers on the website.
 - MCP: `mickey mcp` exposes observe/find/act tools to MCP clients such as Claude Desktop.
-- Status: early alpha. Run on real Windows 11 and Linux X11 desktops and a simulated one. No packaged release yet; voice not tried with a real microphone.
+- Status: early alpha. Run on real Windows 11 and Linux X11 desktops and a simulated one. First packaged release: v0.1.0, for Windows and Linux; voice not tried with a real microphone.
 
 ## Pages
 

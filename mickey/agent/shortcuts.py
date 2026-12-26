@@ -165,6 +165,13 @@ def lookup(text: str, app: str = "", osn: Optional[str] = None, is_browser: Opti
     return None
 
 
+def combos_elsewhere(text: str) -> set[str]:
+    """The keys the book gives this request in any app or on any OS. Called after lookup found nothing for the app in
+    front, so these are keys that mean the request somewhere else, not here."""
+    t = (text or "").strip()
+    return {combo for _, combo, _, rx in _COMPILED if t and rx.match(t)}
+
+
 def table(osn: Optional[str] = None) -> list[tuple[str, str, str]]:
     """(where, keys, what) for every built-in shortcut on this OS: for `mickey shortcuts` and the docs."""
     osn = osn or os_name()

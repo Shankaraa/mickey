@@ -52,6 +52,14 @@ def _app_of(window) -> str:
     return (getattr(window, "app", "") or "").lower() if window is not None else ""
 
 
+def _just_do_it(text: str) -> bool:
+    """"find the square root of 81" and "show me the wifi settings" start like questions about where something is, but they
+    ask for a thing Mickey can simply do."""
+    from .agent import arith, instant
+    return arith.parse(text) is not None or (instant.parse(text, is_browser=True) is not None
+                                             and (text or "").strip(" .!?").lower() != "find")
+
+
 def request_mode(text: str, window, cfg, mode: Optional[str] = None) -> tuple[Optional[str], str]:
     """How to handle a request in `window`: ("act" | "guide", "") or (None, reason) when it must be refused.
 
@@ -60,7 +68,7 @@ def request_mode(text: str, window, cfg, mode: Optional[str] = None) -> tuple[Op
     app = _app_of(window)
     if app and any(a.lower() in app for a in cfg.safety.blocked_apps if a):
         return None, BLOCKED_TEXT
-    m = mode or ("guide" if GUIDE_RE.match(text or "") else "act")
+    m = mode or ("guide" if GUIDE_RE.match(text or "") and not _just_do_it(text) else "act")
     if m == "act" and app and any(a.lower() in app for a in cfg.safety.guide_only_apps if a):
         m = "guide"
     return m, ""
