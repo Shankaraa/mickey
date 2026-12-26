@@ -154,6 +154,40 @@ each one before we claim it helps.
   behind Google's "user alignment critic").
 - 🌠 **Attack tests in the bench:** multi-step and visual prompt-injection tasks, run on every release.
 
+### Next: a mouse that doesn't miss (researched 21 Dec 2026)
+The best agents get reliable mouse control mostly by needing the mouse less: act through accessibility first, point
+second, and check every action cheaply before asking a model. Planning takes 75–94% of an agent's time and moving the
+pointer 1–2%, so speed comes from fewer model calls, which is what memory, reflexes and instant commands already go
+after. Most remaining misclicks are mechanical, and each has a known fix. In order of value for the effort:
+
+- ✅ Already on Windows: per-monitor DPI awareness, multi-monitor coordinates, our own input tagged so the kill switch
+  ignores it, and a clear refusal for windows running as administrator.
+- 🌠 **Read the pointer back after every move** and stop if it didn't land within a pixel, so a scaling bug shows up on
+  the first click, not the hundredth. One coordinate space for screenshots, accessibility boxes and the cursor.
+- 🌠 **Press, don't point, when the app allows it:** UI Automation patterns on Windows (Invoke, Toggle, Expand, Select,
+  Scroll, Value) and AT-SPI actions on Linux, before moving the pointer. Microsoft's UFO2 did best with this plus vision.
+- 🌠 **Check each action in layers:** the element is still there and enabled before the click; accessibility events and
+  a crop/window comparison after it; a model only when those disagree. A changed screen alone can be a dialog that
+  stole the click.
+- 🌠 **Double- and triple-clicks as one burst**, never two steps with a model call between them (Explorer reads a slow
+  double-click as "rename").
+- 🌠 **Batches that stop at the first failure:** run several planned actions on one screen read, the way Claude, Gemini
+  and OpenAI now return them, checking each element first.
+- 🌠 **Wait for the screen, not the clock:** continue when the app signals a change, instead of fixed sleeps.
+- 🌠 **A recovery ladder:** a limited retry by another route, then Esc, then a guarded undo, then hand back and say what
+  happened.
+- 🌠 **Recipes that respect the system's own thresholds** (read at startup): drags that press, pause, cross the drag
+  distance, step and release; hover with the system's hover time; scrolling aimed at the pane under the pointer and
+  stopping when nothing moves; context menus read item by item. The overlay never takes focus while a menu is open.
+- 🌠 **Zoom and look again** for small targets that only vision can see, and refuse the point if the two looks disagree.
+- 🌠 **One MCP "computer" server** with the ~17 primitives the big tools converged on (click, down/up, drag along a path,
+  scroll at a point, hover, hold key, zoom...), mapped from each model's own action format.
+- 🌠 **Timing per stage** in every run, and a bench command, so each change above is measured, not guessed.
+- 🌠 **Wayland:** the desktop's remote-desktop portal with libei (GNOME 46+, KDE Plasma 6, after one consent prompt).
+- 🌠 **A ghost pointer:** act in the background where accessibility allows and draw where Mickey is working, so you
+  keep your own pointer.
+
+
 ### Next: more tools
 - 🌠 Plug-in tools: let anyone add a new thing Mickey can call (a script, an API, an MCP server), each one behind the safety gate
 
