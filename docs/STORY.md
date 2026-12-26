@@ -33,6 +33,18 @@ What we want to build is a particular *kind* of helper:
   reliable. When it has nothing, use the mouse. The pointer is the fallback for everything the world forgot to
   connect.
 
+## We were already building it
+
+Mickey's first repository was created on **2 Sep 2026**, by one person in India. It was released as open source on
+**5 Dec 2026**. Nine days later, on **14 Dec 2026**, OpenAI launched Skydive, an AI that uses your computer by voice, and in
+the eleven days after that about 1,400 new GitHub repositories with "skydive" in their name or description appeared.
+
+So Mickey wasn't a reaction to Skydive. It was months of slow, careful work, done differently on purpose: Windows and
+Linux first, your screen read as controls on your computer rather than streamed as video, and a question before anything
+risky. When one of the biggest AI companies ships the same idea nine days after you, it doesn't mean you're late. It
+means you were right. *(Dates from GitHub's records of when each repository was created and from press coverage; the
+repository count is a GitHub search on 25 Dec 2026. Not affiliated with OpenAI.)*
+
 ## Where it is today
 
 An honest alpha. It works on Windows and Linux. It can find buttons in almost any app, learn a task once and repeat

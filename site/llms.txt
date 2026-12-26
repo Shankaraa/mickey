@@ -1,6 +1,6 @@
 # Mickey
 
-> Mickey is an open-source (Apache-2.0) voice and screen agent for Windows and Linux. You tap the mic (or hold a key) and say what you want, and it works in your apps using the accessibility tree first, OCR second and a screenshot last. It works with any OpenAI-compatible model, hosted or on your own computer. Early alpha. Facts as of 22 Dec 2026.
+> Mickey is an open-source (Apache-2.0) voice and screen agent for Windows and Linux. You tap the mic (or hold a key) and say what you want, and it works in your apps using the accessibility tree first, OCR second and a screenshot last. It works with any OpenAI-compatible model, hosted or on your own computer. Early alpha. Work began on 2 Sep 2026 (first repository) and it was open-sourced on 5 Dec 2026, before OpenAI Skydive launched on 14 Dec 2026. Facts as of 25 Dec 2026.
 
 Repository: https://github.com/Shankaraa/mickey
 Website: https://shankaraa.github.io/mickey/

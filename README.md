@@ -40,6 +40,20 @@ Say or type what you want. Mickey shows you the plan, moves the real mouse in an
 
 <br>
 
+<h3 align="center" id="we-were-already-here">We were already building it</h3>
+
+<p align="center">
+  <b>2 Sep 2026</b> &nbsp;Mickey's first repository is created. One person, in India.<br>
+  <b>5 Dec 2026</b> &nbsp;Mickey is released as open source, under Apache-2.0.<br>
+  <b>14 Dec 2026</b> &nbsp;OpenAI launches Skydive, an AI that uses your computer by voice.<br>
+  <b>14&ndash;25 Dec 2026</b> &nbsp;About 1,400 new GitHub repositories with "skydive" in their name or description appear.<br><br>
+  Mickey wasn't a reaction to Skydive. It was months of work, done slowly because it's one person, and done differently on purpose:<br>
+  <b>Windows and Linux first. Your screen stays on your computer. It asks before anything risky.</b><br>
+  <sub>Dates from GitHub's own records of when each repository was created, and from press coverage of Skydive's launch. The repository count is a GitHub search on 25 Dec 2026. Not affiliated with OpenAI.</sub>
+</p>
+
+<br>
+
 <h3 align="center" id="whats-new">What's new</h3>
 
 <p align="center">

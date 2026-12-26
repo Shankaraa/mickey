@@ -108,7 +108,7 @@ one that you can read and help build.
 | Licence | Apache-2.0, plain readable Python |
 | **Not there yet** | No packaged release, only a handful of real apps tried, voice not tried with a real microphone, and a few experimental features |
 
-**Dates, from GitHub and the press.** Mickey's repository was created on 5 Dec 2026 and is open source (Apache-2.0). OpenAI Skydive launched on 14 Dec 2026, per press coverage. Freefall's repository was created on 15 Dec 2026. We have not run either of them, and there are no benchmarks yet.
+**Dates, from GitHub and the press.** Mickey's first (private) repository was created on 2 Sep 2026, and the public, open-source (Apache-2.0) one on 5 Dec 2026. OpenAI Skydive launched on 14 Dec 2026, per press coverage. Freefall's repository was created on 15 Dec 2026. We have not run either of them, and there are no benchmarks yet.
 
 If an app has an API, use that: it's better. Mickey is for the apps that don't. Read the longer story in
 [docs/STORY.md](../docs/STORY.md).
