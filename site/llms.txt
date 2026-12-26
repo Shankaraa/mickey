@@ -13,7 +13,7 @@ Licence: Apache-2.0
 - Safety: delete, send, pay, submit and overwrite always ask first. Esc stops everything. Long jobs lock the mouse behind a visible box.
 - Privacy: voice is turned into text on your computer. Screenshots are off by default. No cookies or trackers on the website.
 - MCP: `mickey mcp` exposes observe/find/act tools to MCP clients such as Claude Desktop.
-- Status: early alpha. Run on real Windows 11 and Linux X11 desktops and a simulated one. No packaged release yet; voice not tried with a real microphone.
+- Status: early alpha. Run on real Windows 11 and Linux X11 desktops and a simulated one. First packaged release: v0.1.0, for Windows and Linux; voice not tried with a real microphone.
 
 ## Pages
 

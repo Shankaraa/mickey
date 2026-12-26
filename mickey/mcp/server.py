@@ -170,7 +170,7 @@ class McpServer:
         try:
             if method == "initialize":
                 result = {"protocolVersion": PROTOCOL, "capabilities": {"tools": {}},
-                          "serverInfo": {"name": "mickey", "version": "0.1.0"}}
+                          "serverInfo": {"name": "mickey", "version": "0.1.1"}}
             elif method in ("notifications/initialized", "initialized"):
                 return None
             elif method == "ping":

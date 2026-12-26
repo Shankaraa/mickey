@@ -291,6 +291,7 @@ class App:
                 self.ui.post("toast", {"text": "I couldn't keep the microphone open.", "ok": False})
             return
         self._always_declined = True
+        self._dictating = False
         self._mouse_lock(False)
         if talk is not None and talk.always:
             talk.always_stop()
@@ -306,7 +307,42 @@ class App:
             browser = True
         last = getattr(self.agent, "_instant_last", None)
         fresh = last is not None and time.monotonic() - last[0] <= instant.REPEAT_WINDOW_S
-        return instant.is_bare(text, is_browser=browser, last_scroll=last[1] if fresh else None)
+        if instant.is_bare(text, is_browser=browser, last_scroll=last[1] if fresh else None):
+            return True
+        from .agent import direct
+        try:
+            win = self.p.foreground_window()
+        except Exception:  # noqa: BLE001
+            return False
+        return direct.is_bare(text, sheet=direct.is_sheet(win), files=direct.is_files(win))
+
+    def _dictation(self, text: str) -> bool:
+        """Dictation: "Mickey, start dictation" and then every sentence is typed as it was said, until "stop dictation".
+        True when the sentence was about dictation or part of it."""
+        from .agent import direct
+        from .agent.instant import clean
+        from .voice import _wake_heard, clean_command
+        said = clean(clean_command(text) if _wake_heard(text) else text)
+        if not getattr(self, "_dictating", False):
+            if not direct.START.match(said) or (self.cfg.voice.require_wake_word and not _wake_heard(text)):
+                return False
+            self._dictating = True
+            log.info("dictation on")
+            self._say_at_pointer("Typing what you say. Say “stop dictation” to end.", ms=4000)
+            return True
+        if direct.STOP.match(said):
+            self._dictating = False
+            log.info("dictation off")
+            self._say_at_pointer("Dictation is off.", ms=2500)
+            return True
+        if _wake_heard(text):
+            return False                               # "Mickey, scroll down" is a command even while dictating
+        end = time.monotonic() + 5                     # the sentence before this one may still be going in
+        while self.busy() and time.monotonic() < end:
+            time.sleep(0.02)
+        self._context = self.observer.snapshot_context()
+        self.ui.post("heard", {"text": direct.DICTATE + text.strip(), "run": True})
+        return True
 
     def _always_heard(self, text: str) -> None:
         """A sentence heard in always-listen mode: it grows out of the capsule into the text box and runs (the plan preview
@@ -318,6 +354,8 @@ class App:
                 self.agent.respond(code)
             else:
                 log.info("heard while waiting for the code, ignored: %r", text[:60])
+            return
+        if (getattr(self, "_dictating", False) or not self.busy()) and self._dictation(text):
             return
         if self.busy():
             log.info("heard while busy, ignored: %r", text[:80])
@@ -344,7 +382,7 @@ class App:
             self._woke = False
             from .languages import clean_for
             text = clean_command(text, prof)
-            text = re.sub(r"^(?:right|rite)\s+(?!click|arrow|side|hand|now|here|there|align|tab\b|one\b)(?=\w+\s+\w)", "write ", text, flags=re.I)   # "write a letter"
+            text = re.sub(r"^(?:right|rite),?\s+(?!click|arrow|side|hand|now|here|there|align|tab\b|one\b)(?=\w+\s+\w)", "write ", text, flags=re.I)   # "write a letter"
             lang = getattr(getattr(self.cfg, "ui", None), "language", "en")
             if lang != "en":
                 text = clean_for(text, lang)

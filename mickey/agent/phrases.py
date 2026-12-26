@@ -42,15 +42,15 @@ def _add(phrases: str, spec: Spec) -> None:
 
 
 # -- moving around
-for _p, _dy in (("down|go down|move down|scroll", -3), ("up|go up|move up", 3)):
+for _p, _dy in (("down|go down|scroll", -3), ("up|go up", 3)):
     _add(_p, _S("scroll", _dy, "Scroll " + ("down" if _dy < 0 else "up"), ))
 _add("scroll down|scroll down a bit|page down", _S("scroll", -3, "Scroll down"))
 _add("scroll up|scroll up a bit|page up", _S("scroll", 3, "Scroll up"))
 _add("go back|back|navigate back", _S("key", "alt+left", "Back", browser=True))
 _add("top|go to top|go to the top|scroll to top|scroll to the top", _S("key", "ctrl+home", "Top"))
 _add("bottom|go to bottom|go to the bottom|scroll to bottom|scroll to the bottom", _S("key", "ctrl+end", "Bottom"))
-_add("left|move left", _S("key", "left", "Left", bare=False))
-_add("right|move right", _S("key", "right", "Right", bare=False))
+_add("left", _S("key", "left", "Left", bare=False))
+_add("right", _S("key", "right", "Right", bare=False))
 _add("next", _S("key", "down", "Next", bare=False))
 _add("previous", _S("key", "up", "Previous", bare=False))
 # -- in and out
@@ -65,7 +65,7 @@ _add("reopen tab|reopen the tab|reopen closed tab", _S("key", "ctrl+shift+t", "R
 _add("new window", _S("key", "ctrl+n", "New window"))
 _add("close tab|close this tab|close the tab", _S("key", "ctrl+w", "Close the tab", code=True))
 _add("close window|close this window|close the window|close this", _S("key", "alt+f4", "Close the window", code=True))
-_add("delete|delete this|delete that|delete it|delete the file|delete file|delete this file|delete the selected file",
+_add("delete|delete it|delete the file|delete file|delete the folder|delete folder|delete the selected file",
      _S("key", "delete", "Delete", code=True))
 # -- keys by name
 _add("enter|press enter", _S("key", "enter", "Enter"))
@@ -80,6 +80,20 @@ _add("select all", _S("key", "ctrl+a", "Select all"))
 _add("copy|copy that|copy it", _S("key", "ctrl+c", "Copy"))
 _add("cut|cut that", _S("key", "ctrl+x", "Cut"))
 _add("paste|paste it|paste that", _S("key", "ctrl+v", "Paste"))
+_add("new line|next line", _S("key", "enter", "New line", bare=False))
+_add("new paragraph", Spec((("key", "enter"), ("key", "enter")), "New paragraph", bare=False))
+_add("next cell", _S("key", "tab", "Next cell"))
+_add("previous cell", _S("key", "shift+tab", "Previous cell"))
+_add("next row", _S("key", "enter", "Next row", bare=False))
+_add("previous row", _S("key", "shift+enter", "Previous row", bare=False))
+_add("cell left", _S("key", "left", "Cell left"))
+_add("cell right", _S("key", "right", "Cell right"))
+_add("delete last word|delete the last word", _S("key", "ctrl+backspace", "Delete the last word"))
+_add("bold|make it bold", _S("key", "ctrl+b", "Bold", bare=False))
+_add("italic|make it italic", _S("key", "ctrl+i", "Italic", bare=False))
+_add("underline|underline it", _S("key", "ctrl+u", "Underline", bare=False))
+_add("right click|right click here|right click this", _S("click_here", "right", "Right-click here"))
+_add("rename|rename it|rename this|rename this file|rename the file", _S("key", "f2", "Rename", bare=False))
 _add("redo", _S("key", "ctrl+y", "Redo"))
 _add("save|save it|save this|save this file|save file|save this document|save my work", _S("key", "ctrl+s", "Save"))
 _add("print", _S("key", "ctrl+p", "Print", bare=False))

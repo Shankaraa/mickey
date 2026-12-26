@@ -15,7 +15,6 @@ Legend:  [HAVE] already works today     [NEW] to be added after you approve this
 "scroll down a lot" / "a little" / "five"            [HAVE]
 "down" / "up"                                        [NEW]   same as scroll down / up
 "go down" / "go up"                                  [NEW]   same as scroll down / up
-"move down" / "move up"                              [NEW]
 "scroll"  (alone)                                    [NEW]   scroll down (most common meaning)
 "again" / "more" / "a little more"                   [HAVE]  repeats the last scroll
 "page down" / "page up"                              [HAVE]
@@ -178,3 +177,21 @@ DECISIONS (from you)
    typed back. Words that are easy to say in a chat ("yes", "no", "left", "next", "space", "tab", "play") still need "Mickey".
 2. "go in", "go inside", "open it" click whatever is under the pointer (double click in File Explorer).
 3. Your own daily phrases will be added as a learned layer (muscle memory), and also go into the default memory.  [NOT BUILT YET]
+
+-------------------------------------------------------------
+POINTING, FILES, TYPING AND SPREADSHEETS (no model, no network)
+-------------------------------------------------------------
+Works today on Windows. Say "Mickey" first, except where marked (*).
+
+"move right / left / up / down" (*)                  the mouse pointer moves; add "a little", "a lot" or a number
+"click that folder" / "go into that folder" (*)      whatever is under the pointer
+"click Photos" / "open the photos folder"            the control or file with that name; if two fit, nothing is touched
+"select the report file"
+"delete that folder" / "delete the apple file"       names it, then waits for the four digit code
+"new folder called bills" / "rename it to orange"    in a file window
+"type hello world" / "write hello world"             exactly those words, only when a text box has the cursor
+"start dictation" ... "stop dictation"               every sentence is typed as you said it. During dictation:
+                                                     "new line", "new paragraph", "scratch that", "delete last word"
+On the Calculator:   "what is 25 plus 17", then "add 45", "minus 5", "times 3", one after the other
+In a spreadsheet:    "rent 1200" (label, amount, next row), "add 250", "go to B2" (*), "put 900 in B2", "total"
+                     (tried in LibreOffice Calc; Excel is not tested yet)

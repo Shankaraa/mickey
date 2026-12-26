@@ -39,6 +39,12 @@ class UseCases(unittest.TestCase):
     def test_carrying_on_from_the_display(self):
         assert arith.parse("add 10 to that").keys == "+10=" and not arith.parse("divide this by 5").fresh
 
+    def test_numbers_called_out_one_by_one(self):
+        for said, keys in (("add 45", "+45="), ("plus 1,250", "+1250="), ("minus 5", "-5="), ("times 3", "*3="), ("divide by 4", "/4=")):
+            with self.subTest(said=said):
+                s = arith.parse(said)
+                assert s.keys == keys and not s.fresh
+
     def test_not_a_sum(self):
         cases = ["2 plus 3 times 4", "add a new line", "add two notebooks to the cart", "what is the time", "10 divided by 0", ""]
         for said in cases:

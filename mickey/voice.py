@@ -299,6 +299,7 @@ _COUNT_HOMOPHONES = {"to": "two", "too": "two", "for": "four", "won": "one", "at
 
 
 _SOUNDS_LIKE = (                      # what a poor microphone or an accent writes for these exact short commands
+    (re.compile(r"^(move) that[.!]*$", re.I), r"\1 up"),
     (re.compile(r"^(?:scrolled|scrawl|scrawled|skroll|scrol|scrolling|scroll (?:to|of)(?=\s+(?:up|down)\b))\b", re.I), "scroll"),
     (re.compile(r"^(scroll)\s+(?:dawn|doun|downe|dun|town)\b", re.I), r"\1 down"),
     (re.compile(r"^(scroll)\s+(?:app|op|uh|of)[\s.!]*$", re.I), r"\1 up"),

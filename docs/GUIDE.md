@@ -96,7 +96,7 @@ one that you can read and help build.
 | Safety | One gate for every action, an always-on stop, and a lock box. Risky steps ask first |
 | Learning | Remembers an approved run and replays it with no model call |
 | Licence | Apache-2.0, plain readable Python |
-| **Not there yet** | No packaged release, only a handful of real apps tried, voice not tried with a real microphone, and a few experimental features |
+| **Not there yet** | Only a handful of real apps tried, voice not tried with a real microphone, and a few experimental features |
 
 **Dates, from GitHub and the press.** Mickey's repository was created on 5 Dec 2026 and is open source (Apache-2.0). OpenAI Skydive launched on 14 Dec 2026, per press coverage. Freefall's repository was created on 15 Dec 2026. We have not run either of them, and there are no benchmarks yet.
 

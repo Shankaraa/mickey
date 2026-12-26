@@ -31,7 +31,7 @@ from ..memory.cards import CardBook, diff_screens
 from ..memory.habits import HabitBook, Link
 from ..memory.reflex import ReflexBook, anchor_of, fingerprint as look_of
 from ..platform.base import PlatformError
-from . import arith, habit_path, instant, launch, reflex_path
+from . import arith, direct, habit_path, instant, launch, reflex_path, sheet
 from ..memory.replay import ReplayPolicy
 from ..memory.store import Store
 from ..perception.ids import make_locator
@@ -345,6 +345,25 @@ class Agent:
             opened = self._open_first(task, win, t_start)
             if opened is not None:
                 return opened
+            try:
+                quick = direct.try_direct(self, task, win, t_start)
+            except Stopped:
+                raise
+            except Exception as e:  # noqa: BLE001 -- before anything ran: the normal path takes over
+                log.warning("direct path failed before acting, using the normal path: %s", e)
+                quick = None
+            if quick is not None:
+                return quick
+            try:
+                quick = sheet.try_sheet(self, task, win, t_start)
+            except Stopped as s:
+                self.emit(EV_STATE, {"state": "stopped", "text": f"Stopped. {s.reason}"})
+                return {"ok": None, "summary": f"Stopped. {s.reason}"}
+            except Exception as e:  # noqa: BLE001 -- before any cell was written: the normal path takes over
+                log.warning("sheet path failed before acting, using the normal path: %s", e)
+                quick = None
+            if quick is not None:
+                return quick
 
         if self.habit_enabled:
             try:

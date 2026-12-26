@@ -124,6 +124,11 @@ def parse(text: str) -> Optional[Sum]:
         m = full(p)
         if m:
             return Sum(f"{op}{m[1]}=", None, fresh=False)
+    # numbers called out one by one: "add 45", "plus 12", "minus 5"
+    m = full(rf"(add|plus|and|subtract|minus|times|multiply by|divide by|divided by) {_N}")
+    if m:
+        op = {"add": "+", "plus": "+", "and": "+", "subtract": "-", "minus": "-", "times": "*", "multiply by": "*"}.get(m[1], "/")
+        return Sum(f"{op}{m[2]}=", None, fresh=False) if not m[2].startswith("-") else None
     m = full(rf"{_THAT} {_OP} {_N}")
     if m:
         return Sum(f"{_OPS[m[1]]}{m[2]}=", None, fresh=False)

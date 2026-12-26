@@ -258,7 +258,7 @@ def try_instant(agent, task, win, t_start: float) -> Optional[dict]:
             if not win.rect.contains(cx, cy):
                 return None
             double = payload == "double" or (payload == "auto" and "explorer" in (win.app or "").lower())
-            actions.append(Action("double_click" if double else "click", point=(cx, cy), reason=parsed.caption,
+            actions.append(Action("double_click" if double else "right_click" if payload == "right" else "click", point=(cx, cy), reason=parsed.caption,
                                   source="instant", confidence=1.0))
         elif kind == "scroll":
             pt = (cx, cy) if win.rect.contains(cx, cy) else None
