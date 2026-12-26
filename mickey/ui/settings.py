@@ -1,4 +1,5 @@
-"""Settings: the brain (which model, where, the key, a connection test), folders, how you call Mickey, voice, and privacy.
+"""Settings: the brain (which model, where, the key, a connection test), how you call Mickey, voice, the third eye and its
+calibration, memory, speed, privacy, folders, connectors (MCP), a short manual, how to contribute, and how to support Mickey.
 
 Drawn on Workstream 2's frosted glass (glasswin, glassui), like the chat bar and the cards: no box behind anything, the
 name in Mickey's own lettering, every other word in Bahnschrift. Open it from the pick by the clock (right-click > Settings)
@@ -20,9 +21,14 @@ from ..core.log import get_logger
 
 log = get_logger("ui.settings")
 
-SECTIONS = ("Brain", "Folders", "Calling Mickey", "Voice", "Privacy & safety")
+SECTIONS = ("Brain", "Calling Mickey", "Voice", "Third eye", "Memory", "Speed", "Privacy & safety", "Folders",
+            "Connectors", "How to use", "Contribute", "Support")
+
+REPO = "https://github.com/Shankaraa/mickey"
+SUPPORT_URL = ""        # the "Buy me a coffee" page; empty until there is one, and the button says so
 
 # what each section edits: (dotted config key, label, help, kind)   kind: text | toggle | toggle_not | folder | list
+# "env:NAME" keys are switches kept in the user's .env file: env_on is on unless NAME=0, env_off is off unless NAME=1
 FIELDS = {
     "Brain": [
         ("llm.base_url", "Server address", "Where the model answers. Hosted or on this computer.", "text"),
@@ -43,7 +49,22 @@ FIELDS = {
     "Voice": [
         ("voice.listen_while_working", "Listen for “Mickey” while it works", "Opens the microphone during a task.", "toggle"),
         ("voice.speak", "Say replies out loud", "Short replies, spoken.", "toggle"),
+        ("voice.require_wake_word", "Only act on “Hey Mickey”", "While it listens all the time. Stop and pause always work.", "toggle"),
+        ("ui.talk_autorun", "Run what it hears at once", "Off: your words go into the bar first, so you can check them.", "toggle"),
         ("ui.language", "Language you speak", "en, hi, ta, ... or auto.", "text"),
+    ],
+    "Third eye": [
+        ("ui.hand_gestures", "Hand gestures", "With the third eye on: open palm stops, swipe scrolls, pinch clicks where you look.", "toggle"),
+    ],
+    "Memory": [
+        ("env:MICKEY_REFLEX", "Fast mode", "Controls it clicks again and again become reflexes; the pick turns blue. Experimental.", "env_off"),
+        ("env:MICKEY_HABITS", "Habits", "A shortcut or short chain of clicks that has always worked is reused. Experimental.", "env_off"),
+    ],
+    "Speed": [
+        ("speed.adaptive", "Watch the screen, not the clock", "Moves on as soon as the app has finished reacting.", "toggle"),
+        ("env:MICKEY_SPECULATE", "Plan the first step early", "Works it out while you read the plan.", "env_on"),
+        ("env:MICKEY_UIA_BATCH", "Read a window in one request", "Windows. Turn off if an app looks empty to Mickey.", "env_on"),
+        ("env:MICKEY_FAST_CAPTURE", "Quick screenshots", "Copies only the window's pixels instead of the whole desktop.", "env_on"),
     ],
     "Privacy & safety": [
         ("safety.send_screenshots_to_cloud", "Send screenshots to a hosted model", "Off: only text leaves this computer.", "toggle"),
@@ -51,8 +72,108 @@ FIELDS = {
         ("safety.lock_mouse", "Lock the mouse during long drawings", "Any key unlocks it and stops.", "toggle"),
         ("safety.blocked_apps", "Never touch these apps", "Comma separated, e.g. keepass.exe, 1password.exe", "list"),
     ],
+    "Connectors": [
+        ("env:MICKEY_MCP_ALLOW_DO", "Let AI tools run whole tasks", "Off: they can look, find and do single steps through the safety gate.", "env_off"),
+    ],
 }
-NEEDS_RESTART = {"ui.double_tap_ctrl", "ui.hotkey", "ui.talk_hotkey", "ui.pick_pointer", "ui.tray", "voice.listen_while_working"}
+TEXT_ROWS = ("text", "secret", "folder", "list")
+ENV_KINDS = ("env_on", "env_off")
+
+
+def env_value(name: str, kind: str) -> bool:
+    v = (os.environ.get(name) or "").strip()
+    return v != "0" if kind == "env_on" else v == "1"
+
+
+def mcp_command() -> str:
+    """The command an MCP client runs to start Mickey: this Python, so it works without anything on PATH."""
+    exe = "python" if getattr(sys, "frozen", False) else sys.executable
+    return f'"{exe}" -m mickey mcp' if " " in exe else f"{exe} -m mickey mcp"
+
+
+def mcp_desktop_json() -> str:
+    import json
+    exe = "python" if getattr(sys, "frozen", False) else sys.executable
+    return json.dumps({"mcpServers": {"mickey": {"command": exe, "args": ["-m", "mickey", "mcp"]}}})
+
+
+def calibration_note() -> str:
+    """When the third eye was last calibrated, in plain words."""
+    import time
+    try:
+        from ..eye import calibration_path
+        p = calibration_path()
+        if p.is_file():
+            return "Calibrated " + time.strftime("%d %b %Y, %H:%M", time.localtime(p.stat().st_mtime)) + "."
+    except Exception:  # noqa: BLE001
+        pass
+    return "Not calibrated yet. The nine dots come up the first time you turn it on."
+
+
+def forget_calibration() -> str:
+    """The nine dots again next time: the saved calibration is set aside (renamed, not destroyed)."""
+    try:
+        from ..eye import calibration_path
+        p = calibration_path()
+        if not p.is_file():
+            return "There is no calibration yet."
+        p.replace(p.with_suffix(".old.json"))
+        return "Done. The nine dots come up the next time you turn the third eye on."
+    except Exception as e:  # noqa: BLE001
+        return f"Couldn't reset it ({type(e).__name__})."
+
+
+# the pages that are words and buttons rather than settings: (kind, ...) blocks, drawn under the section's switches.
+#   ("p", text)  ("h", heading)  ("copy", label, text-or-callable)  ("links", [(label, url-or-callable), ...])
+PAGES = {
+    "Third eye": [
+        ("p", "Experimental and off by default. Drag the mic to the left to turn it on, and to the right to turn it off. "
+              "Your webcam gives Mickey a rough idea of where you are looking, so \u201cclick that\u201d means what you look at. "
+              "It is a hint, never a click target. The camera picture stays on this computer and is never saved."),
+        ("status", calibration_note),
+        ("links", [("Redo the nine dots", "calibrate")]),
+    ],
+    "Memory": [
+        ("p", "Tasks you approved are remembered on this computer, and asked again they can run with no model call. "
+              "The two switches above go further and take effect the next time Mickey starts."),
+        ("links", [("Open the memory folder", "memory"), ("How fast mode works", REPO + "/blob/main/docs/MUSCLE_MEMORY.md")]),
+    ],
+    "Speed": [
+        ("p", "All on by default. Turn one off only if an app behaves oddly; it takes effect the next time Mickey starts."),
+    ],
+    "Connectors": [
+        ("p", "Claude Code, Claude Desktop and any other MCP client can see your screen through Mickey and act through "
+              "its safety gate. Delete, pay, send and closing are refused unless you said so."),
+        ("copy", "Claude Code: run this once", lambda: "claude mcp add mickey -- " + mcp_command()),
+        ("copy", "Claude Desktop: add this to claude_desktop_config.json", mcp_desktop_json),
+        ("links", [("Connector guide", REPO + "/blob/main/docs/GUIDE.md#use-mickey-from-claude-and-other-ai-tools-mcp")]),
+    ],
+    "How to use": [
+        ("p", "Talk: tap the mic and speak; it stops when you do. Or type in the bar (Alt+M, or tap Ctrl twice)."),
+        ("p", "The mic is a gear stick: push it up to keep listening (it acts on \u201cHey Mickey\u201d), down to stop, "
+              "left to turn the third eye on or off, right to turn it off."),
+        ("p", "Short commands run at once: \u201cdown\u201d, \u201cgo back\u201d, \u201ccopy\u201d, \u201cnext tab\u201d, "
+              "\u201cright-click\u201d, \u201copen the calculator\u201d."),
+        ("p", "Bigger tasks: say what you want. Mickey shows the plan; press Enter to go. \u201cWhere is Export?\u201d "
+              "points without clicking."),
+        ("p", "Esc stops it, or move the mouse. Delete, pay and closing always ask first."),
+        ("links", [("The full guide", REPO + "/blob/main/docs/GUIDE.md"), ("Voice commands", REPO + "/blob/main/docs/VOICE.md")]),
+    ],
+    "Contribute": [
+        ("p", "Mickey is open source (Apache-2.0) and mostly ordinary, readable Python. Students, self-taught builders, "
+              "designers and testers are all welcome, and a bug report helps as much as code."),
+        ("links", [("How to contribute", REPO + "/blob/main/CONTRIBUTING.md"),
+                   ("Starter issues", REPO + "/issues?q=is%3Aopen+label%3A%22good+first+issue%22")]),
+        ("links", [("Report a problem", REPO + "/issues/new/choose"), ("Say hello", REPO + "/discussions")]),
+    ],
+    "Support": [
+        ("p", "Mickey is free, and it is made by one person. If it saves you time, a coffee keeps it going, "
+              "and a star helps other people find it."),
+        ("links", [("Buy me a coffee", "coffee"), ("Star on GitHub", REPO)]),
+        ("links", [("Copy the website link", "copy:https://shankaraa.github.io/mickey/")]),
+    ],
+}
+NEEDS_RESTART = {"ui.double_tap_ctrl", "ui.hotkey", "ui.talk_hotkey", "ui.pick_pointer", "ui.tray", "voice.listen_while_working", "ui.hand_gestures", "voice.require_wake_word"}
 
 
 def current(config_path: Optional[Path] = None) -> dict:
@@ -61,8 +182,11 @@ def current(config_path: Optional[Path] = None) -> dict:
     cfg = file_config(config_path)
     out = {}
     for rows in FIELDS.values():
-        for key, *_ in rows:
+        for key, _label, _hint, kind in rows:
             if key == "key":
+                continue
+            if kind in ENV_KINDS:
+                out[key] = env_value(key[4:], kind)
                 continue
             node = cfg
             for p in key.split("."):
@@ -94,8 +218,15 @@ def apply(values: dict, config_path: Optional[Path] = None) -> str:
     if prov is not None and values.get("llm.base_url", "").rstrip("/") == prov.base_url.rstrip("/"):
         cfg.llm.api_key_env = prov.api_key_env or cfg.llm.api_key_env
     changed = []
+    kinds = {k: kind for rows in FIELDS.values() for k, _l, _h, kind in rows}
     for key, val in values.items():
         if key in ("key", "provider"):
+            continue
+        if key.startswith("env:"):
+            kind = kinds.get(key)
+            if kind in ENV_KINDS and bool(val) != env_value(key[4:], kind):
+                save_key(key[4:], "1" if val else "0", where.parent / ".env")      # sets os.environ too
+                changed.append(key)
             continue
         node = cfg
         parts = key.split(".")
@@ -119,7 +250,7 @@ def apply(values: dict, config_path: Optional[Path] = None) -> str:
         save_key(env, typed, where.parent / ".env")
         os.environ[env] = typed                      # the running app uses it at once
         said.append("Your key is saved for your user only.")
-    if any(k in NEEDS_RESTART for k in changed):
+    if any(k in NEEDS_RESTART or k.startswith("env:") for k in changed):
         said.append("Some changes apply the next time Mickey starts.")
     return " ".join(said)
 
@@ -176,7 +307,7 @@ class Settings:
         self.note = ""
         s = self.s = max(1.0, root.winfo_fpixels("1i") / 96.0)
         self.f = brandtype.family()
-        self.w, self.h = int(780 * s), int(560 * s)
+        self.w, self.h = int(820 * s), int(620 * s)
         self.top = tk.Toplevel(root)
         self.top.overrideredirect(True)
         self.top.attributes("-topmost", True)
@@ -195,7 +326,7 @@ class Settings:
 
     # ------------------------------------------------------------------------------------------------ layout
     def rows(self):
-        return FIELDS[self.section]
+        return FIELDS.get(self.section, [])
 
     def render(self) -> None:
         for e in self.entries.values():
@@ -209,11 +340,11 @@ class Settings:
             y += px(74)                               # the provider chips
         for key, label, hint, kind in self.rows():
             self.layout.append((key, label, hint, kind, y))
-            y += px(84) if kind in ("text", "secret", "folder", "list") else px(64)
+            y += px(84) if kind in TEXT_ROWS else px(64)
 
         def decorate(img):
             for key, label, hint, kind, yy in self.layout:
-                if kind in ("text", "secret", "folder", "list"):
+                if kind in TEXT_ROWS:
                     right = S + self.w - px(36) - (px(110) if kind == "folder" else 0) - (px(150) if kind == "secret" else 0)
                     self.gu.field(img, (content_x, yy + px(24), right, yy + px(24) + px(36)), self.theme, radius=px(10))
         self.g.paint(self.x, self.y, self.w, self.h, decorate=decorate)
@@ -237,8 +368,8 @@ class Settings:
                 g.c.create_oval(S + px(26), y + px(7), S + px(34), y + px(15), fill=lk.accent, outline="", tags=("ui", tag))
             g.text(S + px(42), y, name, (f, 12, "bold" if on else "normal"), lk.accent if on else lk.subtle, tags=(tag,))
             g._clickable(tag, lambda n=name: self.go(n))
-            y += px(38)
-        g.text(S + px(28), S + self.h - px(40), "Settings are saved on this computer.", (f, 9), lk.faint)
+            y += px(32)
+        g.text(S + px(28), S + self.h - px(40), "Saved on this computer.", (f, 9), lk.faint)
         cx = S + px(214)
         g.c.create_line(cx - px(22), S + px(92), cx - px(22), S + self.h - px(84), fill=self.gu.mix(lk.subtle, lk.text, 0.2),
                         width=1, tags=("ui",), stipple="gray50")
@@ -247,6 +378,8 @@ class Settings:
             self.provider_chips(cx, S + px(104))
         for key, label, hint, kind, yy in self.layout:
             self.row(cx, key, label, hint, kind, yy)
+        if self.section in PAGES:
+            self.page(cx, (self.layout[-1][4] + px(70)) if self.layout else S + px(106))
         if self.section == "Folders":
             from ..core.log import data_dir
             yy = self.layout[-1][4] + px(96)
@@ -284,7 +417,7 @@ class Settings:
         g, lk, px, f, S = self.g, self.lk, self.px, self.f, self.gu.SHADOW
         tk = self.tk
         right = S + self.w - px(36)
-        if kind in ("toggle", "toggle_not"):
+        if kind in ("toggle", "toggle_not") + ENV_KINDS:
             g.text(x, y, label, (f, 11, "bold"), lk.text)
             g.text(x, y + px(22), hint, (f, 9), lk.subtle, width=self.w - px(360))
             on = bool(self.values.get(key))
@@ -316,6 +449,73 @@ class Settings:
             g.button(right, y + px(26), px(140), px(32), "Test connection", (f, 10), self.test)
         if kind == "folder":
             g.button(right, y + px(26), px(100), px(32), "Choose", (f, 10), lambda k=key: self.choose_folder(k))
+
+    def page(self, x, y) -> None:
+        """The words-and-buttons part of a section (PAGES): paragraphs, a status line, copyable commands, link buttons."""
+        g, lk, px, f, S = self.g, self.lk, self.px, self.f, self.gu.SHADOW
+        right = S + self.w - px(36)
+        width = right - x
+        for block in PAGES[self.section]:
+            kind = block[0]
+            if kind == "p":
+                y = g.bottom(g.text(x, y, block[1], (f, 10), lk.text, width=width)) + px(10)
+            elif kind == "status":
+                y = g.bottom(g.text(x, y, block[1](), (f, 10, "bold"), lk.subtle, width=width)) + px(10)
+            elif kind == "copy":
+                label, text = block[1], block[2]() if callable(block[2]) else block[2]
+                g.text(x, y, label, (f, 10, "bold"), lk.text)
+                g.button(right, y - px(4), px(80), px(28), "Copy", (f, 10), lambda t=text, l=label: self.copy(t, l))
+                item = g.text(x, y + px(24), text, ("Consolas", 9), lk.subtle, width=width - px(90))
+                y = g.bottom(item) + px(14)
+            elif kind == "links":
+                bx = x
+                for label, target in block[1]:
+                    w = px(28) + int(len(label) * 7.2 * self.s)
+                    primary = target == "coffee"
+                    g.button(bx + w, y, w, px(32), label, (f, 10, "bold" if primary else "normal"),
+                             lambda t=target, l=label: self.follow(t, l), primary=primary)
+                    bx += w + px(10)
+                y += px(44)
+
+    def follow(self, target: str, label: str = "") -> None:
+        """A link button: a web page, or one of the few things the page does itself."""
+        if target == "calibrate":
+            self.note = forget_calibration()
+        elif target == "memory":
+            from ..core.log import data_dir
+            open_folder(data_dir())
+            return
+        elif target == "coffee":
+            if not SUPPORT_URL:
+                self.note = "The coffee page is coming soon. A star on GitHub helps in the meantime."
+            else:
+                self._open_url(SUPPORT_URL)
+                return
+        elif target.startswith("copy:"):
+            self.copy(target[5:], "The link")
+            return
+        else:
+            self._open_url(target)
+            return
+        self.collect()
+        self.render()
+
+    def _open_url(self, url: str) -> None:
+        import webbrowser
+        try:
+            webbrowser.open(url)
+        except Exception as e:  # noqa: BLE001
+            log.warning("could not open %s: %s", url, e)
+
+    def copy(self, text: str, label: str = "") -> None:
+        try:
+            self.top.clipboard_clear()
+            self.top.clipboard_append(text)
+            self.note = "Copied. Paste it where it goes."
+        except Exception as e:  # noqa: BLE001
+            self.note = f"Couldn't copy ({type(e).__name__})."
+        self.collect()
+        self.render()
 
     def switch(self, on: bool):
         """A toggle switch: Mickey's blue when on, a quiet glass chip when off."""
