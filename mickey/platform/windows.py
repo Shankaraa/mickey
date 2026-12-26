@@ -254,6 +254,9 @@ class WindowsPlatform(Platform):
         user32.EnumWindows(cb, 0)
         return out
 
+    def minimize_window(self, window) -> None:
+        user32.ShowWindowAsync(wintypes.HWND(window.handle), 6)          # SW_MINIMIZE: also from full size, and the next window comes up
+
     def focus_window(self, window) -> bool:
         hwnd = wintypes.HWND(window.handle)
         if user32.IsIconic(hwnd):

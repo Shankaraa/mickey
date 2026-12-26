@@ -101,8 +101,10 @@ _add("full screen|fullscreen", _S("key", "f11", "Full screen"))
 _add("reset zoom", _S("key", "ctrl+0", "Reset zoom"))
 # -- windows and desktop (lock, Run, Task Manager are refused by the safety gate on purpose, so they are not here)
 _add("show desktop|minimise everything|minimize everything", _S("key", "super+d", "Show desktop"))
-_add("minimise|minimize|minimise this|minimize this", _S("key", "super+down", "Minimise"))
-_add("maximise|maximize|maximise this|maximize this", _S("key", "super+up", "Maximise"))
+for _p, _k, _c in (("minimize", "super+down", "Minimise"), ("maximize", "super+up", "Maximise")):
+    _add("|".join(v + e for v in (_p, _p.replace("ze", "se")) for e in ("", " this", " it", " that", " window", " the window", " this window", " my window")),
+         _S("key", _k, _c))
+_add("hide this|hide it|hide the window|hide this window", _S("key", "super+down", "Minimise"))
 _add("switch window|next window", _S("key", "alt+tab", "Switch window"))
 _add("task view|show all windows", _S("key", "super+tab", "Task view"))
 _add("snap left", _S("key", "super+left", "Snap left"))

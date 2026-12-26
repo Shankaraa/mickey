@@ -164,6 +164,9 @@ class Glide:
             ever, burst = False, 40.0
             while not halt.is_set():
                 now = time.monotonic()
+                if edge and now - t0 > 3 and win is not None and _TERMINALS.search(win.app or ""):
+                    self.reason = f"That should be {end}."          # a program in a terminal keeps redrawing: it never looks still
+                    break
                 if now - t0 > (EDGE_MAX_S if edge else KEEP_MAX_S):
                     self.reason = f"Stopped after {int(now - t0)} seconds. Say it again to go on."
                     break

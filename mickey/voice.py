@@ -268,7 +268,7 @@ def is_noise(text: str) -> bool:
 
 _FILLER_WORDS = frozenset("""okay ok oh yeah yes yep yay no nope good great cool nice right alright fine sure wow hmm um uh ah so well
     thank thanks you your you're welcome very much go ahead come on bye hello hi hey sorry please god my the end""".split())
-_CHATTER = re.compile(r"^(?:i'm|i am|he|he's|she|she's|they|they're|we|we're|it's|it is|it was|that's|that was|you can|you are|you're|"
+_CHATTER = re.compile(r"^(?:is|was|has|had|are|were|hello|i'm|i am|he|he's|she|she's|they|they're|we|we're|it's|it is|it was|that's|that was|you can|you are|you're|"
                       r"when (?:he|she|they|we|i|you))\b(?!\s+(?:looking for|trying to|please|now)\b)", re.I)
 _VERB_ALONE = {"open", "go", "click", "find", "search", "type", "write", "play", "press", "select", "start", "show", "make"}
 

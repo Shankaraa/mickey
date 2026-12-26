@@ -353,6 +353,10 @@ class App:
 
     _YES = re.compile(r"^(?:yes|yeah|yep|yes please|yes do it|do it|yes mickey|go ahead)$", re.I)
 
+    # right after "Mickey" a question or a wish is for it too, not only an order
+    _ASKING = re.compile(r"^(?:please|can you|could you|will you|would you|i want|i need|i'd like|help|what|how|who|when|where|why|which|is there|are there|"
+                         r"tell|go|take|look|check|call|let's|use|put|get|give|bring|run|close|stop|remove|sort|count|press|scroll|book|note)\b", re.I)
+
     def _said_yes(self, text: str) -> str:
         """The request that was waiting for a yes, if this is one."""
         text0, until = getattr(self, "_maybe", None) or ("", 0.0)
@@ -490,6 +494,7 @@ class App:
         if self.busy():
             log.info("heard while busy, ignored: %r", text[:80])
             return
+        from .agent import instant
         yes = App._said_yes(self, text)
         self._maybe = None
         if self.cfg.voice.require_wake_word and not yes and not _wake_heard(text) and (self._awake() or App._in_session(self)) and self._bare_ok(fixed):
@@ -530,6 +535,10 @@ class App:
                     return
             if not called and self._awake():           # "Mickey" ... "open the calculator": it is still listening to you
                 if is_noise(text):
+                    return
+                if not App._for_me(self, text) and not App._ASKING.match(text.strip()) and instant.parse(_heard_as(text), is_browser=True) is None:
+                    log.info("no request in that: %r", text[:80])          # "Hello, you guys" once became typing into a terminal
+                    self._say_at_pointer(f"I heard “{text[:60]}”. Say it once more?", ms=int(App.AWAKE_S * 1000))
                     return
             elif not called:
                 log.info("heard, but not for me (no “Mickey” in it): %r", text[:80])

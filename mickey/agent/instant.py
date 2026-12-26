@@ -413,7 +413,11 @@ def try_instant(agent, task, win, t_start: float) -> Optional[dict]:
             os.startfile(uri)                               # Windows only; phrases.lookup() hides these elsewhere
         for i, a in enumerate(actions):
             agent._stop_if_tripped()
-            agent._execute(a, obs)
+            small = getattr(agent.p, "minimize_window", None)
+            if a.type == "key" and a.text == "super+down" and parsed.caption.startswith("Minimi") and small is not None:
+                small(win)                                  # Win+Down only makes a maximized window smaller
+            else:
+                agent._execute(a, obs)
             if i + 1 < len(actions):
                 time.sleep(0.35 if actions[i + 1].type == "type" else CHAIN_GAP_S if parsed.chain else KEY_GAP_S)     # the find box needs a moment to open
         agent.observer.invalidate(win)
