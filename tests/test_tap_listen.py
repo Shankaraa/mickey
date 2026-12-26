@@ -124,3 +124,9 @@ def test_a_noisy_room_does_not_keep_the_listener_from_hearing_you_stop():
     assert out, "the utterance never ended"
     t_end, length = out[0]
     assert t_end < 4.5 + 2.5 and length < 6, (t_end, length)         # it ended soon after you stopped, not at the 15 s limit
+
+
+def load_tests(loader, tests, pattern):                     # plain functions: without this `python -m unittest` (and CI) skips them
+    import unittest
+    tests.addTests(unittest.FunctionTestCase(f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f))
+    return tests

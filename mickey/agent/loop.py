@@ -32,7 +32,7 @@ from ..memory.cards import CardBook, diff_screens
 from ..memory.habits import HabitBook, Link
 from ..memory.reflex import ReflexBook, anchor_of, fingerprint as look_of
 from ..platform.base import PlatformError
-from . import arith, direct, habit_path, instant, launch, reflex_path, sheet
+from . import arith, direct, habit_path, instant, launch, look, reflex_path, sheet
 from ..memory.replay import ReplayPolicy
 from ..memory.store import Store
 from ..perception.ids import make_locator
@@ -114,6 +114,7 @@ class Agent:
         self.reflex_enabled = reflex_path.enabled()  # muscle memory, phase 2: opt-in with MICKEY_REFLEX=1 (agent/reflex_path.py)
         self.instant_enabled = instant.enabled()    # one-line commands with no model or screen read (agent/instant.py); MICKEY_INSTANT=0 turns off
         self.instant_stats: Counter = Counter()
+        self.glide = look.Glide(self.p)                  # "keep scrolling" / "scroll to the top": goes on while Mickey listens
         self._instant_last = None                   # (time, signed notches) of the last instant scroll, for "again"
         self._queued: list = []                     # follow-up actions the model sent with its last answer
         self.queue_stats: Counter = Counter()
@@ -321,6 +322,17 @@ class Agent:
         self._answer = None
         self._undrained = 0
         self._queued = []
+        self.glide.stop()         # any new request ends a scroll that was still going
+        if self.instant_enabled:
+            try:                  # before a window is chosen or brought forward: scrolling belongs to what is under the mouse
+                looked = look.try_look(self, task, t_start)
+            except Stopped:
+                raise
+            except Exception as e:  # noqa: BLE001
+                log.warning("scrolling under the pointer failed, using the normal path: %s", e)
+                looked = None
+            if looked is not None:
+                return looked
         win = self._target_window(task)
         if win is None:
             # Nothing usable in front (the desktop, or Mickey's own bar): work from the window the user was last in. The

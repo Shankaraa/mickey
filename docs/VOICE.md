@@ -4,14 +4,15 @@
 say **"stop"** at any time and it stops, say **"stop listening"** and it ends. Speech is turned into text on your computer
 (faster-whisper); no audio leaves it.
 
-## In the Mickey bar: tap, drag up, drag left
+## In the Mickey bar: tap, or pull the mic like a gear stick
 
 | You do | What happens |
 |---|---|
 | **Tap the mic** | It turns blue at once and listens to one request. The words appear while you are still talking, and it stops by itself when you stop (a steady noisy room no longer keeps it listening). Silence says so instead of hanging. Tap again to cancel |
-| **Drag the mic up** | It keeps listening without holding your mouse, but acts only on a sentence that starts with "Hey Mickey" or "Mickey". The pointer answers the moment it hears the name, not when the sentence ends. One tap turns it off |
+| **Drag the mic up** | It keeps listening without holding your mouse, but acts only on a sentence that starts with "Hey Mickey" or "Mickey". The pointer answers the moment it hears the name, not when the sentence ends. One tap, or pulling the mic **down**, turns it off |
 | **Lock the bar** | The same, and the mouse is held for Mickey until you press Esc on the real keyboard |
-| **Drag the mic left** | Turns the [third eye](GUIDE.md#what-works-today) (webcam gaze hint) on, and again to turn it off |
+| **Drag the mic left** | Turns the [third eye](GUIDE.md#what-works-today) (webcam gaze hint) on. Pull it **right** (or left again, or tap) to turn it off |
+| **Keep holding and change your mind** | Up, back to the middle, left, back, up again, all in one press. Nothing happens until you let go, and only the place where you let go counts. Letting go in the middle changes nothing |
 | **Say a short command** | "down", "go back", "next tab", "copy", "bluetooth" and about 460 ways of saying everyday things run at once, with no wake word. Longer sentences still need one. Closing or deleting by voice asks for a four-digit number back, which works even while Mickey is busy. The full table: [mickey/agent/phrases.py](../mickey/agent/phrases.py) |
 
 Holding `Ctrl+Shift+M` and talking still works as before.

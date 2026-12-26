@@ -310,7 +310,17 @@ class Talk:
         except TypeError:                                   # an engine that never strips the name anyway
             return tr.transcribe(audio)
 
-    def always_start(self, on_text: Callable[[str], None]) -> bool:
+    def _stt_command(self, audio) -> str:
+        from .agent import instant
+        from .voice import COMMAND_HINT, _heard_as, _wake_heard, clean_command
+        try:
+            text = _heard_as(self._transcriber().transcribe(lift_quiet(audio), hint=COMMAND_HINT).strip())
+        except TypeError:                                   # another engine: it takes no hints
+            return ""
+        called = _wake_heard(text) and not clean_command(text)              # just its name: the bar may glow
+        return text if called or instant.only_looks(text) else ""
+
+    def always_start(self, on_text: Callable[[str], None], quick: Optional[Callable[[str], bool]] = None) -> bool:
         """Always listen: the microphone stays open and every sentence comes back through on_text, until always_stop().
         False if the microphone can't be opened."""
         self.always_stop()
@@ -323,7 +333,8 @@ class Talk:
                 log.warning("can't read the speaker level here, so a video or call can't be told apart from you")
         try:
             self._always = Listener(self._stt_raw, on_text, self.on_level, self._stream_factory,
-                                    on_partial=lambda t: self.on_partial and self.on_partial(t, True), speaker_check=check)
+                                    on_partial=lambda t: self.on_partial and self.on_partial(t, True), speaker_check=check, quick=quick,
+                                    second=self._stt_command if quick is not None else None)
         except Exception as e:  # noqa: BLE001
             log.warning("always listen unavailable: %s", e)
             self._always = None
@@ -394,6 +405,7 @@ class Segmenter:
         self._speech: list = []
         self._quiet = 0
         self._voiced = 0
+        self.quick_n = int(0.33 * per)    # a pause this long may already be the end of a short command
         self._warm = int(warm_s * per)    # the first 0.6 s only listens to the room, so a fan is never mistaken for a voice
 
     def _learn(self, db: float) -> None:
@@ -437,6 +449,18 @@ class Segmenter:
             return np.concatenate([np.asarray(b, dtype=np.float32).reshape(-1) for b in blocks])
         return None
 
+    def pause(self):
+        """What has been said so far, once, when a short utterance (up to 6 s) has just gone quiet. The utterance goes on
+        unless taken() is called."""
+        if not self._speech or self._quiet != self.quick_n or self._voiced < self.min_n or len(self._speech) > 6 * SAMPLE_RATE / BLOCK:
+            return None
+        import numpy as np
+        return np.concatenate([np.asarray(b, dtype=np.float32).reshape(-1) for b in self._speech])
+
+    def taken(self) -> None:
+        self._pre = self._speech[-min(self.pre_n, self._quiet):]
+        self._speech, self._quiet, self._voiced = [], 0, 0
+
 
 class Listener:
     """Keeps the microphone open and turns each utterance into text, until stopped: `on_text(text)` for every one.
@@ -446,8 +470,11 @@ class Listener:
                  stream_factory=None, once: bool = False, timeout: float = 0.0, segmenter: Optional[Segmenter] = None,
                  on_partial: Optional[Callable[[str], None]] = None, partial_s: float = 0.35,
                  on_final: Optional[Callable[[], None]] = None,
-                 speaker_check: Optional[Callable[[float], Optional[bool]]] = None):
+                 speaker_check: Optional[Callable[[float], Optional[bool]]] = None,
+                 quick: Optional[Callable[[str], bool]] = None, second: Optional[Callable] = None):
         import queue
+        self.second = second                    # (audio) -> text: another try at a single short word that made no sense, or ""
+        self.quick = quick                      # (text) -> True if these words are complete as they are: act without waiting out the pause
         self.speaker_check = speaker_check       # (seconds) -> True if the computer's own speakers were playing meanwhile
         self._transcribe, self.on_text, self.on_level = transcribe, on_text, on_level
         self.on_partial, self.partial_s, self._last_partial, self.on_final = on_partial, partial_s, 0.0, on_final
@@ -502,19 +529,19 @@ class Listener:
                 continue
             self._level(block)
             audio = self.seg.feed(block)
+            if audio is None and self.quick is not None and not self.once and self._quick_command():
+                continue
             if audio is None and self.on_partial is not None and not self.paused.is_set():
                 self._stream_partial()
+            if audio is not None and len(audio) < 4 * SAMPLE_RATE:
+                self._wait_unpaused()                # said while the last short command was still finishing
             if audio is not None and self.paused.is_set():
                 log.info("heard %.1fs of speech but Mickey is busy, dropped", len(audio) / SAMPLE_RATE)
             if audio is None or self.paused.is_set():
                 continue
             if self.speaker_check is not None:
                 secs = len(audio) / SAMPLE_RATE
-                try:
-                    from_speakers = self.speaker_check(secs + 1.0)
-                except Exception:  # noqa: BLE001
-                    from_speakers = None
-                if from_speakers:                    # the computer was playing sound: a video or a call, not the user
+                if self._from_speakers(secs):        # the computer was playing sound: a video or a call, not the user
                     log.info("heard %.1fs while the speakers were playing: dropped, not transcribed", secs)
                     continue
             if self.on_final is not None:
@@ -527,7 +554,8 @@ class Listener:
             except Exception as e:  # noqa: BLE001 -- one bad utterance must not end listening
                 log.warning("always-listen transcription failed: %r", e, exc_info=True)
                 continue
-            while not self._q.empty():               # what was said while transcribing is old now
+            while self._q.qsize() > 10 * SAMPLE_RATE / BLOCK:        # far behind (a very slow machine): the oldest sound goes. The
+                # rest is kept: "up" said while "down" was being written down is a command, not noise
                 try:
                     self._q.get_nowait()
                 except queue.Empty:
@@ -540,12 +568,51 @@ class Listener:
             if text.strip():
                 self._deliver(text.strip())
 
+    def _from_speakers(self, secs: float) -> bool:
+        try:
+            return bool(self.speaker_check is not None and self.speaker_check(secs + 1.0))
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _wait_unpaused(self, longest: float = 1.5) -> None:
+        end = time.monotonic() + longest
+        while self.paused.is_set() and not self._stop.is_set() and time.monotonic() < end:
+            time.sleep(0.02)
+
+    def _quick_command(self) -> bool:
+        """A short pause after "down" is enough: if what was said so far is a whole command it is handed on now, and the next
+        one starts fresh. Anything else keeps being listened to."""
+        audio = self.seg.pause()
+        if audio is None:
+            return False
+        try:
+            text = (self._transcribe(audio) or "").strip()
+            if not text or not self.quick(text):
+                text = self.second(audio) if self.second is not None and len(audio) < 1.7 * SAMPLE_RATE else ""
+                if not text or not self.quick(text):
+                    return False
+        except Exception as e:  # noqa: BLE001 -- the usual end of the sentence still comes
+            log.debug("quick command: %r", e)
+            return False
+        self.seg.taken()
+        secs = len(audio) / SAMPLE_RATE
+        if self._from_speakers(secs):
+            log.info("heard %.1fs while the speakers were playing: dropped", secs)
+            return True
+        self._wait_unpaused()
+        if self.paused.is_set():
+            return True
+        log.info("listener heard %.1fs: %r (quick)", secs, text[:80])
+        self._deliver(text)
+        return True
+
     def _stream_partial(self) -> None:
         """While you are still talking: every `partial_s` the words so far are turned into text and shown, so the bar writes
         along with you. The final pass (after you stop) still decides what runs."""
         speech = self.seg._speech
         now = time.monotonic()
-        if not speech or now - self._last_partial < self.partial_s or len(speech) < max(self.seg.min_n, int(0.5 * SAMPLE_RATE / BLOCK)):
+        if not speech or now - self._last_partial < self.partial_s or self.seg._voiced < max(self.seg.min_n, int(0.5 * SAMPLE_RATE / BLOCK)):     # on less than half a second of voice the
+            # model finds nothing and takes a second over it, which held up everything said after
             return
         self._last_partial = now
         try:

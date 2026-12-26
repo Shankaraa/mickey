@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mickey-ai"
-version = "0.1.1"
+version = "0.1.2"
 description = "An AI mouse for any app: tell it what to do, it finds the controls and acts, and learns from each run."
 readme = "README.md"
 license = { text = "Apache-2.0" }

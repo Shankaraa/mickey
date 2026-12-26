@@ -194,6 +194,7 @@ class Platform(ABC):
     # --- high level input, shared by every platform -------------------------------------
     # Pauses inside a click. The defaults suit old apps that miss a click with no gap between press and release; the
     # lean (hot) path sets them to 0 on platforms where that is safe.
+    shows_scroll = True          # a scroll can be seen in the next capture
     hover_s = 0.03
     press_s = 0.03
     multi_s = 0.06

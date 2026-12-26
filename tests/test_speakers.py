@@ -58,3 +58,9 @@ def test_a_meter_that_cant_tell_does_not_block_the_user():
     lis = _listener(texts, lambda secs: None)
     assert _wait(lambda: texts)
     lis.stop()
+
+
+def load_tests(loader, tests, pattern):                     # plain functions: without this `python -m unittest` (and CI) skips them
+    import unittest
+    tests.addTests(unittest.FunctionTestCase(f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f))
+    return tests

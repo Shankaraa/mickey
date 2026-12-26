@@ -51,3 +51,9 @@ def test_wrapping_counts_lines_at_the_width():
     assert c._wrapped("one two three", None, 1000) == 1
     assert c._wrapped("one two three", None, 60) == 3        # 10 px a letter: each word is on its own line
     assert c._wrapped("abcdefghijkl", None, 50) >= 2          # one long word still breaks
+
+
+def load_tests(loader, tests, pattern):                     # plain functions: without this `python -m unittest` (and CI) skips them
+    import unittest
+    tests.addTests(unittest.FunctionTestCase(f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f))
+    return tests

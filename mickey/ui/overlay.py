@@ -34,6 +34,7 @@ from ..core.types import Rect
 from . import companion as companion_mod
 from . import iconset
 from .curtain import Curtain
+from .gear import GearStick
 from . import theme as th
 
 log = get_logger("ui.overlay")
@@ -745,7 +746,9 @@ class Overlay:
             g.icon_button(mcx, cy, d, glyph, 11, lambda: None, fg=colour)
         self._mic_glow_set(live, mcx, cy, d, "#2dd4bf" if state == "eye" else lk.accent)
         if state in ("idle", "listening", "always", "eye"):
-            self._mic_gestures(f"w{g._n}", mcx, cy, d)           # click = talk; drag up = keep listening
+            self._mic_gestures(f"w{g._n}", mcx, cy, d)           # click = talk; pulled = a gear stick, four ways
+        else:
+            self._gear, self._gear_text, self._gear_drawn = None, None, (0, 0)   # Mickey is working: no stick to hold now
         # send, on the right; the lock just left of it
         scx = fx1 - U(6) - d / 2
         on = g.image(scx - d / 2, cy - d / 2, glassui.pill_button(d, d, self.look_name, True), tags=("send", "send_on"))
@@ -788,6 +791,7 @@ class Overlay:
         bg = g.colour_at(ex, cy - U(3), ex + U(30), cy + U(3))
         self.entry.configure(bg=bg, disabledbackground=bg, fg=lk.text)
         c.delete("entry")
+        self._entry_xy = (ex, cy - eh / 2)
         c.create_window(ex, cy - eh / 2, window=self.entry, anchor="nw", width=ew, height=eh, tags=("ui", "entry"))
         c.tag_raise("send")
         if keep is not None:
@@ -795,6 +799,7 @@ class Overlay:
             self.entry.insert(0, keep)
             self.entry.icursor("end")
         self._send_state()
+        self._awake_glow()                                    # a repaint while it is listening to you keeps the light on
 
     def _close_widgets(self, cx: float, cy: float, r: float):
         """The little × on the bar's corner, and pulling the bar down (from any empty part of it) to put it away. Ctrl
@@ -811,6 +816,8 @@ class Overlay:
             st["y0"] = e.y_root if (not cur or "glass" in cur) else None      # only an empty part of the bar
 
         def move(e):
+            if self._gear_move(e):
+                return
             if st["y0"] is not None and e.y_root - st["y0"] >= U(30):
                 st["y0"] = None
                 self.dock_close()
@@ -949,6 +956,24 @@ class Overlay:
         self.bar_status("", icon="acting" if getattr(self, "_working", False) else "idle")
         return True
 
+    def _awake_show(self, on: bool, ms: int = 0):
+        """Mickey heard its name: the light runs round the bar's edge until the request comes, or `ms` are up."""
+        t, self._awake_after = getattr(self, "_awake_after", None), None
+        if t is not None:
+            self.root.after_cancel(t)
+        was, self._awake_on = getattr(self, "_awake_on", False), on
+        if on:
+            if ms:
+                self._awake_after = self.root.after(ms, lambda: self._awake_show(False))
+            if not was:
+                self._awake_glow()
+        elif was:
+            self.bar_g.glow_stop()
+
+    def _awake_glow(self):
+        if getattr(self, "_awake_on", False):
+            self.bar_g.glow_start(self.reduce_motion, palette="aurora", speed=0.012, strength=1.3)
+
     def _dock_handle(self, kind: str, d: dict) -> bool:
         """With the dock, everything Mickey shows is words and an icon in the bar: no capsules, cards, toasts, rings
         or frames over the screen. True = handled here."""
@@ -983,7 +1008,10 @@ class Overlay:
             self.entry.insert(0, d.get("text", ""))
             self.bar_status("", icon="idle")
             if d.get("run"):
-                self.root.after(700, self._submit)
+                self.root.after(1 if d.get("fast") else 700, self._submit)        # a short command runs now; a request can be read first
+            return True
+        if kind == "awake":
+            self._awake_show(bool(d.get("on")), int(d.get("ms", 0) or 0))
             return True
         if kind == "hide_bar":
             self.hide_bar()
@@ -1158,6 +1186,7 @@ class Overlay:
             return
         if on:
             self.bar_status("Starting the third eye…", icon="idle")
+        self._eye_starting = bool(on)
         fn(on)
 
     def _eye_event(self, d: dict):
@@ -1166,6 +1195,7 @@ class Overlay:
         if st == "dot":
             self._eye_dot(d)
             return
+        self._eye_starting = st == "starting"
         if st == "on":
             self._eye_on = True
             self._eye_close_dots()
@@ -1330,49 +1360,162 @@ class Overlay:
         self.entry.focus_set()
 
     MIC_TIP, MIC_READY = "Drag the mic up to keep listening, left for the third eye", "Release to keep listening"
-    EYE_READY = ("Release to turn the third eye on", "Release to turn the third eye off")
+    EYE_READY = ("Release for the third eye", "Release: third eye off")
+    GEAR_MIDDLE = "Up: listen · Left: third eye"
 
     def _mic_gestures(self, tag: str, cx: float, cy: float, d: float):
-        """The mic: a click talks (or turns listening off); dragged up it stays open without holding the mouse. The tip is
-        in the bar's own text area, and the button itself shows the way: a shadow of it rises, nothing else opens."""
-        c, U = self.bar_g.c, self._u
-        st = {"y0": 0, "x0": 0, "drag": False, "dir": None}
+        """The mic is a gear stick (gear.py). A click talks (or turns listening off). Held, it moves four ways through the
+        middle, as often as you like in one press, and what counts is where you let go: up keeps listening, down stops
+        that, left is the third eye, right turns it off, the middle changes nothing. The words are in the bar's own text."""
+        c = self.bar_g.c
         self._mic_geo, self._mic_tag = (cx, cy, d), tag
+        self._gear_drawn = (0, 0)                        # a fresh button is painted at home; a pull in progress moves it again
 
         def down(e):
-            st.update(y0=e.y_root, x0=e.x_root, drag=False, dir=None)
             self._cancel_tip()
+            self._gear_drop()
+            self._gear = GearStick(e.x_root, e.y_root, self._u(100) / 100)
 
-        def move(e):
-            rise, left = st["y0"] - e.y_root, st["x0"] - e.x_root
-            if not st["drag"] and max(rise, left) > U(10):
-                st["drag"], st["dir"] = True, ("up" if rise >= left else "left")
-                self._show_tip()
-            if st["drag"]:
-                if st["dir"] == "up":
-                    self._mic_ghost_pull(rise, rise >= U(34), "up")
-                    self._mic_tip_text(self.MIC_READY if rise >= U(34) else self.MIC_TIP)
-                else:
-                    self._mic_ghost_pull(left, left >= U(34), "left")
-                    self._mic_tip_text(self.EYE_READY[1 if getattr(self, "_eye_on", False) else 0] if left >= U(34) else self.MIC_TIP)
-
-        def up(e):
-            rise, left = st["y0"] - e.y_root, st["x0"] - e.x_root
-            moved = abs(e.x_root - st["x0"]) + abs(e.y_root - st["y0"])
-            self._hide_tip()
-            if st["drag"] and st["dir"] == "up" and rise >= U(34) and self._lock_state() == "off":
-                self._request_mode("listen")
-            elif st["drag"] and st["dir"] == "left" and left >= U(34):
-                self._request_eye(not getattr(self, "_eye_on", False))
-            elif not st["drag"] and moved < U(8):
-                self._mic_click()
-            st["drag"] = False
+        def leave(e):
+            c.configure(cursor="")
+            self._cancel_tip()
+            if getattr(self, "_gear", None) is None:
+                self._hide_tip()
 
         c.tag_bind(tag, "<ButtonPress-1>", down)
-        c.tag_bind(tag, "<B1-Motion>", move)
-        c.tag_bind(tag, "<ButtonRelease-1>", up)
-        c.tag_bind(tag, "<Enter>", lambda e: (c.configure(cursor="hand2"), self._tip_soon()))
-        c.tag_bind(tag, "<Leave>", lambda e: (c.configure(cursor=""), self._cancel_tip(), None if st["drag"] else self._hide_tip()))
+        def enter(e):                                    # (the button moving under a still hand counts as entering it)
+            c.configure(cursor="hand2")
+            if getattr(self, "_gear", None) is None:
+                self._tip_soon()
+
+        c.tag_bind(tag, "<Enter>", enter)
+        c.tag_bind(tag, "<Leave>", leave)
+        # moving and letting go belong to the whole bar, so a repaint in the middle of a pull can't lose your hand
+        c.bind("<ButtonRelease-1>", self._gear_up)
+
+    def _gear_does(self, slot):
+        """(what letting go here does, the words for it). None: nothing to do in this slot."""
+        listening, eye = self._lock_state() != "off", getattr(self, "_eye_on", False)
+        busy = getattr(self, "_eye_starting", False)
+        if slot == "up":
+            return (None, "Already listening") if listening else (lambda: self._request_mode("listen"), self.MIC_READY)
+        if slot == "down":
+            return (lambda: self._request_mode("off"), "Release to stop listening") if listening else (None, "Not listening all the time")
+        if slot == "left":
+            if busy:
+                return None, "The third eye is starting"
+            return (lambda: self._request_eye(not eye)), self.EYE_READY[1 if eye else 0]
+        if slot == "right":
+            return (lambda: self._request_eye(False), self.EYE_READY[1]) if eye or busy else (None, "The third eye is off")
+        return None, self.GEAR_MIDDLE
+
+    def _gear_move(self, e) -> bool:
+        """The hand moved. True while the mic is being pulled."""
+        gear = getattr(self, "_gear", None)
+        if gear is None or not gear.held:
+            return False
+        was, first = gear.slot, not gear.dragged
+        slot = gear.move(e.x_root, e.y_root)
+        if gear.dragged:
+            if first:
+                self._mic_ghost_stop()                   # the hint that shows the way has done its job
+                self._gear_t = time.monotonic()
+                self._gear_tick()
+            if first or slot != was:
+                self._gear_words(self._gear_does(slot)[1])
+        return True
+
+    def _gear_up(self, e):
+        gear = getattr(self, "_gear", None)
+        if gear is None or not gear.held:
+            return
+        gear.move(e.x_root, e.y_root)                    # where the hand really is now, even if the last move was skipped
+        slot = gear.release()
+        if not gear.dragged:
+            self._gear = None
+            self._hide_tip()
+            self._mic_click()
+            return
+        self._gear_words(None)
+        act = self._gear_does(slot)[0] if slot else None
+        if getattr(self, "_gear_job", None) is None:
+            self._gear_t = time.monotonic()
+            self._gear_tick()
+        if act is not None:
+            act()
+
+    def _gear_words(self, text):
+        self._gear_text = text
+        self._mic_hint = None
+        if self._placeholder and getattr(self, "_bar_q", None) is None:
+            self._set_placeholder(text)
+
+    def _gear_tick(self):
+        """The button follows the hand on a short spring, and springs home when you let go."""
+        self._gear_job = None
+        gear = getattr(self, "_gear", None)
+        if gear is None:
+            return
+        now = time.monotonic()
+        alive = gear.step(now - self._gear_t, instant=self.reduce_motion)
+        self._gear_t = now
+        try:
+            self._gear_paint(gear)
+        except tk.TclError:                              # the bar is going away
+            self._gear = None
+            return
+        if alive:
+            self._gear_job = self.root.after(12, self._gear_tick)
+        else:
+            self._gear_drop()
+
+    def _gear_paint(self, gear):
+        g, c = self.bar_g, self.bar_g.c
+        cx, cy, d = self._mic_geo
+        kx, ky = round(gear.kx), round(gear.ky)
+        ox, oy = self._gear_drawn
+        if (kx, ky) != (ox, oy):
+            for t in (self._mic_tag, "micglow"):
+                c.move(t, kx - ox, ky - oy)
+            self._gear_drawn = (kx, ky)
+        panel = "#%02x%02x%02x" % glassui.SOLID["light" if g.theme == "light" else "dark"]
+        ready = gear.slot is not None and self._gear_does(gear.slot)[0] is not None
+        r = d / 2
+        spots = ((0, 0, 0.22), (kx * 0.5, ky * 0.5, 0.75 if ready else 0.38))      # its socket, and the shadow between
+        items = c.find_withtag("gear")
+        if len(items) != 2:
+            c.delete("gear")
+            items = [c.create_oval(0, 0, 1, 1, outline="", tags=("ui", "gear")) for _ in spots]
+            c.tag_raise(self._mic_tag)
+            c.tag_raise("micglow")
+        for it, (dx, dy, a) in zip(items, spots):
+            c.coords(it, cx - r + dx, cy - r + dy, cx + r + dx, cy + r + dy)
+            c.itemconfigure(it, fill=glassui.mix(panel, self.lk.accent, a))
+        self._gear_nudge(max(0, kx))
+
+    def _gear_nudge(self, by: int):
+        """Pulled right, the button pushes the words along instead of sliding under them."""
+        c = self.bar_g.c
+        at = getattr(self, "_entry_xy", None)
+        if at is not None and c.find_withtag("entry"):
+            c.coords("entry", at[0] + by, at[1])
+
+    def _gear_drop(self):
+        """Forget the pull and put the button exactly home."""
+        j, self._gear_job = getattr(self, "_gear_job", None), None
+        if j is not None:
+            self.root.after_cancel(j)
+        self._gear = None
+        c = self.bar_g.c
+        ox, oy = getattr(self, "_gear_drawn", (0, 0))
+        if (ox or oy) and getattr(self, "_mic_tag", None):
+            for t in (self._mic_tag, "micglow"):
+                c.move(t, -ox, -oy)
+        self._gear_drawn = (0, 0)
+        c.delete("gear")
+        self._gear_nudge(0)
+        if getattr(self, "_gear_text", None):
+            self._gear_words(None)
 
     def _tip_soon(self, ms: int = 500):
         self._cancel_tip()
@@ -1391,6 +1534,8 @@ class Overlay:
     def _show_tip(self, ms: int = 0):
         """The words go in the bar's text area; a shadow of the mic button rises from the button itself."""
         self._tip_after = None
+        if getattr(self, "_gear", None) is not None:       # it is being pulled: the button is already showing the way
+            return
         if self._lock_state() != "off" or not self.bar.winfo_viewable() or getattr(self, "_bar_icon", "idle") != "idle":
             return
         self._mic_tip_text(self.MIC_TIP)
@@ -1418,13 +1563,8 @@ class Overlay:
         self._mic_ghost_stop()
         if getattr(self, "_mic_geo", None) is None:
             return
-        self._ghost_pull = None
         self._ghost_t = 0
         self._ghost_tick()
-
-    def _mic_ghost_pull(self, rise: float, ready: bool, direction: str = "up"):
-        """While you drag: the shadow follows your hand (up, or left for the third eye), as far as the bar's own frame allows."""
-        self._ghost_pull = (rise, ready, direction)
 
     def _ghost_tick(self):
         g = self.bar_g
@@ -1435,21 +1575,12 @@ class Overlay:
         cx, cy, d = geo
         panel = "#%02x%02x%02x" % glassui.SOLID["light" if g.theme == "light" else "dark"]
         c.delete("micghost")
-        pull = getattr(self, "_ghost_pull", None)
-        side = pull is not None and pull[2] == "left"
-        if pull is not None:
-            lift, a = min(pull[0], U(40)) * 0.5, (0.9 if pull[1] else 0.55)
-        else:
-            p = (self._ghost_t % 80) / 80.0
-            lift, a = (1 - (1 - p) ** 3) * d * 0.55, 0.6 * min(1.0, p * 5) * min(1.0, (1 - p) * 3)
-            self._ghost_t += 1
+        p = (self._ghost_t % 80) / 80.0
+        lift, a = (1 - (1 - p) ** 3) * d * 0.55, 0.6 * min(1.0, p * 5) * min(1.0, (1 - p) * 3)
+        self._ghost_t += 1
         r = d / 2
-        for k, (dy, al) in enumerate(((lift, a), (lift * 0.55, a * 0.45))):
-            col = glassui.mix(panel, self.lk.accent, al)
-            if side:
-                c.create_oval(cx - r - dy, cy - r, cx + r - dy, cy + r, fill=col, outline="", tags=("ui", "micghost"))
-            else:
-                c.create_oval(cx - r, cy - r - dy, cx + r, cy + r - dy, fill=col, outline="", tags=("ui", "micghost"))
+        for dy, al in ((lift, a), (lift * 0.55, a * 0.45)):
+            c.create_oval(cx - r, cy - r - dy, cx + r, cy + r - dy, fill=glassui.mix(panel, self.lk.accent, al), outline="", tags=("ui", "micghost"))
         c.tag_raise("micghost")
         c.tag_raise(self._mic_tag)                       # the real button stays on top of its own shadow
         self._ghost_job = self.root.after(16, self._ghost_tick)
@@ -1462,7 +1593,6 @@ class Overlay:
             except Exception:  # noqa: BLE001
                 pass
             self._ghost_job = None
-        self._ghost_pull = None
         try:
             self.bar_g.c.delete("micghost")
         except Exception:  # noqa: BLE001
@@ -1505,7 +1635,7 @@ class Overlay:
 
     def _set_placeholder(self, text: Optional[str] = None):
         self.entry.delete(0, "end")
-        self.entry.insert(0, text or getattr(self, "_status", "") or self._hint())
+        self.entry.insert(0, text or getattr(self, "_gear_text", None) or getattr(self, "_status", "") or self._hint())
         self.entry.configure(fg=self.lk.faint)
         self.entry.icursor(0)
         self._placeholder = True
