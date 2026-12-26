@@ -38,8 +38,14 @@ def _squeeze(name: str) -> str:
 
 def _windows() -> list:
     import comtypes.client
-    items = comtypes.client.CreateObject("Shell.Application", dynamic=True).NameSpace("shell:AppsFolder").Items()
-    return [(items.Item(i).Name, items.Item(i).Path) for i in range(items.Count)]
+    comtypes.CoInitialize()                      # this runs on a background thread: each one has to ask for it itself
+    try:
+        items = comtypes.client.CreateObject("Shell.Application", dynamic=True).NameSpace("shell:AppsFolder").Items()
+        rows = [(items.Item(i).Name, items.Item(i).Path) for i in range(items.Count)]
+        del items
+        return rows
+    finally:
+        comtypes.CoUninitialize()
 
 
 def _linux(dirs=None) -> list:
