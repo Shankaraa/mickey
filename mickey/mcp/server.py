@@ -88,6 +88,7 @@ TOOLS = [
 WINDOW_CHANGED = "The window changed. Observe again."
 SETTLE_QUIET_S = 0.25     # nothing changed for this long: the action had no visible effect (the old fixed wait)
 SETTLE_MAX_S = 2.0        # a spinner or a video never settles
+REUSE_S = 0.5             # an act within this long of the last read uses that read instead of reading again (as the loop does)
 
 
 def resume_path():
@@ -122,6 +123,7 @@ class McpServer:
         self.store = store                      # optional memory Store: tells the gate whether mickey knows the app
         self.last: Optional[Observation] = None
         self._last_action: Optional[Action] = None
+        self._last_ts = 0.0                     # when self.last was read (monotonic)
         # Once the user stops an MCP session it stays stopped: a client can't clear it, only the local app can
         # (clear_stop). The reason is kept so every later refusal can say why.
         self._stopped: Optional[str] = None
@@ -227,6 +229,7 @@ class McpServer:
     def _call(self, name: str, args: dict) -> dict:
         if name == "observe":
             self.last = self.observer.observe(force=True)
+            self._last_ts = time.monotonic()
             return self._text(screen_text(self.last))
         if name == "find":
             obs = self.last or self.observer.observe()
@@ -256,7 +259,10 @@ class McpServer:
         if fg is None or self.last.window is None or fg.handle != self.last.window.handle:
             self.last = None   # old ids belong to a window that isn't in front; the client must observe again
             return self._text(WINDOW_CHANGED, True)
-        before = self.observer.observe(fg, force=True)
+        if time.monotonic() - self._last_ts <= REUSE_S:
+            before = self.last          # read a moment ago (observe, or the screen an action answered with): use it
+        else:
+            before = self.observer.observe(fg, force=True)
         if before.window is None or before.window.handle != fg.handle:
             return self._text(WINDOW_CHANGED, True)
         # ids are per observation; re-find the target in the fresh read by its identity
@@ -377,6 +383,7 @@ class McpServer:
         after = self.observer.observe(before.window, force=True, shot=shot,
                                       shot_rect=before.window.rect if shot is not None and before.window else None)
         self.last = after
+        self._last_ts = time.monotonic()
         chk = verify(a, before, after)
         return self._text(f"{'ok' if chk.ok else 'no visible effect'} ({chk.how})\n{screen_text(after)}", not chk.ok)
 

@@ -133,3 +133,33 @@ class Settle(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Reuse(unittest.TestCase):
+    def _count_reads(self, s):
+        n = {"reads": 0}
+        orig = s.observer.observe
+        def counting(*a, **k):
+            n["reads"] += 1
+            return orig(*a, **k)
+        s.observer.observe = counting
+        return n
+
+    def test_an_act_right_after_observe_does_not_read_the_window_again_first(self):
+        s, p = _server([notes()])
+        p.focus_app = "notepad"
+        s._call("observe", {})
+        eid = next(e.id for e in s.last.elements if e.name == "Help")
+        n = self._count_reads(s)
+        s._call("act", {"type": "click", "target": eid})
+        self.assertEqual(n["reads"], 1)          # only the read after the click
+
+    def test_an_older_read_is_read_again_before_acting(self):
+        s, p = _server([notes()])
+        p.focus_app = "notepad"
+        s._call("observe", {})
+        eid = next(e.id for e in s.last.elements if e.name == "Help")
+        s._last_ts -= 1.0                        # as if Claude had thought for a second
+        n = self._count_reads(s)
+        s._call("act", {"type": "click", "target": eid})
+        self.assertEqual(n["reads"], 2)          # before and after

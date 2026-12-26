@@ -186,7 +186,8 @@ class WindowsPlatform(Platform):
         self._dispatch_thread: Optional[threading.Thread] = None
         self._last_phys_move: Optional[tuple[int, int]] = None
         self._auto = None
-        self.batched_reads = os.environ.get("MICKEY_UIA_BATCH", "1") != "0"   # read a window in one call (uia_batch.py)
+        self.batched_reads = os.environ.get("MICKEY_UIA_BATCH", "1") != "0"
+        self.fast_capture = os.environ.get("MICKEY_FAST_CAPTURE", "1") != "0"   # 0: always PIL's whole-desktop grab   # read a window in one call (uia_batch.py)
         self._walk_only: set[str] = set()   # apps whose batched read failed or timed out: walked instead
         self._own_rects: list[Rect] = []
         self._cursor_handles = {}
@@ -289,8 +290,15 @@ class WindowsPlatform(Platform):
         return self._cursor_handles.get(ci.hCursor, "custom")
 
     def capture(self, rect=None):
-        from PIL import ImageGrab
         r = rect or self.screen_rect()
+        if self.fast_capture:
+            try:
+                from .win_capture import grab_rect
+                return grab_rect(r.left, r.top, r.right, r.bottom)   # copies only this rectangle (about 3x faster)
+            except Exception as e:  # noqa: BLE001 -- PIL below is the proven path
+                log.info("fast capture failed (%s); using PIL from now on", e)
+                self.fast_capture = False
+        from PIL import ImageGrab
         return ImageGrab.grab(bbox=(r.left, r.top, r.right, r.bottom), all_screens=True)
 
     def own_window_rects(self) -> list[Rect]:

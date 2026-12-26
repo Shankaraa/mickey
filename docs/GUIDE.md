@@ -37,7 +37,7 @@ Windows and Linux installers, checked with a SHA-256 file and a build attestatio
 | **Opens what you name** | An `open` step goes straight to a web address or a known app from a short list (such as the calculator or File Explorer) in the browser you named, the one you use, or your default. Only http(s) addresses and that list: never a file path, a command or another kind of link. An address you didn't say yourself still asks before Enter |
 | **The third eye** *(experimental, off by default)* | Drag the mic left: your webcam tells Mickey roughly where you are looking, after a nine-dot calibration, and it learns more from your clicks. A hint for the model only ("the user is looking near …"), never a click target: on one laptop the error was about 235 px on a 1920 px screen. The bar says the camera is on and the pick gets a teal rim. Needs `pip install -e ".[eye]"` |
 | **The chat so far** | A small arrow above the bar raises the chat history; a click outside closes it, and a small lock keeps it open |
-| **Speed of thought** | A whole window is read in one accessibility request (on one laptop: Chrome 0.35 s instead of 0.83 s, File Explorer 0.52 s instead of 1.19 s, Calculator 0.12 s instead of 0.39 s). The first step is worked out while you read the plan, and after each action Mickey watches the screen and moves on when it is still, instead of waiting a fixed time. Off switches: `MICKEY_UIA_BATCH=0`, `MICKEY_SPECULATE=0` |
+| **Speed of thought** | A whole window is read in one accessibility request (on one laptop: Chrome 0.35 s instead of 0.83 s, File Explorer 0.52 s instead of 1.19 s, Calculator 0.12 s instead of 0.39 s). The first step is worked out while you read the plan, and after each action Mickey watches the screen and moves on when it is still, instead of waiting a fixed time. Screenshots copy only the window, not the whole desktop (about 3x faster on one laptop). Off switches: `MICKEY_UIA_BATCH=0`, `MICKEY_SPECULATE=0`, `MICKEY_FAST_CAPTURE=0` |
 | **Your language** *(experimental)* | Hindi, Tamil and 12 more: `mickey languages`. Accuracy with real speakers is not measured yet ([details](../docs/LANGUAGES.md)) |
 | **Knows the everyday shortcuts** | Built-in muscle memory: say "copy", "paste", "save", "new folder", "rename", "show the desktop", "snap this window left", "take a screenshot" or "right click here" and it is done at once, with no model and no screen read, only where the shortcut means that (Ctrl+B is bold in Word, not in a browser; terminals never get copy or paste). After a right-click, "copy" or "rename" closes the menu first. Anything that closes, deletes or locks still asks. The full list: `mickey shortcuts` |
 | **Gets faster with practice** *(experimental)* | Muscle memory: controls it clicks again and again become reflexes. Opt-in with `MICKEY_REFLEX=1` |
@@ -244,11 +244,12 @@ clear it on your computer (`mickey mcp-resume`).
 **Add it to Claude Desktop:** in its MCP settings, a server with the command `python` and the arguments `-m mickey mcp`, with
 `PYTHONPATH` set to your clone if Mickey isn't installed.
 
-**Measured (26 Dec 2026, one Windows 11 laptop, Calculator):** a client speaking the same stdio protocol as Claude asked for
-7 + 5. Starting the server took 1.6 s; reading the whole window took 0.13&ndash;0.21 s (83 controls); finding a button about
-0.01 s; each click about 0.8 s, including the visible pointer moving there and Mickey checking that the click worked. The
-display read 12. Asking for Alt+F4 was refused: "Needs the human". The client's own thinking time comes on top of this and
-depends on the model; it wasn't part of this test.
+**Measured (26 Dec 2026, one Windows 11 laptop, Calculator):** a client speaking the same stdio protocol as Claude pressed
+every Calculator button that does arithmetic (24 of 34; the other 10 open panels or move the window) and did five sums:
+7 + 5, 9 × 8, 100 ÷ 4, √81 and ±5, all right. Buttons Calculator had greyed out (after 1 ÷ 0) were refused as disabled,
+as they should be. A click, with the visible pointer moving there and Mickey checking that it worked, took a median
+0.78 s; reading the whole window about 0.13&ndash;0.5 s; finding a button about 0.01 s. "Copy" as a `command` and hovering
+both worked, and Alt+F4 was refused: "Needs the human". The client's own thinking time comes on top and depends on the model.
 
 **MCP or Mickey's own loop?** Through MCP a strong model like Claude plans every step, which helps on unfamiliar or tricky
 tasks, but each step costs a full model turn. Mickey's own loop is quicker for everyday tasks: it answers many steps from
