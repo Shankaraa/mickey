@@ -70,11 +70,11 @@ def hero(theme: str) -> Image.Image:
 
 
 def social() -> Image.Image:
-    """The repository's social card (1280 x 640): the pick in a blue glow, the title and the line."""
+    """The repository's social card (1280 x 640): the M pick in a blue glow, the title and the line."""
     t = T["light"]
     img = k.canvas(800, "light")
     k.glow_panel(img, (0, 0, W, 800), "light", r=0, centre=(W / 2, 250), rx=560, ry=260)
-    pk = gp.tight(250, "idle")
+    pk = gp.tight(250, "off")    # the logo: the white M on the black glass
     img.alpha_composite(pk, (W // 2 - 125, 60))
     _title(img, "light", 470)
     k.text(img, (W / 2, 520), TAGLINE, 44, t["ink"], "Regular", anchor="mt")
