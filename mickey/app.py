@@ -618,7 +618,7 @@ class App:
 
     # ------------------------------------------------------------------------------------------------ first run
     def _start_tour(self) -> bool:
-        """The first-run intro (M, pick, wake-up, then 'tap Ctrl twice'). False if it isn't shown."""
+        """The first run: Home, with Launch Mickey on it. Launch brings the bar and the introductions. False if it isn't shown."""
         if not self.tk_ui:
             return False
         try:
@@ -628,15 +628,63 @@ class App:
         except Exception as e:  # noqa: BLE001
             log.debug("intro unavailable: %s", e)
             return False
-        self.show_tour()
+        self.show_settings()
         return True
 
+    def launch(self) -> None:
+        """Launch Mickey, on Home: the bar comes up; the first time, it and the pick introduce themselves."""
+        from .ui import intro
+        if intro.needed():
+            self.show_tour()
+        elif hasattr(self.ui, "dock_show"):
+            self.ui.post("call", {"fn": self.ui.dock_show})
+
     def show_tour(self) -> None:
-        """Shows the intro (first run, or 'Show me around again' from the tray)."""
+        """The introductions: the Mickey bar says what its buttons are, then the Mickey pick arrives, then a note by the clock
+        says where the settings are. First launch, or 'Show me around again'."""
+        def make(root=None):
+            if self.tour is not None or not hasattr(self.ui, "bar_places"):
+                return
+            from .ui import bartour
+            try:
+                self.ui.no_tip = True
+                self.ui.dock_show()
+
+                def begin():
+                    try:
+                        self.tour = bartour.BarTour(self.ui.root, *self.ui.bar_places(), on_end=over, still=bool(self.ui.reduce_motion))
+                        self.tour.start()
+                    except Exception as e:  # noqa: BLE001
+                        log.warning("the bar's introduction failed: %s", e)
+                        over(True)
+                self.ui.root.after(650, begin)             # the bar has risen by then
+            except Exception as e:  # noqa: BLE001 -- the app works without the introductions
+                log.warning("introductions failed: %s", e)
+                self.tour = None
+
+        def over(finished: bool):
+            self.tour = None
+            if finished:
+                self._pick_tour()
+            else:
+                from .ui import intro
+                intro.mark_done()
+                self._where_i_live()
+        self.ui.post("call", {"fn": make})
+
+    def _where_i_live(self) -> None:
+        """After the introductions, once: the pick by the clock, which has the settings."""
+        if self.tray is not None:
+            self.tray.notify("I live here, by the clock",
+                             "Click my pick to ask me something. Right-click it for settings, voice and quitting. "
+                             "Can't see it? It is behind the little ^ arrow.")
+
+    def _pick_tour(self) -> None:
+        """The pick's own entrance (ui/intro.py)."""
         def make(root=None):
             from .ui import intro
             try:
-                self.tour = intro.Tour(self.ui.root, on_end=lambda: setattr(self, "tour", None))
+                self.tour = intro.Tour(self.ui.root, on_end=lambda: (setattr(self, "tour", None), self._where_i_live()))
                 self.tour.start()
             except Exception as e:  # noqa: BLE001 -- the app works without the intro
                 log.warning("intro failed: %s", e)
@@ -656,11 +704,16 @@ class App:
         except Exception as e:  # noqa: BLE001
             log.warning("could not apply the new settings: %s", e)
 
-    def show_settings(self) -> None:
+    def show_settings(self, section: str = "Home") -> None:
+        """Home and settings: one window, Home first."""
         def make(root=None):
             from .ui import settings
             try:
-                settings.open(self.ui.root, on_saved=self.reload_settings)
+                old = getattr(self, "_home", None)
+                if old is not None:
+                    old.close()
+                self._home = settings.open(self.ui.root, on_saved=self.reload_settings, section=section, on_launch=self.launch,
+                                           on_tour=self.show_tour, running=lambda: bool(getattr(self.ui, "docked", False)))
             except Exception as e:  # noqa: BLE001
                 log.warning("settings window failed: %s", e)
         self.ui.post("call", {"fn": make})
@@ -1439,6 +1492,7 @@ class App:
     # ------------------------------------------------------------------------------------------------ run
     def run(self) -> int:
         if send_control({"op": "status"}, timeout=0.5):
+            send_control({"op": "settings"}, timeout=2.0)     # opened again from the Start menu: show something, it is running
             print("mickey is already running. Use `mickey toggle` or the hotkey.")
             return 1
         self._sock_thread = threading.Thread(target=self._serve, daemon=True, name="control")

@@ -81,7 +81,7 @@ class NewSections(unittest.TestCase):
 
     def test_every_section_has_something_to_show(self):
         for name in settings.SECTIONS:
-            self.assertTrue(settings.FIELDS.get(name) or settings.PAGES.get(name), name)
+            self.assertTrue(name == "Home" or settings.FIELDS.get(name) or settings.PAGES.get(name), name)      # Home draws itself
 
     def test_env_switches_go_to_the_env_file_only_when_changed(self):
         self.assertFalse(settings.env_value("MICKEY_REFLEX", "env_off"))

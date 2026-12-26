@@ -768,6 +768,7 @@ class Overlay:
         g._clickable("lockbtn", self._lock_click)
         acx = lcx - d + U(2)                                  # the curtain's arrow, inside the field
         self.curtain.draw_arrow(acx, cy, d)
+        self._spots = {"mic": (mcx, cy, d), "curtain": (acx, cy, d), "lock": (lcx, cy, d), "send": (scx, cy, d)}
         ex = mcx + d / 2 + U(10)
         ew = int(acx - d / 2 - U(4) - ex)
         eh = self._line(self.f_bar) + U(6)
@@ -872,7 +873,15 @@ class Overlay:
             self.show_bar(0, 0)
         if first:
             self._keep_on_top()
-            self.root.after(2500, lambda: self._show_tip(5000))        # once, so the drag-up is discovered
+            if not getattr(self, "no_tip", False):         # the introduction says it better
+                self.root.after(2500, lambda: self._show_tip(5000))    # once, so the drag-up is discovered
+
+    def bar_places(self) -> tuple:
+        """Where the bar and its buttons are on the screen, for its introduction (ui/bartour.py): the box, and name -> (x, y, size)."""
+        X, Y = self.bar.winfo_rootx(), self.bar.winfo_rooty()
+        x, y = self.bar_g.panel_xy()
+        w, h = self.bar_g.size
+        return (x, y, w, h), {k: (int(X + cx), int(Y + cy), int(d)) for k, (cx, cy, d) in self._spots.items()}
 
     def _keep_on_top(self):
         """Other always-on-top windows (a video, a game launcher) can cover it: put it back in front every second.

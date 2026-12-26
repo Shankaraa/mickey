@@ -15,6 +15,7 @@ from ..core.log import get_logger
 log = get_logger("ui.tray")
 
 ASK, VOICE, TOUR, QUIT, SETTINGS = 1, 2, 3, 4, 5
+WM_NOTE = 0x8002                       # our own message: show the note that is waiting
 
 
 class Tray:
@@ -24,6 +25,7 @@ class Tray:
         self.on_ask, self.on_quit, self.on_voice, self.voice_on, self.on_tour = on_ask, on_quit, on_voice, voice_on, on_tour
         self.on_settings = on_settings
         self._tid = 0
+        self._note: Optional[tuple] = None
         self._thread: Optional[threading.Thread] = None
 
     def menu_items(self) -> list[tuple[int, str]]:
@@ -32,7 +34,7 @@ class Tray:
         if self.on_voice is not None:
             items.append((VOICE, "Stop listening for “Mickey”" if self.voice_on() else "Listen for “Mickey”"))
         if self.on_settings is not None:
-            items.append((SETTINGS, "Settings"))
+            items.append((SETTINGS, "Home and settings"))
         if self.on_tour is not None:
             items.append((TOUR, "Show me around again"))
         items += [(0, ""), (QUIT, "Quit Mickey")]
@@ -53,6 +55,14 @@ class Tray:
         self._thread.start()
         ready.wait(3)
         return bool(res.get("ok"))
+
+    def notify(self, title: str, text: str) -> bool:
+        """A Windows notification from the pick by the clock. Clicking it opens Home and settings."""
+        if not self._tid:
+            return False
+        import ctypes
+        self._note = (title[:63], text[:255])
+        return bool(ctypes.windll.user32.PostThreadMessageW(self._tid, WM_NOTE, 0, 0))
 
     def stop(self) -> None:
         if self._tid:
@@ -118,6 +128,8 @@ class Tray:
                 if msg == WM_APP_TRAY:
                     if l == WM_LBUTTONUP:
                         self.choose(ASK)
+                    elif l == 0x0405:                   # NIN_BALLOONUSERCLICK: the notification was clicked
+                        self.choose(SETTINGS)
                     elif l in (WM_RBUTTONUP, WM_CONTEXTMENU):
                         menu(hwnd)
                     return 0
@@ -148,6 +160,12 @@ class Tray:
         msg = wintypes.MSG()
         try:
             while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+                if msg.message == WM_NOTE and not msg.hWnd and self._note:
+                    nid.szInfoTitle, nid.szInfo = self._note
+                    nid.uFlags, nid.dwInfoFlags, nid.hBalloonIcon = 0x10, 0x04 | 0x20, hicon     # NIF_INFO; our own large icon
+                    shell32.Shell_NotifyIconW(1, ctypes.byref(nid))                              # NIM_MODIFY
+                    nid.uFlags, self._note = NIF_MESSAGE | NIF_ICON | NIF_TIP, None
+                    continue
                 user32.TranslateMessage(ctypes.byref(msg))
                 user32.DispatchMessageW(ctypes.byref(msg))
         finally:

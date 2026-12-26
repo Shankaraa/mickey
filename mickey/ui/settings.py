@@ -1,4 +1,5 @@
-"""Settings: the brain (which model, where, the key, a connection test), how you call Mickey, voice, the third eye and its
+"""Home and settings, one window. Home is what you see after installing: Launch Mickey, whether its brain is set up, and the
+places people need first. The rest: the brain (which model, where, the key, a connection test), how you call Mickey, voice, the third eye and its
 calibration, memory, speed, privacy, folders, connectors (MCP), a short manual, how to contribute, and how to support Mickey.
 
 Drawn on Workstream 2's frosted glass (glasswin, glassui), like the chat bar and the cards: no box behind anything, the
@@ -21,7 +22,7 @@ from ..core.log import get_logger
 
 log = get_logger("ui.settings")
 
-SECTIONS = ("Brain", "Calling Mickey", "Voice", "Third eye", "Memory", "Speed", "Privacy & safety", "Folders",
+SECTIONS = ("Home", "Brain", "Calling Mickey", "Voice", "Third eye", "Memory", "Speed", "Privacy & safety", "Folders",
             "Connectors", "How to use", "Contribute", "Support")
 
 REPO = "https://github.com/Shankaraa/mickey"
@@ -283,12 +284,35 @@ def open_folder(path: Path) -> None:
 
 
 # ======================================================================================================== the window
-def open(root, on_saved: Optional[Callable[[], None]] = None, theme: Optional[str] = None):  # noqa: A001
-    return Settings(root, on_saved, theme)
+def open(root, on_saved: Optional[Callable[[], None]] = None, theme: Optional[str] = None, section: str = "Home",  # noqa: A001
+         on_launch: Optional[Callable[[], None]] = None, on_tour: Optional[Callable[[], None]] = None,
+         running: Callable[[], bool] = lambda: True):
+    """`on_launch` puts the Mickey bar on the screen, `on_tour` plays the introductions again, `running` says whether the bar is there."""
+    return Settings(root, on_saved, theme, section, on_launch, on_tour, running)
+
+
+def brain_ready(values: dict, has_key: bool) -> tuple:
+    """(is there a model to think with, one plain sentence about it)"""
+    from ..core.providers import PROVIDERS
+    from .welcome import NICE
+    name = values.get("provider") or provider_of(values.get("llm.base_url", ""))
+    p = PROVIDERS.get(name)
+    nice = NICE.get(name, (name.title(),))[0] if name != "custom" else "your own server"
+    if p is not None and p.local:
+        return True, f"Its brain runs on this computer ({nice})."
+    if has_key or name == "custom":
+        return True, f"Its brain is {nice}. All set."
+    return False, "It has no brain yet: pick a model and add a key."
+
+
+# Home's shortcuts: (what it says, what it is for, the section it opens)
+QUICK = (("Brain", "Which AI it thinks with", "Brain"), ("Voice", "How it listens", "Voice"),
+         ("Calling Mickey", "Ctrl twice, shortcuts", "Calling Mickey"), ("How to use", "A two-minute manual", "How to use"))
 
 
 class Settings:
-    def __init__(self, root, on_saved=None, theme: Optional[str] = None):
+    def __init__(self, root, on_saved=None, theme: Optional[str] = None, section: str = "Home", on_launch=None, on_tour=None,
+                 running=lambda: True):
         import tkinter as tk
 
         from PIL import Image
@@ -298,12 +322,13 @@ class Settings:
 
         self.tk, self.Image, self.bt, self.gu = tk, Image, brandtype, glassui
         self.on_saved = on_saved
+        self.on_launch, self.on_tour, self.running = on_launch, on_tour, running
         self.theme = theme or ("dark" if system_is_dark() else "light")
         self.lk = glassui.look(self.theme)
         self.values = current()
         self.values["key"] = ""                      # never shown back; typing replaces it
         self.has_key = bool(current().get("key"))
-        self.section = SECTIONS[0]
+        self.section = section if section in SECTIONS else SECTIONS[0]
         self.note = ""
         s = self.s = max(1.0, root.winfo_fpixels("1i") / 96.0)
         self.f = brandtype.family()
@@ -357,7 +382,8 @@ class Settings:
         # header: Mickey's lettering, then "Settings"
         word = self.bt.wordmark(px(34), (lk.accent, lk.accent2) if self.theme == "dark" else ("#2660de", "#162c6e"))
         g.image(S + px(28), S + px(22), word)
-        g.text(S + px(28) + word.width + px(12), S + px(30), "Settings", (f, 18, "bold"), lk.text)
+        if self.section != "Home":
+            g.text(S + px(28) + word.width + px(12), S + px(30), "Settings", (f, 18, "bold"), lk.text)
         g.icon_button(S + self.w - px(34), S + px(38), px(30), "close", 9, self.close)
         # the sections, as words; the current one in blue with a small blue mark (no box)
         y = S + px(98)
@@ -373,6 +399,9 @@ class Settings:
         cx = S + px(214)
         g.c.create_line(cx - px(22), S + px(92), cx - px(22), S + self.h - px(84), fill=self.gu.mix(lk.subtle, lk.text, 0.2),
                         width=1, tags=("ui",), stipple="gray50")
+        if self.section == "Home":
+            self.home(cx)
+            return
         g.text(cx, S + px(88) - px(24), self.section, (f, 16, "bold"), lk.text)
         if self.section == "Brain":
             self.provider_chips(cx, S + px(104))
@@ -392,6 +421,46 @@ class Settings:
                    width=self.w - px(470))
         left = g.button(S + self.w - px(36), S + self.h - px(70), px(110), px(38), "Save", (f, 11, "bold"), self.save, primary=True)
         g.text_button(left - px(8), S + self.h - px(70), px(38), "Cancel", (f, 11), self.close)
+
+    def home(self, x) -> None:
+        """The launch pad: the pick, one big button, whether it is ready, and the places people need first."""
+        g, lk, px, S, f = self.g, self.lk, self.px, self.gu.SHADOW, self.f
+        right = S + self.w - px(36)
+        mid = (x + right) // 2
+        d = px(150)
+        pick = self.Image.open(Path(__file__).resolve().parent / "icons" / "welcome_pick.png").convert("RGBA")
+        g.image(mid, S + px(64), pick.resize((d, d), self.Image.LANCZOS), anchor="n")
+        g.text(mid, S + px(226), "Hi, I'm Mickey.", (f, 22, "bold"), lk.text, anchor="n")
+        g.text(mid, S + px(262), "Say it or type it, and I do it on your screen.", (f, 11), lk.subtle, anchor="n")
+        up = bool(self.running())
+        w = px(210)
+        g.button(mid + w // 2, S + px(300), w, px(50), "Show me around" if up else "Launch Mickey", (f, 14, "bold"),
+                 self.tour if up else self.launch, primary=True)
+        ok, words = brain_ready(self.values, self.has_key)
+        note = ("Mickey is running: the bar at the bottom of your screen. " if up and ok else "") + words
+        item = g.text(mid, S + px(364), note, (f, 10), lk.subtle if ok else lk.accent, anchor="n", width=right - x, tags=("brainline",))
+        g.c.itemconfigure(item, justify="center")
+        if not ok:
+            g._clickable("brainline", lambda: self.go("Brain"))
+        gap, y = px(12), S + px(420)
+        cw, ch = (right - x - gap) // 2, px(62)
+        for i, (title, what, section) in enumerate(QUICK):
+            bx, by = x + (i % 2) * (cw + gap), y + (i // 2) * (ch + gap)
+            tag = g._tag()
+            g.image(bx, by, self.gu.pill_button(cw, ch, self.theme, False), tags=(tag,))
+            g.text(bx + px(26), by + px(12), title, (f, 11, "bold"), lk.text, tags=(tag,))
+            g.text(bx + px(26), by + px(33), what, (f, 9), lk.subtle, tags=(tag,))
+            g._clickable(tag, lambda s=section: self.go(s))
+
+    def launch(self) -> None:
+        self.close()
+        if self.on_launch:
+            self.on_launch()
+
+    def tour(self) -> None:
+        self.close()
+        if self.on_tour:
+            self.on_tour()
 
     def provider_chips(self, x, y) -> None:
         from ..core.providers import PROVIDERS

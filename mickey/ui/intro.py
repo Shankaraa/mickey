@@ -4,7 +4,7 @@
     2. The black glass pick fades in behind it.
     3. The M flows into the lens (it overshoots a little and settles, like something liquid).
     4. Workstream 2's wake-up clip plays: the M melts into the mic and the light blooms.
-    5. "Tap Ctrl twice to call me. Try it now." The two keys pulse in turn, and it waits.
+    5. "I'm the Mickey pick. I point, click and type for you. Tap Ctrl twice to call me. Try it now." The two keys pulse in turn, and it waits.
     6. When you do it, the intro steps aside and the floating chat opens where you are.
 
 It lives in the overlay's own Tk root (one Tk per process), drawn in the website's palette. Nothing here touches the
@@ -97,7 +97,7 @@ class Tour:
         self.waiting = False
         self.root = root
         s = self.s = max(1.0, root.winfo_fpixels("1i") / 96.0)
-        self.W, self.H = int(520 * s), int(660 * s)
+        self.W, self.H = int(520 * s), int(690 * s)
         sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
         x, y = (sw - self.W) // 2, max(0, (sh - self.H) // 2 - int(20 * s))
         self.k = 1.25 * s                                          # the clip is 196x240; shown a little bigger
@@ -182,6 +182,7 @@ class Tour:
         """'Meet Mickey', then 'Tap Ctrl twice to call me.', the keys, 'Try it now.' and the other ways in."""
         Image, bt, s, c = self.Image, self.bt, self.s, self.c
         lines = [bt.meet_mickey(int(46 * s), c, halo=self.halo),
+                 bt.text("I'm the Mickey pick. I point, click and type for you.", int(16 * s), "#c8ccd2" if self.dark else c["sub"], halo=self.halo),
                  bt.text("Tap Ctrl twice to call me.", int(22 * s), self.ink, "SemiBold", halo=self.halo)]
         sub = "#c8ccd2" if self.dark else c["sub"]
         tail = [bt.text("Try it now.", int(17 * s), c["g1"] if self.dark else c["g2"], "SemiBold", halo=self.halo),
