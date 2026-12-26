@@ -1024,7 +1024,7 @@ def cmd_doctor(a) -> int:
     line(ocr is not None, f"OCR engine ({type(ocr).__name__ if ocr else 'none'})",
          "Run `pip install rapidocr-onnxruntime` (or install tesseract) so mickey can read text in older apps "
          "without accessibility support.")
-    env_var = "MICKEY_LLM_API_KEY" if os.environ.get("MICKEY_LLM_API_KEY") else cfg.llm.api_env_var
+    env_var = "MICKEY_LLM_API_KEY" if os.environ.get("MICKEY_LLM_API_KEY") else cfg.llm.api_key_env
     local = any(h in cfg.llm.base_url for h in ("localhost", "127.0.0.1", "0.0.0.0"))
     if local and not env_var:
         line(True, f"LLM key (not needed for {cfg.llm.base_url})")

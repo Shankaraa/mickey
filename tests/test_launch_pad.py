@@ -114,6 +114,17 @@ class Note(unittest.TestCase):
         self.assertFalse(Tray(on_ask=lambda: None, on_quit=lambda: None).notify("a", "b"))
 
 
+class Doctor(unittest.TestCase):
+    def test_the_key_it_looks_for_is_a_real_setting(self):
+        """`mickey doctor` stopped with an AttributeError on a misspelt setting whenever the general key wasn't set."""
+        import re
+        from pathlib import Path
+        from mickey.core.config import LLMConfig
+        src = (Path(__file__).resolve().parents[1] / "mickey" / "cli.py").read_text(encoding="utf-8")
+        for name in set(re.findall(r"cfg\.llm\.(\w+)", src)):
+            self.assertTrue(hasattr(LLMConfig(), name), name)
+
+
 if __name__ == "__main__":
     os.environ.setdefault("MICKEY_HOME", tempfile.mkdtemp())
     unittest.main()
