@@ -22,7 +22,7 @@ from ..core.log import get_logger
 
 log = get_logger("ui.settings")
 
-SECTIONS = ("Home", "Brain", "Calling Mickey", "Voice", "Third eye", "Memory", "Speed", "Privacy & safety", "Folders",
+SECTIONS = ("Home", "Brain", "Personality", "Calling Mickey", "Voice", "Third eye", "Memory", "Speed", "Privacy & safety", "Folders",
             "Connectors", "How to use", "Contribute", "Support")
 
 REPO = "https://github.com/Shankaraa/mickey"
@@ -39,6 +39,9 @@ FIELDS = {
     ],
     "Folders": [
         ("files.save_dir", "Save new files in", "When you ask Mickey to save something and name no folder.", "folder"),
+    ],
+    "Personality": [
+        ("ui.pick_style", "How the Mickey pick talks", "The words next to your pointer. The Mickey bar always speaks plainly.", "styles"),
     ],
     "Calling Mickey": [
         ("ui.double_tap_ctrl", "Tap Ctrl twice", "Calls Mickey from anywhere.", "toggle"),
@@ -365,7 +368,7 @@ class Settings:
             y += px(74)                               # the provider chips
         for key, label, hint, kind in self.rows():
             self.layout.append((key, label, hint, kind, y))
-            y += px(84) if kind in TEXT_ROWS else px(64)
+            y += px(84) if kind in TEXT_ROWS else px(400) if kind == "styles" else px(64)
 
         def decorate(img):
             for key, label, hint, kind, yy in self.layout:
@@ -486,6 +489,9 @@ class Settings:
         g, lk, px, f, S = self.g, self.lk, self.px, self.f, self.gu.SHADOW
         tk = self.tk
         right = S + self.w - px(36)
+        if kind == "styles":
+            self.styles(x, right, key, hint, y)
+            return
         if kind in ("toggle", "toggle_not") + ENV_KINDS:
             g.text(x, y, label, (f, 11, "bold"), lk.text)
             g.text(x, y + px(22), hint, (f, 9), lk.subtle, width=self.w - px(360))
@@ -613,6 +619,27 @@ class Settings:
                 self.values[k] = e.get()
             except Exception:  # noqa: BLE001
                 pass
+
+    def styles(self, x, right, key, hint, y) -> None:
+        """One button per personality: its name, what it is like, and what it really says. The chosen one is blue."""
+        from . import attitude
+        g, lk, px, f = self.g, self.lk, self.px, self.f
+        g.text(x, y, hint, (f, 10), lk.subtle, width=right - x)
+        cur = attitude.of(self.values.get(key, ""))
+        yy, h = y + px(34), px(62)
+        for name, (label, what) in attitude.STYLES.items():
+            on, tag = name == cur, g._tag()
+            g.image(x, yy, self.gu.pill_button(right - x, h, self.theme, on), tags=(tag,))
+            item = g.text(x + px(26), yy + px(11), label, (f, 12, "bold"), "#ffffff" if on else lk.text, tags=(tag,))
+            g.text(g.c.bbox(item)[2] + px(12), yy + px(13), what, (f, 10), "#ffffff" if on else lk.subtle, tags=(tag,))
+            g.text(x + px(26), yy + px(34), attitude.sample(name), (f, 10), "#ffffff" if on else lk.text, tags=(tag,))
+            g._clickable(tag, lambda n=name: self.choose_style(key, n))
+            yy += h + px(9)
+
+    def choose_style(self, key: str, name: str) -> None:
+        self.collect()
+        self.values[key] = name
+        self.render()
 
     def flip(self, key: str) -> None:
         self.collect()

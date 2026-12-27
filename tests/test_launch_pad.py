@@ -44,7 +44,8 @@ def _app(needed=True):
             d["fn"]()
     ui = SimpleNamespace(root=SimpleNamespace(after=lambda ms, fn: fn()), post=post, dock_show=lambda: log.append("bar up"),
                          bar_places=lambda: ((0, 0, 9, 9), {}), reduce_motion=False)
-    app = SimpleNamespace(ui=ui, tour=None, tk_ui=True, tray=SimpleNamespace(notify=lambda t, m: log.append(("note", t, m))), log=log)
+    app = SimpleNamespace(ui=ui, tour=None, tk_ui=True, tray=SimpleNamespace(notify=lambda t, m: log.append(("note", t, m))), log=log,
+                          cfg=SimpleNamespace(ui=SimpleNamespace(pick_style="friendly")))
     for n in ("launch", "show_tour", "_pick_tour", "_where_i_live", "_start_tour"):
         setattr(app, n, (lambda f: lambda *a: f(app, *a))(getattr(App, n)))
     app.show_settings = lambda section="Home": log.append(("window", section))
@@ -69,7 +70,7 @@ class Launch(unittest.TestCase):
                 s.on_end(finished)
 
         class Pick:
-            def __init__(s, root, on_end):
+            def __init__(s, root, on_end, hello=""):
                 s.on_end = on_end
 
             def start(s):

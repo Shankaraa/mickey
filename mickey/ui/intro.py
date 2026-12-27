@@ -29,6 +29,9 @@ MARKER = "intro.done"
 M_IN, PICK_IN, MERGE, CLIP_START = 0.0, 0.9, 1.7, 2.9
 
 
+HELLO = "I'm the Mickey pick. I point, click and type for you."
+
+
 def marker_path() -> Path:
     from ..core.log import data_dir
     return data_dir() / MARKER
@@ -81,7 +84,8 @@ class Tour:
     layered window on Windows). Words get a soft glow in the opposite colour instead of a panel, so they read on any
     wallpaper. Without a layered window (Linux) the same frames are shown on the page colour."""
 
-    def __init__(self, root, on_end: Optional[Callable[[], None]] = None, dark: Optional[bool] = None):
+    def __init__(self, root, on_end: Optional[Callable[[], None]] = None, dark: Optional[bool] = None,
+                 hello: str = HELLO):
         from PIL import Image
 
         from . import brandtype, layered
@@ -93,6 +97,7 @@ class Tour:
         self.ink = "#ffffff" if self.dark else "#1f1f1f"
         self.halo = "#000000" if self.dark else "#ffffff"
         self.on_end = on_end
+        self.hello = hello                       # how the pick introduces itself, in the style chosen in Settings
         self.ended = False
         self.waiting = False
         self.root = root
@@ -182,7 +187,7 @@ class Tour:
         """'Meet Mickey', then 'Tap Ctrl twice to call me.', the keys, 'Try it now.' and the other ways in."""
         Image, bt, s, c = self.Image, self.bt, self.s, self.c
         lines = [bt.meet_mickey(int(46 * s), c, halo=self.halo),
-                 bt.text("I'm the Mickey pick. I point, click and type for you.", int(16 * s), "#c8ccd2" if self.dark else c["sub"], halo=self.halo),
+                 bt.text(self.hello, int(16 * s), "#c8ccd2" if self.dark else c["sub"], halo=self.halo),
                  bt.text("Tap Ctrl twice to call me.", int(22 * s), self.ink, "SemiBold", halo=self.halo)]
         sub = "#c8ccd2" if self.dark else c["sub"]
         tail = [bt.text("Try it now.", int(17 * s), c["g1"] if self.dark else c["g2"], "SemiBold", halo=self.halo),

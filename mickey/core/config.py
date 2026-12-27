@@ -102,6 +102,7 @@ class UIConfig:
     double_tap_ctrl: bool = True         # tap Ctrl twice to call Mickey (Windows; see mickey/ui/doubletap.py)
     hand_gestures: bool = True           # with the third eye on: open palm = stop, swipe = scroll, pinch = click what you look at
     pick_pointer: bool = True            # while Mickey runs, your pointer is the pick (Windows; restored when it quits)
+    pick_style: str = "friendly"         # how the Mickey pick talks: friendly | professional | genz | cheeky | calm (mickey/ui/attitude.py)
     tray: bool = True                   # the pick by the clock: click to ask, right-click for the menu (Windows)
     shell: str = "auto"                  # auto | tk | terminal
     theme: str = "auto"                  # auto | dark | light

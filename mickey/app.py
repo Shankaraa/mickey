@@ -682,9 +682,10 @@ class App:
     def _pick_tour(self) -> None:
         """The pick's own entrance (ui/intro.py)."""
         def make(root=None):
-            from .ui import intro
+            from .ui import attitude, intro
             try:
-                self.tour = intro.Tour(self.ui.root, on_end=lambda: (setattr(self, "tour", None), self._where_i_live()))
+                self.tour = intro.Tour(self.ui.root, on_end=lambda: (setattr(self, "tour", None), self._where_i_live()),
+                                       hello=attitude.say(self.cfg.ui.pick_style, intro.HELLO))
                 self.tour.start()
             except Exception as e:  # noqa: BLE001 -- the app works without the intro
                 log.warning("intro failed: %s", e)
@@ -1019,7 +1020,20 @@ class App:
     def _say_at_pointer(self, text: str, state: str = "listening", ms: int = 0) -> None:
         """The pointer is Mickey and talks in the first person, next to your mouse arrow. (The bar is the remote control.)"""
         if self.tk_ui:
-            self.ui.post("pointer", {"text": text, "state": state, "ms": ms})
+            from .ui import attitude
+            self.ui.post("pointer", {"text": attitude.say(self.cfg.ui.pick_style, text), "state": state, "ms": ms})
+
+    def _pick_ends(self, r) -> None:
+        """A job that took a moment is over: the pick says so in its own style. Quick commands, stops and refusals stay quiet."""
+        if not isinstance(r, dict) or not r.get("steps") or str(r.get("summary", "")).startswith(("Stopped", "Cancel")):
+            return
+        ok = bool(r.get("ok"))
+        if ok and r.get("ms", 0) < 2000:
+            return
+        from .ui import attitude
+        text = attitude.line(self.cfg.ui.pick_style, "done" if ok else "failed")
+        if text:
+            self._say_at_pointer(text, "done" if ok else "error", ms=2200)
 
     def _words_so_far(self, text: str, always: bool) -> None:
         """Live transcription. What YOU say is written in the Mickey bar as you say it; the pointer only ever carries what
@@ -1266,6 +1280,7 @@ class App:
             self._active_window = None
             self.state = "idle"   # whatever happened, the hotkey must open the bar again
             self.ui.post("idle", {})
+            self._pick_ends(r)
         return None
 
     def stop(self) -> None:
