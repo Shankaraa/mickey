@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import functools
 import os
+import sys
 from pathlib import Path
 from typing import Optional
 
@@ -24,26 +25,34 @@ def _rgb(c: str) -> tuple:
 @functools.lru_cache(maxsize=64)
 def font(px: int, weight: str = "Regular"):
     """Bahnschrift at `px` pixels; weight "Regular", "SemiBold" or "Bold"."""
-    for f in _FILES:
-        if os.path.exists(f):
-            ft = ImageFont.truetype(f, px)
-            if f.endswith("bahnschrift.ttf"):
-                try:
-                    ft.set_variation_by_name(weight)
-                except Exception:  # noqa: BLE001
-                    pass
-                return ft
-            if weight != "Regular":
-                for b in _BOLD_FALLBACK:
-                    if os.path.exists(b):
-                        return ImageFont.truetype(b, px)
+    from . import fonts
+    path = fonts.find(*_FILES)
+    if path is not None:
+        ft = ImageFont.truetype(path, px)
+        if os.path.basename(path).lower() == "bahnschrift.ttf":
+            try:
+                ft.set_variation_by_name(weight)
+            except Exception:  # noqa: BLE001
+                pass
             return ft
+        if weight != "Regular":
+            bold = fonts.find(*_BOLD_FALLBACK)
+            if bold is not None:
+                return ImageFont.truetype(bold, px)
+        return ft
     return ImageFont.load_default()
 
 
 def family() -> str:
     """The Tk font family name for the same type (for Tk text that can't be an image, like a text field)."""
-    return "Bahnschrift" if os.path.exists(_FILES[0]) else "Segoe UI"
+    from . import fonts
+    if fonts.find("bahnschrift.ttf"):
+        return "Bahnschrift"
+    if sys.platform == "win32":
+        return "Segoe UI"
+    if sys.platform == "darwin":
+        return "Helvetica Neue"
+    return "DejaVu Sans"
 
 
 def text(s: str, px: int, colour: str, weight: str = "Regular", halo: Optional[str] = None) -> Image.Image:

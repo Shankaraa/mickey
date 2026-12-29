@@ -30,7 +30,8 @@ LIGHT = dict(page="#ffffff", panel="#f0f3f8", line="#e2e6ec", ink="#1f1f1f", sub
              g1="#4e8df5", g2="#2660de", g3="#162c6e")
 DARK = dict(page="#0d1117", panel="#181d26", line="#343a48", ink="#e8eaed", sub="#a0a6ae", faint="#7c828c",
             g1="#8ab4f8", g2="#6496f0", g3="#bed2ff")
-FONT = ("Segoe UI Variable Display", "Segoe UI", "Helvetica")
+FONT = ("Segoe UI Variable Display", "Segoe UI", "Inter", "Ubuntu", "Cantarell", "Noto Sans", "DejaVu Sans",
+        "Liberation Sans", "Helvetica")
 
 
 @dataclass
@@ -96,11 +97,9 @@ def system_is_dark() -> bool:
 
 
 def _font_file() -> Optional[str]:
-    for f in (r"C:\Windows\Fonts\SegUIVar.ttf", r"C:\Windows\Fonts\segoeuib.ttf",
-              "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
-        if os.path.exists(f):
-            return f
-    return None
+    from . import fonts
+    return fonts.find("SegUIVar.ttf", "segoeuib.ttf", "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf",
+                      "NotoSans-Bold.ttf", "FreeSansBold.ttf")
 
 
 def _font(size: int):

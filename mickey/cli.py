@@ -334,6 +334,15 @@ def cmd_wake(a) -> int:
     return 0
 
 
+def voice_example() -> str:
+    """A spoken request using an app that actually exists on this OS (Notepad is Windows-only)."""
+    if sys.platform == "win32":
+        return "open Notepad"
+    if sys.platform == "darwin":
+        return "open TextEdit"
+    return "open the text editor"
+
+
 def cmd_listen(a) -> int:
     """Experimental: speak a request. It is transcribed locally, shown to you, and only runs after you confirm."""
     from .voice import FasterWhisperTranscriber, VoiceUnavailable, is_noise, listen_once, spoken_to_text
@@ -341,7 +350,8 @@ def cmd_listen(a) -> int:
         return _listen_loop(a)
     try:
         tr = _make_transcriber(a)
-        print(f"Listening… say what you want done (for example: \"Hey Mickey, open Notepad\"). I stop when you stop talking (up to {a.seconds:g} s).")
+        print(f"Listening… say what you want done (for example: \"Hey Mickey, {voice_example()}\"). "
+              f"I stop when you stop talking (up to {a.seconds:g} s).")
         text = listen_once(tr, seconds=a.seconds)
     except VoiceUnavailable as e:
         print(e)
