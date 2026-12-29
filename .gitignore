@@ -20,7 +20,8 @@ dist/
 *.egg-info/
 
 # local tooling
-.claude/
+.claude/*
+!.claude/skills/
 _private/
 backups/
 

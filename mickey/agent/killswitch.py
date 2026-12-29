@@ -39,7 +39,8 @@ class KillSwitch:
         self._monitor_ok = False
         self.mouse_locked = False    # while the platform blocks physical mouse input, mouse events can't stop a run
         self._listeners: list[Callable[[str], None]] = []
-        self.cursor_reliable = platform.capabilities().cursor_shape or platform.name in ("windows", "x11", "fake")
+        native = getattr(platform, "native", platform)   # a wrapping backend (NOCA) reads the cursor natively
+        self.cursor_reliable = platform.capabilities().cursor_shape or native.name in ("windows", "x11", "fake")
 
     def on_trip(self, fn: Callable[[str], None]) -> None:
         self._listeners.append(fn)
