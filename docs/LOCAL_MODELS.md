@@ -38,5 +38,5 @@ Which models handled function calling, and how fast were they on your hardware? 
 | Model | Server | Function calling | Notes |
 |---|---|---|---|
 | **Qwen3 1.7B** | **Ollama 0.40.21** | Short-prompt native `tool_calls` verified at the API level; Mickey's native action path is unverified | CPU-only planning took about 40 seconds. At temperature 0, the full planner prompt sometimes returned empty content with `finish_reason=length`. `/no_think` worked in the direct API test; `think:false` did not. A reported `mickey do` run generated a plan after an empty-reply warning, then stopped at safety confirmation; no action was run. |
-| **Qwen3 1.7B** | **Ollama 0.40.25** | Mickey's forced native-call attempt returned no parsed `act` call; its JSON fallback produced a validated action on a synthetic screen | The planner chose `click` for the synthetic `Demo` button after about 79 seconds with a 120-second client timeout. No real desktop action was run. |
+| **Qwen3 1.7B** | **Ollama 0.40.25** | A short forced `act` call and Mickey's planner both returned no parsed native call; the planner's JSON fallback produced a validated action on a synthetic screen | The planner chose `click` for the synthetic `Demo` button after about 79 seconds with a 120-second client timeout. No real desktop action was run. |
 | *(your report here)* | | | |
